@@ -94,32 +94,49 @@ def load(root):
     CLI_MODULE = types.ModuleType('cli')
     CLI_MODULE.CLI_CONFIG = {}; CLI_MODULE._DIM = ''; CLI_MODULE._RST = ''; CLI_MODULE._cprint = lambda *_: None
     CLI_MODULE._panel_box_width = render['_panel_box_width']; CLI_MODULE._wrap_panel_text = render['_wrap_panel_text']
-    timeout = types.ModuleType('tools.clarify_gateway'); timeout.resolve_clarify_timeout = lambda _: 0; timeout.get_clarify_timeout = lambda: 0
+    # v0.23.6 moved these modules into approval; legacy sources still import tools.
+    timeout = types.ModuleType('approval.clarify_gateway'); timeout.resolve_clarify_timeout = lambda _: 0; timeout.get_clarify_timeout = lambda: 0
     tools = types.ModuleType('tools'); tools.__path__ = []; tools.clarify_gateway = timeout
+    approval = types.ModuleType('approval'); approval.__path__ = []; approval.clarify_gateway = timeout
     # Keep the native public dispatcher, including its result call and exception
     # handling. Only external display/observer infrastructure is stubbed.
-    human_input = types.ModuleType('tools.human_input_hooks')
+    human_input = types.ModuleType('approval.human_input_hooks')
     human_input.human_input_request = lambda *args, **kwargs: nullcontext(types.SimpleNamespace(outcome=None))
-    tools.human_input_hooks = human_input
+    tools.human_input_hooks = approval.human_input_hooks = human_input
     agent = types.ModuleType('agent'); agent.__path__ = []
     redact = types.ModuleType('agent.redact'); redact.redact_approval_display = lambda text, **kwargs: text
     agent.redact = redact
     gateway = types.ModuleType('tui_gateway'); gateway.__path__ = []
     sr = types.ModuleType('tui_gateway.server_requests'); gateway.server_requests = sr
     MODULES = {'cli': CLI_MODULE, 'tools': tools, 'tools.clarify_gateway': timeout,
-               'tools.human_input_hooks': human_input, 'agent': agent, 'agent.redact': redact,
+               'tools.human_input_hooks': human_input, 'approval': approval,
+               'approval.clarify_gateway': timeout, 'approval.human_input_hooks': human_input,
+               'agent': agent, 'agent.redact': redact,
                'tui_gateway': gateway, 'tui_gateway.server_requests': sr}
     owner = types.ModuleType('gateway'); owner.__path__ = []
     owner_requests = types.ModuleType('gateway.session_server_requests'); owner.session_server_requests = owner_requests
     MODULES.update({'gateway':owner, 'gateway.session_server_requests':owner_requests})
-    globals_ = {'json': json, 'queue': queue, '_time': time, 'time': time, 't': translate,
+    globals_ = {'json': json, 'queue': queue, 'threading': threading, '_time': time, 'time': time, 't': translate,
                 '_devkit_approval': adapter, '_TIMED_OUT': object(), 'shutil': shutil, 'Optional': Optional,
                 '_Panel': render['_Panel'], '_agent_name': lambda: 'Hermes', '_PANEL_RESERVED_BELOW': 6,
                 '_term_rows': lambda: 50, '_tn': lambda key, count: str(count),
                 '_num_prefix': lambda i: str(i+1)}
-    modal = selected_source(root/'hermes_cli/cli_modal_mixin.py',
-        ['_clarify_callback', '_clarify_batch_set_active', '_clarify_batch_lock', '_clarify_batch_enter',
-         '_clarify_teardown', '_poll_modal_queue'], globals_, 'CLIModalMixin')
+    modal_path = root/'hermes_cli/cli_modal_mixin.py'
+    modal_tree = ast.parse(modal_path.read_text(encoding='utf-8'))
+    modal_class = next(n for n in modal_tree.body if isinstance(n, ast.ClassDef) and n.name == 'CLIModalMixin')
+    modal_names = ['_clarify_callback', '_clarify_batch_set_active', '_clarify_batch_lock', '_clarify_batch_enter',
+                   '_clarify_teardown', '_poll_modal_queue']
+    # Use the native request queue and the extracted panel, not a fake callback.
+    # An incomplete new layout must still fail the build.
+    has_panel = any(isinstance(n, ast.FunctionDef) and n.name == '_clarify_panel' for n in modal_class.body)
+    has_line = any(isinstance(n, ast.ClassDef) and n.name == 'ClarifyLine' for n in modal_tree.body)
+    if has_panel != has_line:
+        raise AssertionError('Incomplete upstream ClarifyLine contract')
+    clarify_line = None
+    if has_panel:
+        modal_names.append('_clarify_panel')
+        clarify_line = selected_source(modal_path, ['ClarifyLine'], globals_)['ClarifyLine']
+    modal = selected_source(modal_path, modal_names, globals_, 'CLIModalMixin')
     tui = selected_source(root/'hermes_cli/cli_tui_mixin.py',
         ['_get_clarify_display_fragments', '_tui_make_clarify_number_handler', '_tui_enter_clarify_freetext',
          '_tui_enter_clarify_choice', '_tui_clarify_up', '_tui_clarify_down', '_tui_handle_escape_modal'], globals_, 'CLITuiMixin')
@@ -127,6 +144,8 @@ def load(root):
         def __init__(self):
             self._clarify_state = None; self._clarify_freetext = False; self._clarify_multi_base = None
             self._clarify_prefill = ''; self._clarify_deadline = None; self.summaries = []
+            if clarify_line is not None:
+                self._clarify_line = clarify_line()
             self._connection_state = self._secret_state = self._sudo_state = self._slash_confirm_state = None
         def _paint_now(self): pass
         def _ring_bell(self, **kwargs): pass

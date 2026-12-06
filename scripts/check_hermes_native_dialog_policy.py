@@ -47,22 +47,26 @@ def isolated_function(node: ast.FunctionDef, globals_: dict | None = None):
     return namespace[node.name]
 
 
-def verify_config_forwarding(cdp: ast.AST, cli: ast.AST, dialogs: types.ModuleType) -> None:
+def verify_config_forwarding(cdp: ast.AST, cli: ast.AST, dialogs: types.ModuleType, *, package: str) -> None:
     """Run the installed config reader and attach function, replacing only their I/O."""
     read_policy = isolated_function(function(cdp, "get_dialog_policy_config"))
     attach = isolated_function(function(cli, "_attach_vault_supervisor"))
     config = {}
     calls = []
-    cloud = types.ModuleType("tools.browser_session_cloud")
+    # Stub the actual import namespace selected by the installed layout, not
+    # an obsolete tools shim. Unexpected/mixed imports must still fail.
+    prefix = "browser." if package == "browser" else "tools.browser_"
+    cloud = types.ModuleType(prefix + "session_cloud")
     cloud.browser_cfg = lambda key, default: config.get(key, default)
-    cdp_module = types.ModuleType("tools.browser_session_cdp")
+    cdp_module = types.ModuleType(prefix + "session_cdp")
     cdp_module.get_dialog_policy_config = read_policy
     cdp_module.resolve_cdp_override = lambda value: value
-    supervisor = types.ModuleType("tools.browser_supervisor")
+    supervisor = types.ModuleType(prefix + "supervisor")
     supervisor.SUPERVISOR_REGISTRY = types.SimpleNamespace(get_or_start=lambda **kwargs: calls.append(kwargs))
-    modules = {"tools": types.ModuleType("tools"), "tools.browser_session_cloud": cloud,
-               "tools.browser_session_cdp": cdp_module, "tools.browser_supervisor": supervisor,
-               "tools.browser_supervisor_dialogs": dialogs}
+    parent = types.ModuleType(package)
+    parent.__path__ = []
+    modules = {package: parent, cloud.__name__: cloud, cdp_module.__name__: cdp_module,
+               supervisor.__name__: supervisor, prefix + "supervisor_dialogs": dialogs}
     with patch.dict(sys.modules, modules):
         for requested in (None, "invalid", "must_respond", "auto_dismiss", "auto_accept"):
             config.clear()
@@ -160,10 +164,26 @@ async def verify_responses(dialogs: types.ModuleType, supervisor: ast.AST) -> No
                     handle.cancel()
 
 
+def resolve_sources(root: Path) -> tuple[dict[str, Path], str]:
+    """Select a complete known implementation layout, never a forwarding shim."""
+    moved = ("browser_session", "browser_launcher", "browser_session_cdp",
+             "browser_supervisor", "browser_supervisor_dialogs")
+    current = {name: root / "browser" / (name.removeprefix("browser_") + ".py") for name in moved}
+    legacy = {name: root / "tools" / (name + ".py") for name in moved}
+    # Any current implementation file means the whole current contract must
+    # exist. Do not silently fall back to an old layout if a file is missing.
+    package = "browser" if any(path.is_file() for path in current.values()) else "tools"
+    files = dict(current if package == "browser" else legacy)
+    files.update({name: root / "tools" / (name + ".py")
+                  for name in ("browser_use_cli", "browser_dialog_tool")})
+    missing = [str(path) for path in files.values() if not path.is_file()]
+    if missing:
+        raise RuntimeError("incomplete native browser implementation: " + ", ".join(missing))
+    return files, package
+
+
 def check(root: Path) -> None:
-    files = {name: root / "tools" / (name + ".py") for name in (
-        "browser_session", "browser_launcher", "browser_session_cdp", "browser_use_cli",
-        "browser_supervisor", "browser_supervisor_dialogs", "browser_dialog_tool")}
+    files, package = resolve_sources(root)
     trees = {name: ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
              for name, path in files.items()}
     # A missing legacy file alone is never evidence that the replacement is safe.
@@ -188,5 +208,5 @@ def check(root: Path) -> None:
     with patch.dict(sys.modules, {name: module}):
         exec(compile(trees["browser_supervisor_dialogs"], module.__file__, "exec"), module.__dict__)
         verify_supervisor_wiring(trees["browser_supervisor"], module)
-        verify_config_forwarding(trees["browser_session_cdp"], trees["browser_use_cli"], module)
+        verify_config_forwarding(trees["browser_session_cdp"], trees["browser_use_cli"], module, package=package)
         asyncio.run(verify_responses(module, trees["browser_supervisor"]))
