@@ -73,8 +73,15 @@ class NativeRenderingTests(unittest.TestCase):
                   ['_skin_hex','_fg','_brand_glyph','separator','closing_separator','answer_label'], modern.__dict__)
         self.modules = {'cli':cli, 'hermes_cli':hermes, 'hermes_cli.skin_engine':skin_module,
                         'hermes_cli.cli_modern_layout':modern}
-        native = functions(ROOT/'hermes_cli/cli_chat_turn_mixin.py', ['_chat_print_response_panel'],
-                           {'Panel':Panel, 'rich_box':rich_box, 'logging':logging}, class_name='CLIChatTurnMixin')
+        turn_path = ROOT/'hermes_cli/cli_chat_turn_mixin.py'
+        turn_ns = {'Panel':Panel, 'rich_box':rich_box, 'logging':logging, '__name__':'native_reply_fixture'}
+        # New Hermes delegates its settled-response box to a module-level
+        # renderer. Compile the real helper in the same namespace as its caller.
+        # Keep older inline-renderer layouts working without a synthetic fallback.
+        turn_tree = ast.parse(turn_path.read_text(encoding='utf-8'))
+        if any(isinstance(n, ast.FunctionDef) and n.name == 'print_reply_box' for n in turn_tree.body):
+            functions(turn_path, ['print_reply_box'], turn_ns)
+        native = functions(turn_path, ['_chat_print_response_panel'], turn_ns, class_name='CLIChatTurnMixin')
         native['_agent_status_print'] = lambda owner,text:owner.logs.append(text)
         native['_flush_stream'] = lambda owner:owner.flushes.append(True)
         native['_scrollback_box_width'] = lambda owner:self.width
