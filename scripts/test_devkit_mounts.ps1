@@ -26,7 +26,30 @@ Reject { Assert-PersistentMounts -Mounts @([pscustomobject]@{ Type='tmpfs'; Sour
 Reject { Assert-PersistentMounts -Mounts @([pscustomobject]@{ Type='bind'; Source='E:/data'; Destination='/opt/data'; RW=$false },$Workspace) -Workspace '/workspace' }
 Reject { New-PreservedMountOverride -Mounts $Mounts -Workspace '/other' -ComposeModel $Model }
 if ((Get-MountSignature $Mounts) -eq (Get-MountSignature @($Bind,$Workspace,$Extra))) { throw 'Data replacement not detected' }
-Write-Host '[PASS] Named volume, host bind, external mount, read-only, duplicate and mismatch fixtures'
+# Docker Desktop may change the representation on recreation. Check identity,
+# not textual aliases, while retaining strict comparison of every other field.
+$Alias=[pscustomobject]@{Type='bind';Source='/run/desktop/mnt/host/d/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'}
+if ((Get-MountSignature $Mounts) -cne (Get-MountSignature @($Data,$Alias,$Extra))) { throw 'Docker Desktop workspace alias rejected' }
+$Temp=[pscustomobject]@{Type='bind';Source='C:\Users\fixture\AppData\Local/Temp';Destination='/mnt/c/Users/fixture/AppData/Local/Temp';RW=$false;Propagation='rprivate'}
+$TempAlias=[pscustomobject]@{Type='bind';Source='/run/desktop/mnt/host/c/Users/fixture/AppData/Local/Temp';Destination=$Temp.Destination;RW=$false;Propagation='rprivate'}
+if ((Get-MountSignature @($Temp)) -cne (Get-MountSignature @($TempAlias))) { throw 'Docker Desktop Temp alias rejected' }
+foreach ($Same in @('D:\workspace','d:/workspace','/run/desktop/mnt/host/d/workspace')) {
+    if ((Get-NormalizedBindSource $Same) -cne 'D:/workspace') { throw "Known alias rejected: $Same" }
+}
+foreach ($Different in @('E:/workspace','D:/workspace-new','D:/Workspace','/run/desktop/mnt/host/e/workspace','/mnt/d/workspace','/run/desktop/mnt/host/different/workspace','D:workspace')) {
+    if ((Get-NormalizedBindSource $Different) -ceq 'D:/workspace') { throw "Unrelated path accepted: $Different" }
+}
+foreach ($Field in @('Type','Destination','RW','Propagation')) {
+    $Other=$Alias.PSObject.Copy()
+    switch ($Field) {
+        Type { $Other.Type='volume'; $Other | Add-Member -NotePropertyName Name -NotePropertyValue 'D:/workspace' }
+        Destination { $Other.Destination='/other' }
+        RW { $Other.RW=$false }
+        Propagation { $Other.Propagation='shared' }
+    }
+    if ((Get-MountSignature @($Workspace)) -ceq (Get-MountSignature @($Other))) { throw "Changed mount field accepted: $Field" }
+}
+Write-Host '[PASS] Named volume, host bind, external mount, read-only, duplicate, Docker Desktop aliases and mismatch fixtures'
 
 $HistoryRoot=Join-Path ([IO.Path]::GetTempPath()) ('devkit-mount-evidence-test-'+[Guid]::NewGuid().ToString('N'))
 $OriginalWarningPreference=$WarningPreference
@@ -62,14 +85,24 @@ try {
     }
     if ((Get-Content -LiteralPath $BeforePath -Raw) -cne $BeforeRaw) { throw 'After evidence replaced the before snapshot' }
 
-    $CaseWorkspace=[pscustomobject]@{Type='bind';Source='d:/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'}
+    $AliasHistory=New-MountEvidenceDirectory -Root $HistoryRoot
+    $Inspect.Mounts=@($Data,$Alias,$Extra)
+    Write-MountEvidence -Directory $AliasHistory -Phase after -Inspect $Inspect -ContainerName 'fixture' -BeforeMounts $Mounts
+    $AliasEvidence=ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path $AliasHistory 'after.json') -Raw)
+    if (-not $AliasEvidence.comparison.matches -or
+        $AliasEvidence.mounts[1].Source -cne $Alias.Source -or
+        $AliasEvidence.mounts[1].ComparisonSource -cne 'D:/workspace') {
+        throw 'Evidence did not retain the raw and comparison sources for a known alias'
+    }
+
+    $CaseWorkspace=[pscustomobject]@{Type='bind';Source='D:/Workspace';Destination='/workspace';RW=$true;Propagation='rprivate'}
     $Inspect.Mounts=@($Data,$CaseWorkspace,$Extra)
     Write-MountEvidence -Directory $Second -Phase after -Inspect $Inspect -ContainerName 'fixture' -BeforeMounts $Mounts
     $Changed=ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path $Second 'after.json') -Raw)
     if ($Changed.comparison.matches -or $Changed.comparison.before_only.Count -ne 1 -or
         $Changed.comparison.after_only.Count -ne 1 -or
         $Changed.comparison.before_only -cnotcontains 'bind|D:/workspace|/workspace|True|rprivate' -or
-        $Changed.comparison.after_only -cnotcontains 'bind|d:/workspace|/workspace|True|rprivate') {
+        $Changed.comparison.after_only -cnotcontains 'bind|D:/Workspace|/workspace|True|rprivate') {
         throw 'Evidence lost a case-sensitive mount difference'
     }
 
