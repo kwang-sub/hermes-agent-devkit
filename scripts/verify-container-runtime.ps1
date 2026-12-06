@@ -227,40 +227,15 @@ Invoke-DockerCheck -Label "DevKit Kanban notifier service is running" -DockerArg
 )
 
 Write-Host "[OK] Default DevKit Gateway serves default"
-$SecurityContractCheck = @'
-import os
-from pathlib import Path
-from tools.approval_detection import detect_hardline_command, detect_dangerous_command
-from tools.approval_floors import _hardline_block_result
-assert callable(detect_hardline_command)
-assert callable(detect_dangerous_command)
-assert callable(_hardline_block_result)
-
-if Path("/opt/hermes/tools/tirith_security.py").is_file():
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    from tools.tirith_security import _devkit_only_analysis_incomplete, _devkit_tirith_subprocess_env
-    before_home = os.environ.get("HOME")
-    before_hermes_home = os.environ.get("HERMES_HOME")
-    token = set_hermes_home_override("/tmp/devkit-security-probe")
-    try:
-        env = _devkit_tirith_subprocess_env()
-        assert env.get("HERMES_HOME") == "/tmp/devkit-security-probe"
-        assert env.get("HOME")
-        assert os.environ.get("HOME") == before_home
-        assert os.environ.get("HERMES_HOME") == before_hermes_home
-        assert _devkit_only_analysis_incomplete([{"rule_id": "analysis_incomplete"}])
-        assert not _devkit_only_analysis_incomplete([{"rule_id": "malware_package"}])
-    finally:
-        reset_hermes_home_override(token)
-    print("legacy Tirith routed-profile guard contract valid")
-else:
-    from hermes_cli.config_migrations import _RETIRED_TIRITH_KEYS
-    assert "tirith_enabled" in _RETIRED_TIRITH_KEYS
-    assert "tirith_fail_open" in _RETIRED_TIRITH_KEYS
-    print("upstream retired Tirith; core approval guard contract valid")
-'@
-
-$SecurityContractCheck | & docker exec -i --user hermes $Container /opt/hermes/.venv/bin/python -
+# Use the same source/layout resolver as the image build and latest-image CI.
+# Stream the host checkout's probe so a verification-only fix does not need a rebuild.
+$SecurityContractCheck = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'check_hermes_security_contract.py') -Raw -Encoding UTF8
+$PreviousEncoding = $OutputEncoding
+try {
+    $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $SecurityContractCheck | & docker exec -i --user hermes $Container /opt/hermes/.venv/bin/python - --root /opt/hermes --runtime
+}
+finally { $OutputEncoding = $PreviousEncoding }
 if ($LASTEXITCODE -ne 0) {
     throw "[FAIL] Hermes security guard runtime contract. Re-run .\update-devkit.ps1 or rebuild/recreate the container."
 }
