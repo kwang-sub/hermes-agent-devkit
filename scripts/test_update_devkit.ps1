@@ -47,7 +47,10 @@ function global:docker {
             $Mounts=@([pscustomobject]@{Type='volume';Name='wrong-volume';Source='/wrong';Destination='/opt/data';RW=$true;Propagation=''})+$Mounts[1..2]
         }
         if ($global:FixtureMode -eq 'mount-case-mismatch' -and $global:FixtureRecreated) {
-            $Mounts=@($Mounts[0],[pscustomobject]@{Type='bind';Source='d:/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'},$Mounts[2])
+            $Mounts=@($Mounts[0],[pscustomobject]@{Type='bind';Source='D:/Workspace';Destination='/workspace';RW=$true;Propagation='rprivate'},$Mounts[2])
+        }
+        if ($global:FixtureMode -eq 'mount-desktop-alias' -and $global:FixtureRecreated) {
+            $Mounts=@($Mounts[0],[pscustomobject]@{Type='bind';Source='/run/desktop/mnt/host/d/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'},$Mounts[2])
         }
         $Id=if ($global:FixtureRecreated) {'fixture-after'} else {'fixture-before'}
         $Image=if ($global:FixtureRecreated) {$global:FixtureNewDigest} else {$global:FixtureLegacyDigest}
@@ -178,11 +181,20 @@ try {
         $global:FixtureCaughtMessage -notlike 'Mount identity changed after recreation.*') {
         throw 'Mismatch history or original failure was lost'
     }
+    [void](Run-Fixture 'mount-desktop-alias' $false)
+    $Before=Read-FixtureEvidence 'before'
+    $After=Read-FixtureEvidence 'after'
+    if (-not $After.comparison.matches -or
+        $Before.mounts[1].Source -cne 'D:/workspace' -or
+        $After.mounts[1].Source -cne '/run/desktop/mnt/host/d/workspace' -or
+        $After.mounts[1].ComparisonSource -cne 'D:/workspace') {
+        throw 'Updater did not preserve identity across Docker Desktop path spellings'
+    }
     [void](Run-Fixture 'mount-case-mismatch' $true)
     $After=Read-FixtureEvidence 'after'
     if ($After.comparison.matches -or
         $After.comparison.before_only -cnotcontains 'bind|D:/workspace|/workspace|True|rprivate' -or
-        $After.comparison.after_only -cnotcontains 'bind|d:/workspace|/workspace|True|rprivate') {
+        $After.comparison.after_only -cnotcontains 'bind|D:/Workspace|/workspace|True|rprivate') {
         throw 'Updater history hid a case-only mismatch'
     }
     [void](Run-Fixture 'history-unavailable' $false)
