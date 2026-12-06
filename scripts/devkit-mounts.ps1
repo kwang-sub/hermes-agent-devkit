@@ -40,14 +40,29 @@ function Assert-PersistentMounts {
     if ($Source.Count -ne 1 -or $Source[0].Type -ne 'bind' -or -not $Source[0].RW) { throw 'Expected one writable workspace bind' }
 }
 
+function Get-NormalizedBindSource {
+    param([string]$Source)
+    # Only normalize known absolute Windows drive and Docker Desktop host paths.
+    # Preserve Linux/UNC paths and the case of directory components.
+    if ($Source -cmatch '^/run/desktop/mnt/host/([A-Za-z])(?:/([^\\]*))?$') {
+        $Drive = $Matches[1].ToUpperInvariant()
+        $Tail = if ($Matches.ContainsKey(2)) { $Matches[2] } else { '' }
+        return ($Drive + ':/' + $Tail)
+    }
+    if ($Source -cmatch '^([A-Za-z]):[\\/](.*)$') {
+        return ($Matches[1].ToUpperInvariant() + ':/' + $Matches[2].Replace('\','/'))
+    }
+    return $Source
+}
+
 function Get-MountSignature {
     param([object[]]$Mounts)
     $Rows = foreach ($Mount in $Mounts) {
-        $Source = if ($Mount.Type -eq 'volume') { [string]$Mount.Name } else { [string]$Mount.Source }
+        $Source = if ($Mount.Type -eq 'volume') { [string]$Mount.Name } elseif ($Mount.Type -eq 'bind') { Get-NormalizedBindSource ([string]$Mount.Source) } else { [string]$Mount.Source }
         $Propagation = if ($null -ne $Mount.PSObject.Properties['Propagation']) { [string]$Mount.Propagation } else { '' }
         "{0}|{1}|{2}|{3}|{4}" -f $Mount.Type,$Source,$Mount.Destination,$Mount.RW,$Propagation
     }
-    return (($Rows | Sort-Object) -join "`n")
+    return (($Rows | Sort-Object -CaseSensitive) -join "`n")
 }
 
 function New-MountEvidenceDirectory {
@@ -99,6 +114,7 @@ function Write-MountEvidence {
             $Propagation = if ($null -ne $Mount.PSObject.Properties['Propagation']) { [string]$Mount.Propagation } else { '' }
             [void]$Records.Add([ordered]@{
                 Type = [string]$Mount.Type; Name = $VolumeName; Source = [string]$Mount.Source
+                ComparisonSource = if ($Mount.Type -eq 'volume') { $VolumeName } elseif ($Mount.Type -eq 'bind') { Get-NormalizedBindSource ([string]$Mount.Source) } else { [string]$Mount.Source }
                 Destination = [string]$Mount.Destination; RW = [bool]$Mount.RW; Propagation = $Propagation
             })
         }
