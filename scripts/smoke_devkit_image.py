@@ -135,6 +135,10 @@ def main():
                     time.sleep(1)
                 run(['exec','--user','hermes',name,PYTHON,'/opt/devkit/bin/devkit_gateway_readiness.py','--wait-seconds','90'])
                 check_s6_runtime(name)
+                # Exercise the exact host verifier probe in a real booted image.
+                security = run(['exec','-i','--user','hermes',name,PYTHON,'-','--root','/opt/hermes','--runtime'],
+                               code=(ROOT/'scripts/check_hermes_security_contract.py').read_text(encoding='utf-8'))
+                print(security.stdout, end='', flush=True)
                 exec_python(name,"import os\nfrom gateway.kanban_watchers import GatewayKanbanWatchersMixin\nassert os.environ['HERMES_KANBAN_DISPATCH_IN_GATEWAY']=='false'\nassert GatewayKanbanWatchersMixin()._kanban_dispatcher_boot() is None\n")
                 run(['exec','-i','--user','hermes',name,PYTHON,'-','verify'],code=fixture)
                 before=run(['inspect','--format','{{json .Mounts}}',name]).stdout
