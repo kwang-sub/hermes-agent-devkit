@@ -186,9 +186,17 @@ class PatchCLITests(unittest.TestCase):
             command.append("--check-only")
         return subprocess.run(command, capture_output=True, text=True, timeout=15, check=False)
 
-    def native_layout(self):
+    def native_layout(self, *, relocated=False):
         for name, value in NATIVE_SOURCES.items():
-            (self.tools / name).write_text(value, encoding="utf-8")
+            if relocated:
+                value = value.replace("tools.browser_", "browser.")
+            if relocated and name not in ("browser_use_cli.py", "browser_dialog_tool.py"):
+                directory = self.root / "browser"
+                directory.mkdir(exist_ok=True)
+                path = directory / name.removeprefix("browser_")
+            else:
+                path = self.tools / name
+            path.write_text(value, encoding="utf-8")
 
     def replace(self, name, before, after):
         path = self.tools / name
@@ -236,6 +244,29 @@ class PatchCLITests(unittest.TestCase):
                 self.assertIn("CONTRACT=native-chromium-supervisor", result.stdout)
                 self.assertIn("BROWSER_DIALOG_POLICY_PATCH=PASS", result.stdout)
                 self.assertEqual(snapshot(self.root), before)
+
+    def test_relocated_native_apply_and_check_are_read_only(self):
+        self.native_layout(relocated=True)
+        # The old public module can be a forwarding shim in current Hermes.
+        (self.tools / "browser_supervisor.py").write_text("from browser.supervisor import *\n", encoding="utf-8")
+        before = snapshot(self.root)
+        for check_only in (False, True):
+            with self.subTest(check_only=check_only):
+                result = self.run_patch(check_only=check_only)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("CONTRACT=native-chromium-supervisor", result.stdout)
+                self.assertEqual(snapshot(self.root), before)
+
+    def test_partial_relocated_layout_cannot_fall_back_to_legacy(self):
+        self.native_layout()
+        self.native_layout(relocated=True)
+        (self.root / "browser" / "launcher.py").unlink()
+        self.assert_blocked(self.run_patch(check_only=True))
+
+    def test_relocated_policy_forwarding_cannot_be_bypassed(self):
+        self.native_layout(relocated=True)
+        self.replace("browser_use_cli.py", "dialog_policy=policy", 'dialog_policy="auto_accept"')
+        self.assert_blocked(self.run_patch(check_only=True))
 
     def test_missing_legacy_and_native_implementations_is_blocked(self):
         self.assert_blocked(self.run_patch())
@@ -328,22 +359,22 @@ class PatchCLITests(unittest.TestCase):
 
 class NativePolicyBehaviorTests(unittest.TestCase):
     def test_valid_config_and_policy_variants_reach_supervisor(self):
-        verify_config_forwarding(ast.parse(CONFIG), ast.parse(CLI), dialog_module())
+        verify_config_forwarding(ast.parse(CONFIG), ast.parse(CLI), dialog_module(), package="tools")
 
     def test_hardcoded_accept_policy_is_rejected(self):
         cli = CLI.replace("dialog_policy=policy", 'dialog_policy="auto_accept"')
         with self.assertRaisesRegex(RuntimeError, "policy is not forwarded"):
-            verify_config_forwarding(ast.parse(CONFIG), ast.parse(cli), dialog_module())
+            verify_config_forwarding(ast.parse(CONFIG), ast.parse(cli), dialog_module(), package="tools")
 
     def test_configured_timeout_is_preserved(self):
         cli = CLI.replace("dialog_timeout_s=timeout_s", "dialog_timeout_s=300.0")
         with self.assertRaisesRegex(RuntimeError, "policy is not forwarded"):
-            verify_config_forwarding(ast.parse(CONFIG), ast.parse(cli), dialog_module())
+            verify_config_forwarding(ast.parse(CONFIG), ast.parse(cli), dialog_module(), package="tools")
 
     def test_invalid_policy_must_not_fall_back_to_auto_accept(self):
         config = CONFIG.replace("policy = DEFAULT_DIALOG_POLICY", 'policy = "auto_accept"')
         with self.assertRaisesRegex(RuntimeError, "policy is not forwarded"):
-            verify_config_forwarding(ast.parse(config), ast.parse(CLI), dialog_module())
+            verify_config_forwarding(ast.parse(config), ast.parse(CLI), dialog_module(), package="tools")
 
     def test_native_confirm_and_beforeunload_response_contract(self):
         asyncio.run(verify_responses(dialog_module(), ast.parse(SUPERVISOR)))
