@@ -2,6 +2,8 @@
 """Require explicit legacy-Tirith or retired-Tirith upstream security contracts."""
 import argparse
 import ast
+import importlib
+import os
 import tempfile
 from pathlib import Path
 
@@ -17,10 +19,12 @@ CURRENT_CORE = {
 }
 MARKER = "DEVKIT_TIRITH_PROFILE_GUARD_V1"
 
+def resolve_core(root: Path) -> dict:
+    # A partial current layout must not fall back to legacy modules.
+    return CURRENT_CORE if any((root / name).is_file() for name in CURRENT_CORE) else CORE
+
 def check(root: Path) -> str:
-    current_present = any((root / name).is_file() for name in CURRENT_CORE)
-    layout = CURRENT_CORE if current_present else CORE
-    for name, markers in layout.items():
+    for name, markers in resolve_core(root).items():
         path = root / name
         if not path.is_file():
             raise RuntimeError(f"missing core security implementation: {name}")
@@ -46,6 +50,40 @@ def check(root: Path) -> str:
         mode = "upstream-tirith-retired-core-approval"
     print(f"SECURITY_CONTRACT={mode}")
     return mode
+
+def check_runtime(root: Path) -> None:
+    """Verify imports and profile guards inside the running Hermes interpreter."""
+    mode = check(root)
+    for name, markers in resolve_core(root).items():
+        module_name = name.removesuffix(".py").replace("/", ".")
+        module = importlib.import_module(module_name)
+        for marker in markers:
+            function = marker.removeprefix("def ").removesuffix("(")
+            if not callable(getattr(module, function, None)):
+                raise RuntimeError(f"missing runtime security guard: {module_name}.{function}")
+
+    if mode == "legacy-tirith-patched":
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+        from tools.tirith_security import _devkit_only_analysis_incomplete, _devkit_tirith_subprocess_env
+        before_home = os.environ.get("HOME")
+        before_hermes_home = os.environ.get("HERMES_HOME")
+        token = set_hermes_home_override("/tmp/devkit-security-probe")
+        try:
+            env = _devkit_tirith_subprocess_env()
+            assert env.get("HERMES_HOME") == "/tmp/devkit-security-probe"
+            assert env.get("HOME")
+            assert os.environ.get("HOME") == before_home
+            assert os.environ.get("HERMES_HOME") == before_hermes_home
+            assert _devkit_only_analysis_incomplete([{"rule_id": "analysis_incomplete"}])
+            assert not _devkit_only_analysis_incomplete([{"rule_id": "malware_package"}])
+        finally:
+            reset_hermes_home_override(token)
+        print("legacy Tirith routed-profile guard contract valid")
+    else:
+        from hermes_cli.config_migrations import _RETIRED_TIRITH_KEYS
+        assert "tirith_enabled" in _RETIRED_TIRITH_KEYS
+        assert "tirith_fail_open" in _RETIRED_TIRITH_KEYS
+        print("upstream retired Tirith; core approval guard contract valid")
 
 def self_test():
     with tempfile.TemporaryDirectory() as tmp:
@@ -104,8 +142,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--runtime", action="store_true", help="also verify live module imports and routed-profile guards")
     args = parser.parse_args()
-    if args.self_test:
+    if args.runtime:
+        if not args.root or args.self_test:
+            parser.error("--runtime requires --root and cannot be combined with --self-test")
+        check_runtime(args.root)
+    elif args.self_test:
         self_test()
     elif args.root:
         check(args.root)
