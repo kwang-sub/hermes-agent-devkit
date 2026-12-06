@@ -95,6 +95,8 @@ RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_browser_dialog_policy.py --he
     && rm /tmp/patch_hermes_browser_dialog_policy.py /tmp/check_hermes_native_dialog_policy.py
 # Fail the upstream compatibility stage immediately if a patched Hermes module no
 # longer compiles or the canonical CLI entry point disappears.
+# Core approval modules are compiled by check_hermes_security_contract.py above,
+# which resolves the legacy or canonical implementation before checking it.
 RUN test -x /opt/hermes/.venv/bin/hermes \
     && /opt/hermes/.venv/bin/hermes --help >/dev/null \
     && grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/agent/skill_commands.py \
@@ -102,8 +104,6 @@ RUN test -x /opt/hermes/.venv/bin/hermes \
     && { grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/tui_gateway/command_discovery.py 2>/dev/null \
          || grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/tui_gateway/methods_tools.py; } \
     && /opt/hermes/.venv/bin/python -m py_compile \
-       /opt/hermes/tools/approval_detection.py \
-       /opt/hermes/tools/approval_floors.py \
        /opt/hermes/tools/kanban_tools.py \
        /opt/hermes/agent/skill_commands.py \
        /opt/hermes/hermes_cli/commands_completion.py \
