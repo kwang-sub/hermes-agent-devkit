@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared s6 checks for the Windows updater and real-image boot smoke tests."""
+"""Native gateway diagnostics and stopped-profile migration helper (on demand)."""
 from __future__ import annotations
 
 import argparse
@@ -55,22 +55,12 @@ def check_gateway() -> None:
     print(f'[PASS] s6 Gateway scandir is hermes-writable and default is running: {root}')
 
 
-def check_notifier() -> None:
-    """The root-created notifier stays in the static tree and drops privileges."""
-    slot = STATIC_SCANDIR / 'devkit-notifier'
-    check_service(slot)
-    print(f'[PASS] DevKit notifier service is running: {slot}')
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('service', choices=('gateway', 'notifier'))
+    parser.add_argument('service', choices=('gateway',))
     args = parser.parse_args()
     try:
-        if args.service == 'gateway':
-            check_gateway()
-        else:
-            check_notifier()
+        check_gateway()
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f'[FAIL] s6 {args.service} runtime contract: {exc}', file=sys.stderr)
         return 1

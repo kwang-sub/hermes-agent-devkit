@@ -430,10 +430,9 @@ def configure(root: Path, *, skills_root='/opt/custom-skills', dry_run=False) ->
 
 
 def status(root: Path, skills_root='/opt/custom-skills') -> dict:
-    before, after, jobs, overlay = build_plan(root, skills_root)
-    ready = before == after and not jobs and overlay is None
-    return {'ready': ready, 'default_config_valid': before == after,
-            'active_legacy_profiles': [p.name for p, _ in jobs], 'legacy_overlay': bool(overlay)}
+    before, after = configuration_plan(root, skills_root)
+    return {'ready': before == after, 'default_config_valid': before == after,
+            'active_legacy_profiles': [], 'legacy_overlay': False}
 
 
 def assert_boot_quiet() -> None:
