@@ -16,6 +16,7 @@ on:
       - 'scripts/test_devkit_mounts.ps1'
       - 'scripts/test_update_devkit.ps1'
       - 'scripts/test_devkit_default_profile.py'
+      - 'scripts/test_devkit_naming_migration.py'
       - 'scripts/test_devkit_boot_barrier.py'
       - 'scripts/hermes-*'
       - 'scripts/maven-output-extension/**'
@@ -24,7 +25,7 @@ on:
       - 'scripts/*dialog*.py'
       - 'scripts/ui_runtime/**'
       - 'custom-skills/_lib/process_execution.py'
-      - 'custom-skills/core/dev-session/SKILL.md'
+      - 'custom-skills/core/dev-session-policy/SKILL.md'
       - '.github/workflows/verify.yml'
   workflow_dispatch:
 
@@ -47,10 +48,13 @@ jobs:
             --mount "type=bind,source=$PWD/scripts,target=/checks,readonly" \
             --entrypoint /opt/hermes/.venv/bin/python devkit-ci \
             /checks/check_hermes_approval_ui.py --hermes-root /opt/hermes
-          docker run --rm --network none --user hermes \
-            --mount "type=bind,source=$PWD/scripts,target=/checks,readonly" \
+          docker run --rm --network none --user hermes --workdir /checkout/scripts \
+            --mount "type=bind,source=$PWD,target=/checkout,readonly" \
             --entrypoint /opt/hermes/.venv/bin/python devkit-ci \
-            /checks/test_devkit_default_profile.py MigrationTest.test_normal_configuration_is_readonly_until_boot_and_does_not_archive
+            -m unittest \
+            test_devkit_default_profile.MigrationTest.test_normal_configuration_is_readonly_until_boot_and_does_not_archive \
+            test_devkit_naming_migration.NamingMigrationTests.test_boot_migrates_existing_skill_settings_and_keeps_personal_entries \
+            test_devkit_naming_migration.NamingMigrationTests.test_migrated_names_resolve_to_packaged_skills
   mounts:
     runs-on: windows-latest
     timeout-minutes: 8

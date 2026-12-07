@@ -8,6 +8,7 @@ failure. Legacy role homes are renamed, never deleted or merged with archives.
 from __future__ import annotations
 
 import argparse
+import ast
 from contextlib import closing, contextmanager
 import copy
 from datetime import datetime, timezone
@@ -32,14 +33,26 @@ ROLES = ('orchestrator', 'coder', 'reviewer')
 RETIRED = frozenset(('dev-workflow-orchestrate', 'dev-direct-flow', 'dev-workspace-dispatch',
     'dev-implement-plan', 'dev-code-review', 'dev-review-cycle', 'dev-flow-model-policy',
     'dev-skill-preflight', 'dev-task-recovery', 'dev-project-bootstrap', 'dev-project-resolve',
-    'dev-breakdown', 'dev-tech-dispatch', 'sdlc-review'))
+    'dev-breakdown', 'dev-tech-dispatch', 'sdlc-review', 'dev-favorite-session',
+    'dev-project-setup', 'dev-analysis-report', 'dev-figma-design', 'dev-design-reference'))
 TOOLSETS = ('hermes-cli', 'kanban')
-AUTOLOAD = 'dev-session'
+AUTOLOAD = 'dev-session-policy'
 STATE_DIR = 'devkit-state'
 # Historical data stays in place; only new transactions use STATE_DIR.
 LEGACY_STATE_DIR = 'devkit-lite'
 STATE_DIRS = (LEGACY_STATE_DIR, STATE_DIR)
-RENAMED_SKILLS = {'dev-lite-session': 'dev-session', 'dev-lite-review': 'dev-review'}
+RENAMED_SKILLS = {
+    'dev-lite-session': AUTOLOAD,
+    'dev-session': AUTOLOAD,
+    'dev-lite-review': 'dev-change-review',
+    'dev-review': 'dev-change-review',
+    'dev-feature-docs': 'dev-docs-feature',
+    'git-pr-publish': 'dev-git-publish',
+    'git-workspace-cleanup': 'dev-git-cleanup',
+    'dev-infrastructure': 'dev-infra-topology',
+    'dev-official-docs-context': 'dev-docs-reference',
+    'dev-document-author': 'dev-docs-author',
+}
 
 
 def safe_path(root: Path, relative: str) -> Path:
@@ -87,18 +100,50 @@ def fields(doc: dict) -> dict:
             'autoload': list_value(skills, 'auto_load'), 'tools': list_value(doc, 'toolsets')}
 
 
-def renamed_skill_dir(path: str, skills_root: str) -> str:
-    """Rewrite only managed old roots, never an unrelated user's lite directory."""
-    normalized = os.path.normpath(path)
-    for root in sorted({skills_root.rstrip('/'), '/opt/custom-skills'}, key=len, reverse=True):
-        old = root + '/lite'
-        if normalized == old:
-            return root + '/core'
-        if normalized.startswith(old + '/'):
-            parts = normalized[len(old) + 1:].split('/')
-            parts[0] = RENAMED_SKILLS.get(parts[0], parts[0])
-            return root + '/core/' + '/'.join(parts)
+def migrated_skill_dir(path: str, skills_root: str) -> str | None:
+    """Migrate only known directories beneath a managed root, including legacy lite paths."""
+    normalized = Path(os.path.normpath(path))
+    for root in sorted({Path(skills_root), Path('/opt/custom-skills')}, key=lambda p: len(p.parts), reverse=True):
+        if not normalized.is_relative_to(root):
+            continue
+        parts = normalized.relative_to(root).parts
+        if not parts:
+            return path
+        group, *children = parts
+        if group in ROLES:
+            return None
+        if group not in ('lite', 'core', 'shared'):
+            return path
+        new_group = 'core' if group == 'lite' else group
+        if children and children[0] in RETIRED:
+            return None
+        if children and children[0] in RENAMED_SKILLS:
+            children[0] = RENAMED_SKILLS[children[0]]
+        elif group == new_group:
+            return path
+        return str(root.joinpath(new_group, *children))
     return path
+
+
+def migrated_names(names: list[str]) -> list[str]:
+    return list(dict.fromkeys(RENAMED_SKILLS.get(name, name) for name in names if name not in RETIRED))
+
+
+def migrate_disabled(value):
+    """Support native list settings and scalar/stringified lists saved by hermes config set."""
+    names = value
+    if isinstance(value, str):
+        names = [value]
+        if value.lstrip().startswith('['):
+            try:
+                names = ast.literal_eval(value.strip())
+            except (ValueError, SyntaxError):
+                return value
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        return value
+    if not any(name.strip() in RENAMED_SKILLS or name.strip() in RETIRED for name in names):
+        return value
+    return migrated_names([name.strip() for name in names])
 
 
 def desired(doc: dict, skills_root: str) -> dict:
@@ -107,15 +152,17 @@ def desired(doc: dict, skills_root: str) -> dict:
     skills = result.setdefault('skills', {})
     if skills is None:
         skills = result['skills'] = {}
-    roots = {skills_root.rstrip('/'), '/opt/custom-skills'}
-    removed = {f'{r}/{role}' for r in roots for role in ROLES}
-    def keep(path):
-        normalized = os.path.normpath(path)
-        return not any(normalized == old or normalized.startswith(old + '/') for old in removed)
+    dirs = (migrated_skill_dir(p, skills_root) for p in before['dirs'])
     skills['external_dirs'] = list(dict.fromkeys(
-        [renamed_skill_dir(p, skills_root) for p in before['dirs'] if keep(p)] +
+        [path for path in dirs if path is not None] +
         [skills_root.rstrip('/') + '/shared', skills_root.rstrip('/') + '/core']))
-    skills['auto_load'] = list(dict.fromkeys([RENAMED_SKILLS.get(s, s) for s in before['autoload'] if s not in RETIRED] + [AUTOLOAD]))
+    skills['auto_load'] = migrated_names([*before['autoload'], AUTOLOAD])
+    if 'disabled' in skills:
+        skills['disabled'] = migrate_disabled(skills['disabled'])
+    by_platform = skills.get('platform_disabled')
+    if isinstance(by_platform, dict):
+        for platform, value in by_platform.items():
+            by_platform[platform] = migrate_disabled(value)
     result['toolsets'] = list(dict.fromkeys(before['tools'] + list(TOOLSETS)))
     kanban = result.get('kanban')
     if kanban is None:

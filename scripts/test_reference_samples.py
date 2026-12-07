@@ -39,7 +39,7 @@ class ReferenceSampleContractTest(unittest.TestCase):
 
     def test_samples_are_not_new_auto_loaded_skills(self):
         self.assertEqual([], list(SAMPLES.rglob('SKILL.md')))
-        session = self.text(ROOT / 'custom-skills/core/dev-session/SKILL.md')
+        session = self.text(ROOT / 'custom-skills/core/dev-session-policy/SKILL.md')
         self.assertNotIn('samples/spring/kotlin', session)
         self.assertNotIn('samples/spring', self.text(ROOT / 'scripts/devkit_default_profile.py'))
 

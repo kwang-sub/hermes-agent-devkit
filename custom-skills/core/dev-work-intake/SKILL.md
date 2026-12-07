@@ -7,7 +7,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [dev, intake, jira, work-item, orchestrator]
-    related_skills: [dev-project-pattern, dev-feature-docs]
+    related_skills: [dev-project-pattern, dev-docs-feature]
     requires_tools: [terminal]
 ---
 
@@ -35,7 +35,7 @@ Normalized Work Item
 
 Jira와 Source Repository에 대해 Read-only로 동작한다.
 
-`dev-session`의 최초 입력은 Jira 또는 Text가 될 수 있지만, v0.1.3의 이 Skill이 실제로 제공하는 Source Adapter는 Jira뿐이다. Text Request는 상위 Workflow가 원문을 Common Work Item으로 취급하며, Jira Adapter 로직을 억지로 재사용하지 않는다.
+`dev-session-policy`의 최초 입력은 Jira 또는 Text가 될 수 있지만, v0.1.3의 이 Skill이 실제로 제공하는 Source Adapter는 Jira뿐이다. Text Request는 상위 Workflow가 원문을 Common Work Item으로 취급하며, Jira Adapter 로직을 억지로 재사용하지 않는다.
 
 ---
 
@@ -558,6 +558,6 @@ dev-work-intake/
    └─ text_intake.py
 ```
 
-현재 Text Entry는 `dev-session`가 직접 Source-independent Request로 취급하며, 향후 `text_intake.py`가 추가되어도 Downstream Contract는 유지한다.
+현재 Text Entry는 `dev-session-policy`가 직접 Source-independent Request로 취급하며, 향후 `text_intake.py`가 추가되어도 Downstream Contract는 유지한다.
 
 `선택적 구현 계획`에 Source-specific Assumption을 넣지 않는다.

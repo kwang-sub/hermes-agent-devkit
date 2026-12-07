@@ -7,7 +7,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [dev, coder, spring, feature, controller, service, dto, validation, exception, problem-detail]
-    related_skills: [dev-official-docs-context, dev-spring-guidelines, dev-spring-data, dev-spring-test, dev-api-docs]
+    related_skills: [dev-docs-reference, dev-spring-guidelines, dev-spring-data, dev-spring-test, dev-api-docs]
     requires_tools: [terminal, skill_view]
 ---
 
@@ -31,7 +31,7 @@ ProblemDetail / ErrorResponse (기존 contract 또는 명시적 요구가 있을
 
 JPA/Repository/QueryDSL이 포함되면 `dev-spring-data`도 적용한다. 테스트가 포함되면 `dev-spring-test`, API 문서가 포함되면 `dev-api-docs`를 적용한다.
 
-외부 SDK/API/client library, 인증 provider, cloud/payment/AI service 등 **외부 연동 기술의 API surface를 새로 사용하거나 version-sensitive signature/config를 변경**하면 구현 전에 `skill_view("dev-official-docs-context")`를 적용한다.
+외부 SDK/API/client library, 인증 provider, cloud/payment/AI service 등 **외부 연동 기술의 API surface를 새로 사용하거나 version-sensitive signature/config를 변경**하면 구현 전에 `skill_view("dev-docs-reference")`를 적용한다.
 
 ## 실행 순서
 

@@ -55,7 +55,7 @@ class NamingMigrationTests(unittest.TestCase):
         current = m.mapping(self.config)
         self.assertEqual(current['skills']['external_dirs'],
             ['/personal/lite', '/opt/custom-skills/shared', '/opt/custom-skills/core'])
-        self.assertEqual(current['skills']['auto_load'], ['user-skill', 'dev-session'])
+        self.assertEqual(current['skills']['auto_load'], ['user-skill', 'dev-session-policy'])
         self.assertTrue(current['skills']['user-setting'])
         for key in ('model', 'memory', 'user-setting', 'toolsets', 'kanban'):
             self.assertEqual(current[key], self.doc[key])
@@ -96,22 +96,71 @@ class NamingMigrationTests(unittest.TestCase):
             m.apply(root)
             self.assertFalse((root / 'devkit-lite').exists())
             self.assertTrue((root / 'devkit-state/migration-state.json').is_file())
-            self.assertEqual(m.mapping(root / 'config.yaml')['skills']['auto_load'], ['dev-session'])
+            self.assertEqual(m.mapping(root / 'config.yaml')['skills']['auto_load'], ['dev-session-policy'])
 
     def test_aliases_deduplicate_without_removing_user_autoloads(self):
         doc = copy.deepcopy(self.doc)
         doc['skills']['auto_load'] = ['mine', 'dev-lite-session', 'dev-session',
                                       'dev-lite-review', 'dev-review', 'dev-implement-plan']
         result = m.desired(doc, '/opt/custom-skills')
-        self.assertEqual(result['skills']['auto_load'], ['mine', 'dev-session', 'dev-review'])
+        self.assertEqual(result['skills']['auto_load'], ['mine', 'dev-session-policy', 'dev-change-review'])
         self.assertEqual(m.desired(result, '/opt/custom-skills'), result)
+
+    def test_boot_migrates_existing_skill_settings_and_keeps_personal_entries(self):
+        doc = copy.deepcopy(self.doc)
+        doc['skills'].update({
+            'external_dirs': ['/personal/core/dev-review', '/skills/core/git-pr-publish',
+                '/skills/shared/dev-document-author/references', '/skills/shared/dev-figma-design',
+                '/skills/core/dev-project-setup/child', '/skills/shared/local-skill'],
+            'auto_load': ['mine', 'dev-session', 'dev-review', 'dev-feature-docs', 'git-pr-publish',
+                'git-workspace-cleanup', 'dev-infrastructure', 'dev-official-docs-context',
+                'dev-document-author', 'dev-session-policy', 'dev-code-review', 'dev-favorite-session',
+                'dev-project-setup', 'dev-analysis-report', 'dev-figma-design', 'dev-design-reference'],
+            'disabled': ['dev-review', 'custom-disabled', 'dev-change-review'],
+            'platform_disabled': {'cli': 'dev-feature-docs',
+                'discord': '["dev-design-reference","dev-document-author","mine"]',
+                'custom': 'unrelated'},
+        })
+        self.config.write_text(m.yaml.safe_dump(doc))
+        original = self.config.read_bytes()
+        self.assertTrue(m.configure(self.root, skills_root='/skills', dry_run=True)['default_config_changed'])
+        self.assertEqual(self.config.read_bytes(), original)
+        self.assertEqual(m.configure(self.root, skills_root='/skills')['status'], 'configured')
+        skills = m.mapping(self.config)['skills']
+        self.assertEqual(skills['external_dirs'], ['/personal/core/dev-review', '/skills/core/dev-git-publish',
+            '/skills/shared/dev-docs-author/references', '/skills/shared/local-skill', '/skills/shared',
+            '/skills/core'])
+        self.assertEqual(skills['auto_load'], ['mine', 'dev-session-policy', 'dev-change-review',
+            'dev-docs-feature', 'dev-git-publish', 'dev-git-cleanup', 'dev-infra-topology',
+            'dev-docs-reference', 'dev-docs-author'])
+        self.assertEqual(skills['disabled'], ['dev-change-review', 'custom-disabled'])
+        self.assertEqual(skills['platform_disabled'], {'cli': ['dev-docs-feature'],
+            'discord': ['dev-docs-author', 'mine'], 'custom': 'unrelated'})
+        self.assertEqual(m.configure(self.root, skills_root='/skills')['status'], 'unchanged')
+
+    def test_migrated_names_resolve_to_packaged_skills(self):
+        root = Path(__file__).resolve().parents[1] / 'custom-skills'
+        names = set()
+        related = set()
+        for path in sorted(root.glob('*/*/SKILL.md')):
+            header = path.read_text(encoding='utf-8').split('---', 2)[1]
+            skill = m.yaml.safe_load(header)
+            name = skill['name']
+            with self.subTest(path=path):
+                self.assertRegex(name, r'^dev-[a-z0-9]+-[a-z0-9]+$')
+                self.assertEqual(name, path.parent.name)
+                self.assertNotIn(name, names)
+            names.add(name)
+            related.update(skill['metadata']['hermes'].get('related_skills', []))
+        self.assertFalse((set(m.RENAMED_SKILLS.values()) | related) - names)
+        self.assertFalse(names & (set(m.RENAMED_SKILLS) | m.RETIRED))
 
     def test_custom_root_nested_managed_path_and_unrelated_paths(self):
         doc = copy.deepcopy(self.doc)
         doc['skills']['external_dirs'] = ['/skills/lite/', '/skills/lite/dev-lite-review',
             '/skills/lite-extra', '/personal/lite', '/opt/custom-skills/lite', '/skills/core']
         dirs = m.desired(doc, '/skills')['skills']['external_dirs']
-        self.assertEqual(dirs, ['/skills/core', '/skills/core/dev-review', '/skills/lite-extra',
+        self.assertEqual(dirs, ['/skills/core', '/skills/core/dev-change-review', '/skills/lite-extra',
             '/personal/lite', '/opt/custom-skills/core', '/skills/shared'])
 
     def test_old_prepared_journal_blocks_even_with_new_applied_journal(self):
@@ -184,7 +233,7 @@ class NamingMigrationTests(unittest.TestCase):
                 result = m.apply(root)
                 self.assertFalse(marker.exists())
                 self.assertEqual((root / result['backup'] / 'profile-state.json').read_bytes(), original)
-                self.assertIn('dev-session', m.mapping(root / 'config.yaml')['skills']['auto_load'])
+                self.assertIn('dev-session-policy', m.mapping(root / 'config.yaml')['skills']['auto_load'])
 
     def test_duplicate_overlay_markers_fail_closed(self):
         for name in ('devkit-lite', 'devkit-state'):
@@ -242,7 +291,7 @@ class NamingMigrationTests(unittest.TestCase):
         def altered_readback(path):
             nonlocal seen_new
             result = original_mapping(path)
-            if 'dev-session' in result.get('skills', {}).get('auto_load', []) and not seen_new:
+            if 'dev-session-policy' in result.get('skills', {}).get('auto_load', []) and not seen_new:
                 seen_new = True
                 return {}
             return result

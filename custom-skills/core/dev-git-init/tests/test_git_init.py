@@ -19,7 +19,7 @@ class GitInitSkillTests(unittest.TestCase):
         cls.template = TEMPLATE.read_text(encoding="utf-8")
 
     def test_skill_identity_and_scoped_devkit_flow(self):
-        for term in ("name: dev-git-init", "dev-session", "초기화만 승인", "GitHub 인증",
+        for term in ("name: dev-git-init", "dev-session-policy", "초기화만 승인", "GitHub 인증",
                      "상위 디렉터리", "Git 루트"):
             with self.subTest(term=term):
                 self.assertIn(term, self.skill)

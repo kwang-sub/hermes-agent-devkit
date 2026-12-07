@@ -7,7 +7,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [dev, frontend, ui, ux, accessibility, responsive, design-reference, design-system, chart]
-    related_skills: [dev-frontend-feature, dev-design-reference, dev-figma-design, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-api-contract]
+    related_skills: [dev-frontend-feature, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-api-contract]
     requires_tools: [terminal]
 ---
 
@@ -15,7 +15,7 @@ metadata:
 
 보이는 UI/interaction을 설계·구현·리뷰할 때만 사용하는 quality capability다. UI/UX Pro Max 전체 runtime을 복제하지 않고 upstream의 안정적인 원칙을 프로젝트 우선 adapter로 사용한다.
 
-Design Source의 IMAGE/Figma/provider 차이는 `dev-design-reference`가 담당한다. 이 Skill은 정규화된 Design Evidence와 실제 구현 품질만 본다.
+제공된 이미지나 Figma 시안이 있으면 확인 가능한 요소를 기준으로 구현을 검토한다. 시안이 없는 화면은 기존 디자인 시스템과 같은 기능의 UI 패턴을 따른다.
 
 ## 우선순위
 

@@ -54,7 +54,7 @@ class MigrationTest(unittest.TestCase):
             self.assertFalse((root / m.STATE_DIR).exists())
             m.configure(root)
             self.assertEqual(m.mapping(config)['model'], 'custom-model')
-            self.assertIn('dev-session', m.mapping(config)['skills']['auto_load'])
+            self.assertIn('dev-session-policy', m.mapping(config)['skills']['auto_load'])
             self.assertFalse(m.configure(root)['default_config_changed'])
             role = root / 'profiles' / 'coder'
             role.mkdir(parents=True)

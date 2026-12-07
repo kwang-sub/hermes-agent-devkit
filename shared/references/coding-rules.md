@@ -347,7 +347,7 @@ Common Coding Rules
         ↓
 Implementation Decision Rules
         ↓
-dev-session
+dev-session-policy
         ↓
 Optional Stack / Capability Skill
         ↓

@@ -12,7 +12,7 @@ Windows 11 + Docker Desktop에서 Hermes **default 프로필의 직접 개발**�
 
 ## 유지되는 기능
 
-Java/Kotlin/Spring/JPA, TypeScript/React/Next.js, API·DBML·DB migration·SQL·성능·Infrastructure·Figma/화면 검증을 필요한 때에만 로드한다. 기존 프로젝트 패턴·버전·의존성·테스트 프레임워크를 우선한다. 모든 작업에 UI 검증이나 package build를 강제하지 않는다.
+Java/Kotlin/Spring/JPA, TypeScript/React/Next.js, API·DBML·DB migration·SQL·성능·인프라·화면 검증을 필요한 때에만 로드한다. 기존 프로젝트 패턴·버전·의존성·테스트 프레임워크를 우선한다. 모든 작업에 UI 검증이나 package build를 강제하지 않는다.
 
 JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐시/산출물 격리, 실행 timeout·자식 프로세스 종료·유효한 PASS 증거 재사용, 영어 코드 로그·Secret 보호 규칙을 유지한다. 자체 검토는 독립 Reviewer 승인과 다르다.
 
@@ -20,30 +20,25 @@ JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐�
 |---|---|
 | 기존 비Git 폴더의 로컬 Git 초기화·최초 커밋 | `dev-git-init` (Java·Node·Python·IDE `.gitignore` 템플릿 포함) |
 | 분리된 작업 공간 생성 / 제거 | `dev-worktree-create` / `dev-worktree-remove` |
-| Git 커밋·푸시·PR 게시 | `git-pr-publish` |
-| 병합 후 Worktree·브랜치 정리 | `git-workspace-cleanup` |
-| 기능 논의·문서화·진행 상태 확인 | `dev-feature-docs` |
-| 자연스러운 문서 작성·수정 및 여러 포맷 출력 | `dev-document-author` |
-| 에러 로그·코드 동작 분석과 공식 문서 근거 보고 | `dev-analysis-report` |
-| 장기 세션 즐겨찾기 등록·목록·재개·Pin 해제 | `dev-favorite-session` ([사용법](docs/favorite-session.md)) |
+| Git 커밋·푸시·PR 게시 | `dev-git-publish` |
+| 병합 후 Worktree·브랜치 정리 | `dev-git-cleanup` |
+| 기능 논의·문서화·진행 상태 확인 | `dev-docs-feature` |
+| 자연스러운 문서 작성·수정 및 여러 포맷 출력 | `dev-docs-author` |
 | 프로젝트 구조·패턴 분석 | `dev-project-pattern` |
-| 선택적 프로젝트 툴체인·설정 보안 준비 | `dev-project-setup` |
 | Jira 요구사항 읽기 | `dev-work-intake` |
-| 변경사항 자체 리뷰 | `dev-review` |
+| 변경사항 자체 리뷰 | `dev-change-review` |
 
 `dev-git-init`은 기존 프로젝트 파일과 `.gitignore`를 보존하고 승인된 파일만 최초 커밋한다. JAR·XLSX·ZIP은 최종 산출물일 수 있어 기본적으로 일괄 제외하지 않는다. 기본 브랜치는 `dev`, 최초 커밋 메시지는 `chore(init): initialize workspace`이며 원격 연결과 푸시는 하지 않는다.
 
-`dev-session`만 기본 자동 로드한다. 스킬 전체 본문을 매번 로드하지 않는다. 별도 Managed Project 등록, Board 생성, 모델 등급 선택, Worker 소유권 검사는 없다.
+`dev-session-policy`만 기본 자동 로드한다. 스킬 전체 본문을 매번 로드하지 않는다. 별도 Managed Project 등록, Board 생성, 모델 등급 선택, Worker 소유권 검사는 없다.
 
-`dev-document-author`는 자연스러운 한국어와 내용 보존을 우선한다. 실제 DOCX/PPTX/XLSX/CSV/PDF 작업은 설치된 Hermes 공식 스킬에 맡기며, 문서 요청에서만 필요한 정책을 읽는다. [사용 방법과 검증 범위](docs/document-author.md)를 참고한다.
+`dev-docs-author`는 자연스러운 한국어와 내용 보존을 우선한다. 실제 DOCX/PPTX/XLSX/CSV/PDF 작업은 설치된 Hermes 공식 스킬에 맡기며, 문서 요청에서만 필요한 정책을 읽는다. [사용 방법과 검증 범위](docs/document-author.md)를 참고한다.
 
-`dev-analysis-report`는 로그 원인·코드 흐름·동작 차이를 **결론 → 확인 근거 → 원인 또는 동작 → 조치와 확인 방법 → 공식 문서** 순서로 간결하게 보고한다. 확인·추정·미확인을 구분하고, `dev-official-docs-context`로 확인한 공식 문서 URL을 해당 판단에 연결한다. `/dev-analysis-report`로 요청할 수 있으며 기본 결과물은 대화의 분석 보고다.
-
-옛 스킬명과 경로는 업데이트 시 관리 항목만 새 이름으로 전환한다. 기존 백업과 복구 기록은 보존한다. [명칭 변경과 기존 설정 전환](docs/naming-migration.md)을 참고한다.
+DevKit의 커스텀 스킬 36개는 모두 `dev-구분-스킬명` 형식을 쓴다. 예를 들어 `dev-git-init`은 Git 초기화, `dev-git-publish`는 Git 게시를 담당한다. 옛 스킬명과 경로는 업데이트 시 관리 항목만 새 이름으로 전환한다. 기존 백업과 복구 기록은 보존한다. [명칭 변경과 기존 설정 전환](docs/naming-migration.md)을 참고한다.
 
 ## 변경 작업 전 계획과 스킬 확인
 
-논의·설계 비교·원인 분석에서는 기존처럼 자유롭게 대화한다. 실제 코드·문서·설정 등을 변경할 시점에만 `dev-session`이 **`# 구현 계획` → `# 사용 스킬`**을 한 번 보여주고 사용자 승인을 기다린다. 스킬은 본문을 실제 읽은 근거가 있을 때만 확인 완료로 표시한다.
+논의·설계 비교·원인 분석에서는 기존처럼 자유롭게 대화한다. 실제 코드·문서·설정 등을 변경할 시점에만 `dev-session-policy`가 **`# 구현 계획` → `# 사용 스킬`**을 한 번 보여주고 사용자 승인을 기다린다. 스킬은 본문을 실제 읽은 근거가 있을 때만 확인 완료로 표시한다.
 
 승인은 기본 Hermes CLI의 선택 화면으로 받는다: **작업 진행 / 작업 보류 / 추가 요구사항**. 3번을 선택하면 즉시 입력 모드로 바뀌며, 추가 입력은 승인이 아니라 계획 수정 요청이다. 취소·빈 입력·미지원 UI는 자동 승인하지 않는다.
 

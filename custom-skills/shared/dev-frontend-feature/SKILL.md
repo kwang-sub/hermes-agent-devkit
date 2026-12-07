@@ -7,7 +7,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [dev, frontend, feature, design-reference, image, figma, ui, ux, typescript, react, nextjs]
-    related_skills: [dev-design-reference, dev-official-docs-context, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-node-dependencies, dev-api-contract, dev-figma-design, dev-ui-ux]
+    related_skills: [dev-docs-reference, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-node-dependencies, dev-api-contract, dev-ui-ux]
     requires_tools: [terminal, skill_view]
 ---
 
@@ -20,7 +20,7 @@ Frontend 구현/검토의 canonical entry다. 실제 Task에 필요한 하위 ca
 ```text
 REFERENCE_DRIVEN
 - IMAGE 또는 FIGMA Reference가 있음
-- dev-design-reference로 Normalized Design Evidence를 먼저 확보
+- 제공된 이미지나 접근 가능한 Figma 프레임에서 이 화면에 필요한 정보를 직접 확인
 - APPROVED는 구현 기준, REFERENCE는 방향 참고, DRAFT는 planning only
 
 CODE_DRIVEN
@@ -38,7 +38,7 @@ FIGMA
 EXISTING_CODE
 ```
 
-IMAGE와 FIGMA의 차이는 provider 단계에서만 다루고 이후 구현 단계/자체 검토 단계는 Normalized Design Evidence를 공통 계약으로 사용한다.
+첨부 이미지나 스크린샷은 그대로 읽고, Figma 링크는 프로젝트에서 사용할 수 있는 도구로 지정된 프레임이나 컴포넌트만 읽는다. 원본을 열 수 없으면 제공된 캡처나 기존 화면으로 확인한 범위를 명시한다. 정확한 시안 대조가 필요한 부분만 접근 가능한 원본이나 캡처를 요청한다.
 
 ## View Strategy / Implementation Architecture
 
@@ -179,30 +179,20 @@ Responsive / Breakpoint Source:
 Desktop/Mobile Verification Matrix:
 ```
 
-## Screen Spec 동작 계약
+## 화면 동작 확인
 
-Screen Spec을 신규 작성하거나 기능/UI/상태 흐름을 의미 있게 바꾸면
-`../dev-design-reference/references/screen-spec-contract.md`와 v2 template을 사용한다.
-REFERENCE_DRIVEN뿐 아니라 CODE_DRIVEN의 기존 Screen Spec에도 적용한다. 검사를 위해 새 이미지/Figma를 강제하지 않는다.
-기능 목록 → UI ID/노출·활성화 규칙 → 실행 시점/검증/정상·예외 결과 → AC ID를 대조한 후 구현한다.
-신규/의미 있게 수정한 명세는 `screen_spec_guard.py --require-behavior-contract`로 구조를 확인한다.
-해당 명세의 승인 동작을 구현할 때는 `--require-approved-behavior`로 별도 동작 승인 기록을 확인한다.
-명세를 바꾸지 않는 기존 승인 범위의 구현 수정에는 새로운 승인 Gate를 만들지 않는다.
-디자인 승인을 제품 동작 승인으로 간주하지 않고, 기능 변경 시 동작 승인 상태/근거를 갱신한다.
-UNKNOWN은 임의 구현하지 않는다. 확인 가능한 기존 규칙은 재사용하고 실제 제품 결정만 기존 승인 흐름에 연결한다.
-자동 조회/정보 표시와 조건부 UI도 누락하지 않는다. 웹/모바일은 기능 ID를 공유하고 차이만 기록한다.
-구현과 Screen Spec을 같은 변경에서 갱신하며 handoff에 F/UI/AC ID별 구현·검증 근거를 남긴다.
+사용자 요구사항과 기존 프로젝트 명세를 기준으로 어떤 요소가 언제 보이고 활성화되는지, 조작 시 정상·오류 결과가 무엇인지 확인한다. 기존 명세에 기능·UI·검수 조건 ID가 있으면 사용하고 동작 변경에 맞춰 관련 항목을 갱신한다. 별도 명세가 없으면 요청과 기존 화면에서 확인한 내용으로 구현한다. 시안에 보이지 않는 동작은 프로젝트의 기존 규칙을 확인하고 결정이 필요한 부분만 사용자와 정한다.
 
 ## 구현 단계 실행 순서
 
 ```text
 1. Frontend package root와 기존 stack/package manager/version 확인
 2. 필요한 실제 실행 환경이 있는지 확인 (코드 분석/수정에는 설치 Gate 없음)
-3. 외부 SDK/API·version-sensitive config/type 오류가 scope면 dev-official-docs-context Gate
+3. 외부 SDK/API·version-sensitive config/type 오류가 scope면 dev-docs-reference Gate
 4. dependency mutation이 실제 scope면 dev-node-dependencies mutation preflight
 5. REFERENCE_DRIVEN | CODE_DRIVEN 결정
-6. REFERENCE_DRIVEN이면 dev-design-reference load
-7. Screen Spec / Design Evidence와 기존 component/token/style/API/test/package pattern 대조
+6. 시안이 있으면 범위와 승인 상태를 확인하고 필요한 배치·상태·동작을 읽음
+7. 확인한 요구사항을 기존 component/token/style/API/test/package pattern과 대조
 8. Desktop/Mobile 범위면 View Strategy와 Package / View Plan 확정
 9. Shared / Split 책임과 API Impact 확정
 10. 필요한 하위 capability만 lazy-load
@@ -228,13 +218,13 @@ UNKNOWN은 임의 구현하지 않는다. 확인 가능한 기존 규칙은 재�
 - API 연동 → dev-api-contract
 - Frontend 테스트 → dev-frontend-test
 - 의존성/환경 진단이 실제 필요할 때 → dev-node-dependencies
-- UI 설계/사용성 변경 → dev-ui-ux 및 필요한 design capability
+- UI 설계/사용성 변경 → dev-ui-ux
 
 React/Next.js가 존재한다는 이유로 모든 Skill을 로드하지 않는다.
 
 ## External Technology Documentation Gate
 
-다음 중 하나면 production source 수정 전에 `skill_view("dev-official-docs-context")`를 적용한다.
+다음 중 하나면 production source 수정 전에 `skill_view("dev-docs-reference")`를 적용한다.
 
 ```text
 외부 SDK/library/API 신규 사용
@@ -293,21 +283,7 @@ Tirith가 `analysis_incomplete`를 반환하면 security finding으로 오인해
 
 Reference와 전역 token/component가 충돌하면 현재 Task 범위를 넘어 global migration하지 않는다. `Design Conflict`와 `Improvement Deferred`로 남긴다.
 
-## IMAGE Reference Package
-
-프로젝트에 별도 convention이 없으면:
-
-```text
-docs/ui/screens/<screen>/
-├─ reference.png
-└─ screen-spec.md
-```
-
-을 권장한다.
-
-`reference.png`는 보이는 계약이고 `screen-spec.md`는 interaction/state/responsive/API 같은 보이지 않는 계약이다.
-
-이미지에서 직접 확인할 수 없는 값은 `INFERRED` 또는 `UNKNOWN`으로 남긴다. screenshot을 보고 exact token/CSS 값을 사실처럼 만들지 않는다.
+시안에서 확인 가능한 배치·문구·요소를 우선한다. 정확한 CSS 값이나 보이지 않는 상호작용은 기존 컴포넌트와 프로젝트 명세를 확인한다. 문서 위치와 형식은 프로젝트 관례를 따른다.
 
 ## Storybook Catalog
 
@@ -364,14 +340,14 @@ ChatGPT/디자인 PNG를 곧바로 장기 regression golden으로 사용하지 �
 
 ## 자체 검토 단계 적용
 
-자체 검토 단계는 기존 `dev-review`의 diff-first/verification reuse 계약을 유지하면서 다음을 추가한다.
+자체 검토 단계는 기존 `dev-change-review`의 diff-first/verification reuse 계약을 유지하면서 다음을 추가한다.
 
 - Frontend Mode / Design Source / Status / Fidelity를 확인한다.
 - Desktop/Mobile 범위면 View Strategy와 실제 package/component 분리가 Plan과 일치하는지 확인한다.
 - `SPLIT_VIEW`/`HYBRID`에서 API/model/state/hooks가 presentation 차이만으로 불필요하게 복제되지 않았는지 확인한다.
 - `SHARED`/`RESPONSIVE`에서 동일 semantic tree를 불필요하게 desktop/mobile 별도 tree로 복제하지 않았는지 확인한다.
 - Desktop/Mobile 차이를 이유로 Backend API가 불필요한 superset DTO 또는 중복 endpoint로 확장되지 않았는지 확인한다.
-- REFERENCE_DRIVEN이면 구현 단계의 Normalized Design Evidence와 `screen-spec.md`를 우선 재사용한다.
+- 시안 기반 작업이면 구현에 사용한 시안, 이미 확인한 사항과 기존 화면 명세가 있으면 함께 검토한다.
 - fidelity finding에 원본이 필요할 때만 IMAGE/Figma Reference를 다시 확인한다.
 - `OBSERVED`, `INFERRED`, `UNKNOWN` 경계를 구현 단계가 무너뜨리지 않았는지 확인한다.
 - approved reference와 project Design System 충돌을 global redesign 요구로 확대하지 않는다.

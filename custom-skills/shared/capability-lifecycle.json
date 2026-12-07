@@ -36,7 +36,7 @@
       "approval_required": true
     },
     {
-      "name": "dev-infrastructure",
+      "name": "dev-infra-topology",
       "domain": "infrastructure",
       "kind": "canonical_entry",
       "approval_required": true

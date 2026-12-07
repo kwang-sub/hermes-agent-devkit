@@ -12,7 +12,7 @@ metadata:
 
 # DevKit Git worktree 제거
 
-사용자가 특정 worktree 제거를 요청할 때만 실행한다. Standard의 `git-workspace-cleanup`, Kanban 완료 상태 또는 PR 게시 여부를 전제하지 않는다.
+사용자가 특정 worktree 제거를 요청할 때만 실행한다. Standard의 `dev-git-cleanup`, Kanban 완료 상태 또는 PR 게시 여부를 전제하지 않는다.
 
 ## 제거 전 필수 점검
 1. 저장소와 삭제 대상 경로를 확정하고 `git -C "$REPO" worktree list --porcelain`에서 **정확히 등록된** linked worktree인지 확인한다.

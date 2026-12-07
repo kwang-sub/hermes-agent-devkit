@@ -7,7 +7,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [git, core, init, workspace, gitignore, java, kotlin, node, python, idea]
-    related_skills: [dev-session, dev-project-setup, dev-project-pattern, git-pr-publish]
+    related_skills: [dev-session-policy, dev-project-pattern, dev-git-publish]
     requires_tools: [terminal]
 ---
 
@@ -31,12 +31,12 @@ metadata:
 2. git -C "$WORKSPACE" rev-parse --show-toplevel, git -C "$WORKSPACE" rev-parse --git-common-dir, git -C "$WORKSPACE" status --short로 현재 폴더 또는 상위 디렉터리의 Git 저장소 여부와 Worktree 여부를 확인한다. Git 루트인 경우 중복 초기화하지 않고, 상위 저장소 내부라면 임의로 중첩 저장소를 만들지 않는다.
 3. 자식 폴더의 .git 디렉터리/파일, Git 경계를 넘어가는 심볼릭 링크, 기존 .gitignore/AGENTS.md, 크기가 큰 바이너리 및 비밀정보로 의심되는 파일명을 확인한다. nested Git, 외부 경로, 인증·개인정보 파일은 최초 커밋 전에 별도 판단한다. 비밀값 원문을 출력하지 않는다.
 4. 초기화 대상 경로, .gitignore 신규/추가 패턴, 추적/제외/보류할 구체적 상대 파일 경로를 미리 제시한다. JAR/XLSX를 최종 결과물인 경우 보존할 수 있게 확인하고 큰 바이너리에는 용량 및 Git LFS 선택지를 설명하되 자동 도입하지 않는다.
-5. dev-session의 기존 # 구현 계획 / # 사용 스킬 및 사용자 선택 승인 UI를 사용한다. 계획에는 Git 초기화와 최초 커밋을 각각 명시한다. 사용자가 초기화만 승인했으면 최초 커밋은 하지 않는다. 승인 전에는 init/add/commit이나 .gitignore 파일 쓰기를 하지 않는다.
+5. dev-session-policy의 기존 # 구현 계획 / # 사용 스킬 및 사용자 선택 승인 UI를 사용한다. 계획에는 Git 초기화와 최초 커밋을 각각 명시한다. 사용자가 초기화만 승인했으면 최초 커밋은 하지 않는다. 승인 전에는 init/add/commit이나 .gitignore 파일 쓰기를 하지 않는다.
 
 ## 승인 후 실행
 
 1. 직전 확인한 작업 루트와 Git 부재 상태를 재조회한다. 다른 프로세스가 Git을 생성했거나 검토한 파일 목록이 달라졌다면 중단·재확인한다.
-2. .gitignore가 없을 때만 템플릿을 복사한다. 이미 있으면 줄바꿈/인코딩/주석/기존 규칙을 보존하며, 승인된 누락 항목만 보강한다. 기존 파일을 포맷하거나 덮어쓰지 않는다. dev-project-setup의 ensure_gitignore.py는 기존 저장소 보안 보강용으로 필요할 때만 사용하며 초기화 전 선행조건이 아니다.
+2. .gitignore가 없을 때만 템플릿을 복사한다. 이미 있으면 줄바꿈/인코딩/주석/기존 규칙을 보존하며, 승인된 누락 항목만 보강한다. 기존 파일을 포맷하거나 덮어쓰지 않는다.
 3. git -C "$WORKSPACE" init -b dev 실행. 원격 연결이나 global Git 설정 변경은 하지 않는다.
 4. git check-ignore -v, git status --short --untracked-files=all로 실제 포함·제외를 확인한다. 미리 승인한 경로만 git add -- <approved-relative-paths>로 스테이징한다. git add -A 또는 git add . 같은 일괄 추가는 하지 않는다.
 5. git diff --cached --name-only, git diff --cached --stat, git diff --cached --check로 실제 staged 파일 목록을 승인된 목록과 비교한다. 비밀정보·예상치 못한 파일·중첩 저장소 등 문제가 있으면 커밋을 중단하고 사용자에게 알린다.
@@ -47,5 +47,5 @@ metadata:
 
 - 기존 파일 삭제/강제 변경, reset, restore, stash, clean, 무단 원격 작업, 브랜치 재설정, 다른 Worktree 변경을 하지 않는다.
 - 최초 커밋 승인은 remote 추가·GitHub 게시·push·PR·tag 또는 LFS 설치의 승인이 아니다.
-- dev-project-setup은 이미 구성된 프로젝트의 설정 준비용, git-pr-publish는 원격 게시용이다. dev-git-init은 신규 **로컬 Git 초기화**만 소유한다.
+- 원격 게시를 요청하면 dev-git-publish를 사용한다. dev-git-init은 신규 **로컬 Git 초기화**만 소유한다.
 - 테스트 통과나 Git 초기화만으로 사용자 작업공간의 비밀정보가 전부 보호되었다고 주장하지 않는다.
