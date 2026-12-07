@@ -219,7 +219,7 @@ def build_mark_command(workspace: Path, package_root: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Resolve the canonical pnpm dependency mutation/restore contract"
+        description="Optional managed-pnpm dependency planner; other projects use their existing native commands."
     )
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--package-root")

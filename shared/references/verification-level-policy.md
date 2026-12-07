@@ -30,7 +30,7 @@ python3 /opt/devkit/scripts/verification/gradle_verification_cached.py \
 
 ## Node / TypeScript
 
-`dev-node-dependencies`의 environment/build policy를 통과한 후 `node_runtime.py`의 Linux 격리 workspace를 사용한다. `package.json`의 typecheck/check/test/build와 기존 테스트 도구를 우선한다. `node_verification_cached.py`에 검증 범위와 canonical pnpm command를 넘긴다. dependency 변경은 검증 캐시 경로에서 수행하지 않는다. PACKAGE_BUILD는 항상 fresh 검증한다.
+프로젝트의 기존 package manager, runtime, `package.json`의 typecheck/check/test/build 및 기존 테스트 도구를 우선한다. Windows bind mount에서 Linux 격리를 권장하며 필요 시 `dev-node-dependencies`의 실행/캐시 도구를 선택한다. dependency 변경은 검증 캐시 경로에서 수행하지 않는다. PACKAGE_BUILD는 항상 fresh 검증한다.
 
 ## 증거의 유효 범위
 

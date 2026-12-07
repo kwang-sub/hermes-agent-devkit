@@ -159,6 +159,6 @@ bash scripts/verify.sh
 
 CI는 PR 및 dev 기준으로 Linux 회귀와 Windows updater 안전성 검증을 실행하고, 개별 Maven/UI/최신 Hermes 이미지 검증은 관련 경로 변경 및 수동 실행을 중심으로 수행한다. 최신 Hermes 호환성은 정기적으로도 확인한다. 실제 제품의 UI 검증은 선택적인 별도 browser smoke다. Windows PowerShell 모의 검사와 Linux Docker 검증이 사용자의 Windows Docker Desktop/OAuth/모델 응답을 대신하지는 않는다.
 
-Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node/pnpm은 `dev-node-dependencies`의 기존 도구를 쓴다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
+Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm 및 pnpm을 제공하고 Yarn/Bun은 해당 runtime이 있을 때 사용한다. DevKit을 위한 lockfile migration은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 
 상세 전환 경계는 `docs/devkit-migration.md`, 검증 이동 내역은 `docs/validation-history.md`를 참고한다.

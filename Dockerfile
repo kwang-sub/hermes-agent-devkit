@@ -3,6 +3,7 @@ ARG HERMES_BASE_IMAGE=nousresearch/hermes-agent:latest
 FROM eclipse-temurin:8-jdk-jammy AS jdk8
 FROM eclipse-temurin:17-jdk-jammy AS jdk17
 FROM eclipse-temurin:21-jdk-jammy AS jdk21
+FROM node:22-bookworm-slim AS devkit-node
 
 # Upstream-sensitive DevKit patches live in their own stage so CI can validate
 # nousresearch/hermes-agent:latest without paying the full Git/JDK runtime build cost.
@@ -224,12 +225,17 @@ ENV HERMES_MAVEN_DIST_ROOT=/opt/data/maven/distributions
 ENV HERMES_MAVEN_DOWNLOAD_ROOT=/opt/data/maven/downloads
 ENV HERMES_MAVEN_LOCK_ROOT=/opt/data/maven/locks
 
-# Node projects use pnpm as the only DevKit package manager. The standalone
-# bootstrap is pinned for reproducibility; project Node/pnpm versions still come
-# from package.json devEngines and are cached under the persistent /opt/data volume.
+# Provide a baseline Node/npm toolchain without replacing Hermes upstream Node.
+# Existing project runtime/version declarations take precedence.
+COPY --from=devkit-node /usr/local/bin/node /opt/devkit/node/bin/node
+COPY --from=devkit-node /usr/local/lib/node_modules/npm /opt/devkit/node/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/devkit/node/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /opt/devkit/node/bin/npx
+# Keep standalone pnpm available for existing managed-pnpm projects.
+
 ENV PNPM_HOME=/opt/pnpm
 ENV HERMES_NODE_ROOT=/opt/data/node
-ENV PATH="/usr/local/bin:/opt/pnpm/bin:/opt/pnpm:${PATH}"
+ENV PATH="/usr/local/bin:/opt/pnpm/bin:/opt/pnpm:${PATH}:/opt/devkit/node/bin"
 
 RUN mkdir -p "$PNPM_HOME" "$HERMES_NODE_ROOT" \
     && touch /tmp/pnpm-shrc \

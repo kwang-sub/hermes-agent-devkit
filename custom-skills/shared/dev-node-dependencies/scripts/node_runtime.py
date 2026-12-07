@@ -38,7 +38,7 @@ class RuntimeErrorPolicy(RuntimeError):
 
 def parse_args() -> tuple[argparse.Namespace, list[str]]:
     parser = argparse.ArgumentParser(
-        description="Run pnpm verification in the Linux-only Hermes Node workspace."
+        description="Run existing project package-manager verification in the Linux isolated workspace."
     )
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--cwd", default=".", help="Command cwd relative to workspace")
@@ -51,87 +51,29 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
     return args, command
 
 
-def read_manifest(package_root: Path) -> dict:
-    path = package_root / "package.json"
-    try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeErrorPolicy(f"cannot read valid package.json: {path}: {exc}") from exc
-    if not isinstance(manifest, dict):
-        raise RuntimeErrorPolicy(f"package.json root must be an object: {path}")
-    return manifest
-
-
-def resolve_project_toolchain(manifest: dict) -> tuple[str, str]:
-    dev_engines = manifest.get("devEngines")
-    if not isinstance(dev_engines, dict):
-        raise RuntimeErrorPolicy(
-            "package.json must declare devEngines.runtime and devEngines.packageManager for the DevKit pnpm toolchain"
-        )
-
-    runtime_value = dev_engines.get("runtime")
-    runtime_entries = runtime_value if isinstance(runtime_value, list) else [runtime_value]
-    node_entries = [
-        item
-        for item in runtime_entries
-        if isinstance(item, dict) and str(item.get("name", "")).strip() == "node"
-    ]
-    if len(node_entries) != 1:
-        raise RuntimeErrorPolicy(
-            "package.json devEngines.runtime must declare exactly one Node runtime"
-        )
-    node_entry = node_entries[0]
-    node_version = str(node_entry.get("version", "")).strip()
-    if not node_version:
-        raise RuntimeErrorPolicy("package.json devEngines.runtime Node version is missing")
-    if str(node_entry.get("onFail", "")).strip() != "download":
-        raise RuntimeErrorPolicy(
-            "package.json devEngines.runtime Node onFail must be 'download'"
-        )
-
-    manager = dev_engines.get("packageManager")
-    if not isinstance(manager, dict):
-        raise RuntimeErrorPolicy(
-            "package.json devEngines.packageManager must declare pnpm"
-        )
-    if str(manager.get("name", "")).strip() != "pnpm":
-        raise RuntimeErrorPolicy(
-            "package.json devEngines.packageManager.name must be 'pnpm'"
-        )
-    pnpm_version = str(manager.get("version", "")).strip()
-    if not pnpm_version:
-        raise RuntimeErrorPolicy(
-            "package.json devEngines.packageManager pnpm version is missing"
-        )
-    if str(manager.get("onFail", "")).strip() != "download":
-        raise RuntimeErrorPolicy(
-            "package.json devEngines.packageManager pnpm onFail must be 'download'"
-        )
-    return node_version, pnpm_version
-
-
 def command_basename(command: list[str]) -> str:
-    return Path(command[0]).name.lower()
+    name = Path(command[0]).name.lower()
+    return "pnpm" if name == "pn" else name
 
 
-def validate_pnpm_command(command: list[str]) -> None:
+def validate_pnpm_command(command: list[str], manager: str | None = None) -> None:
+    """Compatibility name for the verification-only package-manager validator."""
     entry = command_basename(command)
-    if entry not in {"pnpm", "pn"}:
+    if entry not in {"npm", "pnpm", "yarn", "bun"} or (manager and entry != manager):
         raise RuntimeErrorPolicy(
-            f"only pnpm verification commands are supported by the DevKit Node runtime, got: {entry}"
+            f"verification command must match the project's package manager ({manager or 'npm/pnpm/yarn/bun'}), got: {entry}"
         )
-
-    subcommand = ""
-    for token in command[1:]:
-        if token.startswith("-"):
-            continue
-        subcommand = token.lower()
-        break
-    if subcommand in PNPM_MUTATING_SUBCOMMANDS:
+    # No install/add/update/publish/config or implicit package downloads through
+    # this wrapper. Execute approved dependency operations via the terminal guard.
+    subcommand = command[1].lower() if len(command) > 1 else ""
+    if subcommand not in {"run", "run-script", "test", "exec"}:
         raise RuntimeErrorPolicy(
-            f"dependency mutation 'pnpm {subcommand}' must run through dev-node-dependencies/Tirith, not node_runtime.py"
+            f"dependency mutation or unsupported command '{entry} {subcommand}' must run through dev-node-dependencies/Tirith or the actual terminal guard, not node_runtime.py"
         )
-
+    if subcommand == "exec" and entry != "pnpm":
+        raise RuntimeErrorPolicy("use an existing project script; implicit exec downloads are not supported")
+    if subcommand == "exec" and (len(command) < 3 or command[2].startswith("-")):
+        raise RuntimeErrorPolicy("pnpm exec requires an explicit existing project executable")
 
 def runtime_environment(paths: dict[str, Path | str | bool]) -> dict[str, str]:
     env = os.environ.copy()
@@ -141,6 +83,9 @@ def runtime_environment(paths: dict[str, Path | str | bool]) -> dict[str, str]:
             "PNPM_HOME": str(paths["pnpm_home"]),
             "PNPM_STORE_DIR": str(paths["pnpm_store"]),
             "npm_config_store_dir": str(paths["pnpm_store"]),
+            "npm_config_cache": str(Path(paths["node_root"]) / "npm-cache"),
+            "YARN_CACHE_FOLDER": str(Path(paths["node_root"]) / "yarn-cache"),
+            "BUN_INSTALL_CACHE_DIR": str(Path(paths["node_root"]) / "bun-cache"),
             "XDG_CACHE_HOME": str(paths["xdg_cache"]),
             "TMPDIR": str(paths["tmp"]),
             "NODE_REPL_HISTORY": str(Path(paths["package_state"]) / "node_repl_history"),
@@ -178,7 +123,7 @@ def main() -> int:
         source_cwd = resolve_cwd(workspace, args.cwd)
         source_package_root = resolve_package_root(workspace, source_cwd)
         environment_evidence = validate_project_environment(source_package_root)
-        validate_pnpm_command(command)
+        validate_pnpm_command(command, str(environment_evidence["package_manager"]))
 
         root = Path(os.getenv("HERMES_NODE_ROOT", str(DEFAULT_ROOT))).expanduser().resolve()
         key = workspace_key(workspace)
@@ -191,13 +136,15 @@ def main() -> int:
                 root=root,
             )
             isolated_package_root = Path(paths["isolated_package_root"])
-            node_requirement, pnpm_requirement = resolve_project_toolchain(
-                read_manifest(isolated_package_root)
-            )
-            if not paths["dependencies_ready"]:
+            node_requirement = environment_evidence["node_requirement"]
+            pnpm_requirement = environment_evidence["pnpm_requirement"]
+            manifest = json.loads((isolated_package_root / "package.json").read_text(encoding="utf-8"))
+            needs_dependencies = any(manifest.get(section) for section in
+                                     ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"))
+            if not paths["dependencies_ready"] and (needs_dependencies or environment_evidence["managed_pnpm"]):
                 raise RuntimeErrorPolicy(
-                    "isolated Node dependencies are not restored for the current package.json/pnpm-lock.yaml/pnpm-workspace.yaml fingerprint; "
-                    "run dev-node-dependencies preflight, execute the exact RESTORE_COMMAND in RESTORE_WORKDIR, "
+                    "isolated Node dependencies are not restored for the current project dependency fingerprint; "
+                    "prepare with node_workspace.py and run the project\'s approved native restore command in the isolated directory, "
                     "then run node_workspace.py --mark-restored before verification"
                 )
             env = runtime_environment(paths)
@@ -220,7 +167,7 @@ def main() -> int:
             print(f"NODE_RUNTIME_STORE={paths['pnpm_store']}")
             print(f"NODE_RUNTIME_DEPENDENCY_FINGERPRINT={paths['current_dependency_fingerprint']}")
             print(f"NODE_RUNTIME_LOCK={lock_path}")
-            print("NODE_RUNTIME_PACKAGE_MANAGER=pnpm")
+            print(f"NODE_RUNTIME_PACKAGE_MANAGER={environment_evidence['package_manager']}")
             print("NODE_RUNTIME_OUTPUT_POLICY=linux-isolated-workspace;workspace-serialized")
             sys.stdout.flush()
 

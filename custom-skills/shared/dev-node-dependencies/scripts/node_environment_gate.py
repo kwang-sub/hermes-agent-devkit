@@ -105,7 +105,7 @@ def validate_package_manager_declaration(manifest: dict) -> str:
     return value
 
 
-def validate_project_environment(package_root: Path) -> dict[str, object]:
+def _validate_managed_pnpm_environment(package_root: Path) -> dict[str, object]:
     manifest = read_manifest(package_root)
     node_requirement, pnpm_requirement = resolve_dev_engines(manifest)
     package_manager_declaration = validate_package_manager_declaration(manifest)
@@ -148,9 +148,94 @@ def validate_project_environment(package_root: Path) -> dict[str, object]:
     }
 
 
+LOCKFILE_MANAGERS = {
+    "npm-shrinkwrap.json": "npm",
+    "package-lock.json": "npm",
+    "pnpm-lock.yaml": "pnpm",
+    "yarn.lock": "yarn",
+    "bun.lock": "bun",
+    "bun.lockb": "bun",
+}
+
+
+def detect_project_toolchain(package_root: Path) -> dict[str, object]:
+    """Read existing project intent; do not create a DevKit toolchain contract."""
+    manifest = read_manifest(package_root)
+    declared = manifest.get("packageManager")
+    dev = manifest.get("devEngines")
+    dev = dev if isinstance(dev, dict) else {}
+    dev_manager = dev.get("packageManager")
+    declared_name = declared.split("@", 1)[0] if isinstance(declared, str) else None
+    dev_name = dev_manager.get("name") if isinstance(dev_manager, dict) else None
+    if declared is not None and declared_name not in set(LOCKFILE_MANAGERS.values()):
+        raise EnvironmentGateError("unrecognized packageManager declaration",
+                                   "PROJECT_TOOLCHAIN_CONFLICT")
+    if dev_name is not None and dev_name not in set(LOCKFILE_MANAGERS.values()):
+        raise EnvironmentGateError("unrecognized devEngines.packageManager name",
+                                   "PROJECT_TOOLCHAIN_CONFLICT")
+    locks = [name for name in LOCKFILE_MANAGERS if (package_root / name).is_file()]
+    candidates = {LOCKFILE_MANAGERS[name] for name in locks}
+    candidates.update(name for name in (declared_name, dev_name) if name)
+    if len(candidates) > 1:
+        raise EnvironmentGateError(
+            "conflicting existing package managers: " + ", ".join(sorted(candidates))
+            + "; confirm the project's actual toolchain (no migration required)",
+            "PROJECT_TOOLCHAIN_CONFLICT",
+        )
+    manager = next(iter(candidates), "npm")
+    engines = manifest.get("engines")
+    engines = engines if isinstance(engines, dict) else {}
+    runtime = dev.get("runtime")
+    runtime = runtime if isinstance(runtime, list) else [runtime]
+    node_requirement = next(
+        (str(item.get("version")) for item in runtime
+         if isinstance(item, dict) and item.get("name") == "node" and item.get("version")),
+        str(engines.get("node", "PROJECT_OR_AVAILABLE_RUNTIME")),
+    )
+    managed = False
+    if manager == "pnpm" and "pnpm-lock.yaml" in locks:
+        try:
+            resolve_dev_engines(manifest)
+            managed = True
+        except EnvironmentGateError:
+            # The old managed-pnpm adapter is optional; ordinary pnpm is valid.
+            pass
+    source = ("package.json packageManager" if declared_name else
+              "package.json devEngines.packageManager" if dev_name else
+              "project lockfile" if locks else "npm default (confirm existing project convention)")
+    return {
+        "package_manager": manager,
+        "package_manager_source": source,
+        "package_manager_declaration": declared or "NOT_DECLARED",
+        "node_requirement": node_requirement,
+        "lockfile": str(package_root / locks[0]) if locks else "NOT_PRESENT",
+        "managed_pnpm": managed,
+        "pnpm_requirement": "PROJECT_OR_AVAILABLE_RUNTIME",
+        "build_policy_file": "NOT_REQUIRED",
+        "approved_builds": [],
+        "denied_builds": [],
+    }
+
+
+def validate_project_environment(package_root: Path) -> dict[str, object]:
+    evidence = detect_project_toolchain(package_root)
+    manager = str(evidence["package_manager"])
+    if not shutil.which(manager):
+        raise EnvironmentGateError(
+            f"project package manager is unavailable: {manager}; install/select it for this project",
+            "DEVKIT_RUNTIME_CAPABILITY_MISSING",
+        )
+    if evidence["managed_pnpm"]:
+        evidence.update(_validate_managed_pnpm_environment(package_root))
+    elif manager != "bun" and not shutil.which("node"):
+        raise EnvironmentGateError("Node runtime is unavailable; select the project's runtime",
+                                   "DEVKIT_RUNTIME_CAPABILITY_MISSING")
+    return evidence
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Block non-canonical Node projects before Hermes frontend commands can run."
+        description="Inspect the existing project package manager and optional managed pnpm capabilities."
     )
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--cwd", default=".", help="Package cwd relative to workspace")
@@ -169,30 +254,23 @@ def main() -> int:
         print("BLOCKER_CLASS=NONE")
         print(f"WORKSPACE={workspace}")
         print(f"PACKAGE_ROOT={package_root}")
-        print("PACKAGE_MANAGER=pnpm")
-        print(
-            "PACKAGE_MANAGER_SOURCE=package.json devEngines.packageManager"
-        )
-        print(
-            f"PACKAGE_MANAGER_DECLARATION={evidence['package_manager_declaration']}"
-        )
-        print(f"PNPM_REQUIREMENT={evidence['pnpm_requirement']}")
+        print(f"PACKAGE_MANAGER={evidence['package_manager']}")
+        print(f"PACKAGE_MANAGER_SOURCE={evidence['package_manager_source']}")
+        print(f"PACKAGE_MANAGER_DECLARATION={evidence['package_manager_declaration']}")
         print(f"NODE_REQUIREMENT={evidence['node_requirement']}")
         print(f"CANONICAL_LOCKFILE={evidence['lockfile']}")
-        print("CANONICAL_LOCKFILE_PRESENT=true")
-        print("LEGACY_LOCKFILES=NONE")
-        print(f"PNPM_BUILD_POLICY_FILE={evidence['build_policy_file']}")
-        print("PNPM_BUILD_POLICY_SOURCE=pnpm-workspace.yaml")
-        print("PNPM_STRICT_DEP_BUILDS=true")
-        print("PNPM_DANGEROUSLY_ALLOW_ALL_BUILDS=false")
-        print(
-            "PNPM_APPROVED_BUILDS="
-            + (",".join(evidence["approved_builds"]) if evidence["approved_builds"] else "NONE")
-        )
-        print(
-            "PNPM_DENIED_BUILDS="
-            + (",".join(evidence["denied_builds"]) if evidence["denied_builds"] else "NONE")
-        )
+        print("CANONICAL_LOCKFILE_PRESENT=" + ("false" if evidence["lockfile"] == "NOT_PRESENT" else "true"))
+        print("MANAGED_PNPM=" + ("true" if evidence["managed_pnpm"] else "false"))
+        if evidence["managed_pnpm"]:
+            print(f"PNPM_REQUIREMENT={evidence['pnpm_requirement']}")
+            print("LEGACY_LOCKFILES=NONE")
+            print(f"PNPM_BUILD_POLICY_FILE={evidence['build_policy_file']}")
+            print("PNPM_BUILD_POLICY_SOURCE=pnpm-workspace.yaml")
+            print("PNPM_STRICT_DEP_BUILDS=true")
+            print("PNPM_DANGEROUSLY_ALLOW_ALL_BUILDS=false")
+            print("PNPM_APPROVED_BUILDS=" + (",".join(evidence["approved_builds"]) or "NONE"))
+            print("PNPM_DENIED_BUILDS=" + (",".join(evidence["denied_builds"]) or "NONE"))
+
         print("SOURCE_VERIFICATION_POLICY=FORBIDDEN")
         print("VERIFICATION_RUNTIME=node_runtime.py")
         print("DEPENDENCY_MUTATION_POLICY=dev-node-dependencies")

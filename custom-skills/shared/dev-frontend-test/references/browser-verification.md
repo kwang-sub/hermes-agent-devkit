@@ -9,7 +9,7 @@ Applies to DevKit frontend work, including same-session fixes and retries.
 승인된 Verification Provider/Method/Environment와 프로젝트의 기존
 Playwright/Cypress/Storybook/Testing Library/test scripts를 우선한다.
 새 dependency 설치·Provider 전환·production 인증/DB 변경은 기존 승인 절차를 따른다.
-Node 명령은 기존 node_environment_gate.py, node_verification_cached.py, node_runtime.py를 사용한다.
+Node 명령은 프로젝트의 기존 package manager와 scripts를 사용한다. Windows bind mount에서는 Linux 격리를 권장하고 필요할 때 dev-node-dependencies의 진단/실행 helper를 사용한다.
 
 Screen Spec의 F/UI/AC와 **이번 작업에 필요한 capability만** 연결한다.
 일반 화면에서 beforeunload·다운로드·클립보드 전체를 필수 사전 검사로 돌리지 않는다.

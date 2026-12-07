@@ -107,6 +107,9 @@ def make_workspace(base: Path) -> tuple[Path, dict[str, str], Path]:
         'printf "ARGS=%s\\n" "$*" >> "$NODE_RUNTIME_TEST_LOG"\n'
         'if [ -n "${PNPM_TEST_SLEEP_SECONDS:-}" ]; then sleep "$PNPM_TEST_SLEEP_SECONDS"; fi\n',
     )
+    # Standalone fake executables keep tests independent of host npm/Node versions.
+    make_executable(base / "node", "#!/bin/sh\nexit 0\n")
+    make_executable(base / "npm", fake_pnpm.read_text(encoding="utf-8"))
     env = os.environ.copy()
     env.update(
         {
@@ -446,10 +449,10 @@ def test_non_pnpm_command_is_rejected() -> None:
         workspace, env, _fake_pnpm = make_workspace(base)
         result = run_runtime(workspace, env, ["npm", "run", "build"])
         assert result.returncode == 2
-        assert "only pnpm verification commands are supported" in result.stderr
+        assert "must match the project's package manager" in result.stderr
 
 
-def test_missing_dev_engines_runtime_is_blocked() -> None:
+def test_plain_pnpm_without_dev_engines_runtime_runs() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         workspace, env, fake_pnpm = make_workspace(base)
@@ -460,8 +463,8 @@ def test_missing_dev_engines_runtime_is_blocked() -> None:
         result = run_runtime(
             workspace, env, [str(fake_pnpm), "run", "build"]
         )
-        assert result.returncode == 2
-        assert "must declare exactly one Node runtime" in result.stderr
+        assert result.returncode == 0, result.stderr
+        assert "NODE_RUNTIME_PACKAGE_MANAGER=pnpm" in result.stdout
 
 
 def test_non_pnpm_project_is_blocked() -> None:
@@ -479,7 +482,7 @@ def test_non_pnpm_project_is_blocked() -> None:
             workspace, env, [str(fake_pnpm), "run", "build"]
         )
         assert result.returncode == 2
-        assert "packageManager.name must be 'pnpm'" in result.stderr
+        assert "PROJECT_TOOLCHAIN_CONFLICT" in result.stderr
 
 
 def test_environment_gate_passes_for_canonical_pnpm_project() -> None:
@@ -495,7 +498,7 @@ def test_environment_gate_passes_for_canonical_pnpm_project() -> None:
         assert "VERIFICATION_RUNTIME=node_runtime.py" in result.stdout
 
 
-def test_environment_gate_blocks_legacy_npm_project_before_verification() -> None:
+def test_environment_gate_blocks_conflicting_project_declarations() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         workspace, env, fake_pnpm = make_workspace(base)
@@ -513,7 +516,7 @@ def test_environment_gate_blocks_legacy_npm_project_before_verification() -> Non
         gate = run_environment_gate(workspace, env)
         assert gate.returncode == 2
         assert "FRONTEND_ENVIRONMENT_GATE=BLOCKED" in gate.stderr
-        assert "BLOCKER_CLASS=PROJECT_TOOLCHAIN_MIGRATION_REQUIRED" in gate.stderr
+        assert "BLOCKER_CLASS=PROJECT_TOOLCHAIN_CONFLICT" in gate.stderr
         assert "SOURCE_VERIFICATION_POLICY=FORBIDDEN" in gate.stderr
 
         runtime = run_runtime(
@@ -521,36 +524,63 @@ def test_environment_gate_blocks_legacy_npm_project_before_verification() -> Non
         )
         assert runtime.returncode == 2
         assert (
-            "NODE_RUNTIME_BLOCKER_CLASS=PROJECT_TOOLCHAIN_MIGRATION_REQUIRED"
+            "NODE_RUNTIME_BLOCKER_CLASS=PROJECT_TOOLCHAIN_CONFLICT"
             in runtime.stderr
         )
         assert not Path(env["NODE_RUNTIME_TEST_LOG"]).exists()
 
 
-def test_environment_gate_blocks_missing_pnpm_lock() -> None:
+def test_environment_gate_accepts_project_without_lock() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         workspace, env, fake_pnpm = make_workspace(base)
         (workspace / "pnpm-lock.yaml").unlink()
 
         gate = run_environment_gate(workspace, env)
-        assert gate.returncode == 2
-        assert "BLOCKER_CLASS=PROJECT_TOOLCHAIN_MIGRATION_REQUIRED" in gate.stderr
-        assert "pnpm-lock.yaml is required" in gate.stderr
+        assert gate.returncode == 0, gate.stderr
+        assert "CANONICAL_LOCKFILE_PRESENT=false" in gate.stdout
 
         runtime = run_runtime(
             workspace, env, [str(fake_pnpm), "run", "typecheck"]
         )
         assert runtime.returncode == 2
-        assert "pnpm-lock.yaml is required" in runtime.stderr
+        assert "dependencies are not restored" in runtime.stderr
         assert not Path(env["NODE_RUNTIME_TEST_LOG"]).exists()
+
+
+
+def test_existing_npm_project_runs_without_migration() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        workspace, env, _ = make_workspace(base)
+        (workspace / "pnpm-lock.yaml").unlink()
+        manifest = {"name": "frontend", "scripts": {"test": "node test.js"},
+                    "dependencies": {"react": "19.3.0"}}
+        (workspace / "package.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (workspace / "package-lock.json").write_text('{"lockfileVersion":3}', encoding="utf-8")
+        gate = run_environment_gate(workspace, env)
+        assert gate.returncode == 0, gate.stderr
+        assert "PACKAGE_MANAGER=npm" in gate.stdout
+        isolated = prepare_restored_workspace(workspace, env)
+        result = run_runtime(workspace, env, ["npm", "test"])
+        assert result.returncode == 0, result.stderr
+        assert "NODE_RUNTIME_PACKAGE_MANAGER=npm" in result.stdout
+        assert f"PWD={isolated}" in Path(env["NODE_RUNTIME_TEST_LOG"]).read_text()
+        assert (workspace / "node_modules/windows-host-marker.txt").is_file()
+        assert not (workspace / "pnpm-lock.yaml").exists()
+        assert json.loads((workspace / "package.json").read_text()) == manifest
+        # A changed npm lock invalidates Linux dependencies just like pnpm.
+        (workspace / "package-lock.json").write_text('{"lockfileVersion":3,"changed":true}')
+        result = run_runtime(workspace, env, ["npm", "test"])
+        assert result.returncode == 2 and "dependencies are not restored" in result.stderr
 
 
 def main() -> int:
     tests = (
+        test_existing_npm_project_runs_without_migration,
         test_environment_gate_passes_for_canonical_pnpm_project,
-        test_environment_gate_blocks_legacy_npm_project_before_verification,
-        test_environment_gate_blocks_missing_pnpm_lock,
+        test_environment_gate_blocks_conflicting_project_declarations,
+        test_environment_gate_accepts_project_without_lock,
         test_verification_runs_in_linux_isolated_workspace,
         test_internal_node_modules_survive_sync_but_generated_output_is_reset,
         test_dependency_fingerprint_change_invalidates_linux_node_modules,
@@ -564,7 +594,7 @@ def main() -> int:
         test_workspace_lock_blocks_concurrent_verification,
         test_dependency_mutation_is_rejected_to_preserve_tirith_guard,
         test_non_pnpm_command_is_rejected,
-        test_missing_dev_engines_runtime_is_blocked,
+        test_plain_pnpm_without_dev_engines_runtime_runs,
         test_non_pnpm_project_is_blocked,
     )
     for test in tests:
