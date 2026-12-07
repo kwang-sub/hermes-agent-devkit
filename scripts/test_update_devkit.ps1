@@ -53,7 +53,7 @@ function global:docker {
         $Image=if ($global:FixtureRecreated) {$global:FixtureNewDigest} else {$global:FixtureLegacyDigest}
         ConvertTo-Json -InputObject @([pscustomobject]@{
             Id=$Id;Image=$Image;Mounts=$Mounts;State=[pscustomobject]@{Running=$true}
-            Config=[pscustomobject]@{WorkingDir='/workspace';Env=@('TOKEN=never-store-env-secret');Labels=@{secret='never-store-label-secret'}}
+            Config=[pscustomobject]@{WorkingDir='/workspace';Env=@('TOKEN=never-store-env-secret','GATEWAY_MULTIPLEX_PROFILES=true');Labels=@{secret='never-store-label-secret'}}
         }) -Depth 10 -Compress
         return
     }
@@ -158,7 +158,7 @@ try {
     if (@($Calls | Where-Object {$_ -like '* image inspect *' + $global:FixtureLegacyDigest}).Count) {
         throw 'Obsolete container image was queried despite a usable tagged image'
     }
-    if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 2) { throw 'History introduced another container inspection' }
+    if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 3) { throw 'Unexpected container inspection count' }
     $Skipped=Run-Fixture 'image-missing-before-build' $false
     if (@($Skipped | Where-Object {$_ -like 'docker run *'}).Count -ne 2) { throw 'Both mandatory post-build gates missing after pre-build image lookup failed' }
     if (@($Skipped | Where-Object {$_ -like '* image inspect *' + $global:FixtureLegacyDigest}).Count -ne 1) {
