@@ -12,5 +12,5 @@ bash -n scripts/hermes-java
 bash -n scripts/hermes-maven
 sh -n docker/cont-init.d/018-devkit-init
 sh -n docker/cont-init.d/019-devkit-kanban-notifier-policy
-python3 scripts/run_regression_tests.py
+python3 scripts/run_regression_tests.py "$@"
 printf '[PASS] Repository verification completed.\n'
