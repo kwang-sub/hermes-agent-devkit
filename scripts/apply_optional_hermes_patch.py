@@ -10,9 +10,6 @@ import tempfile
 TARGETS = {
     'approval-render': ('hermes_cli/cli_agent_setup_mixin.py',
                         'hermes_cli/devkit_approval_render.py'),
-    'kanban-preview': ('plugins/kanban/dashboard/plugin_api.py',
-                       'plugins/kanban/dashboard/dist/index.js',
-                       'plugins/kanban/dashboard/dist/style.css'),
 }
 
 

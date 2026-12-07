@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Transactional default-only migration. No board, OAuth, memory or session writes.
 
-Apply runs at boot, after volume setup and before upstream gateway reconciliation.
-Plan/status are read-only. Backups and a durable journal survive both success and
+Configure runs at ordinary boot; apply is reserved for explicit legacy migration.
+Plan/configure-plan/status are read-only. Backups and a durable journal survive both success and
 failure. Legacy role homes are renamed, never deleted or merged with archives.
 """
 from __future__ import annotations
@@ -392,6 +392,43 @@ def apply(root: Path, *, dry_run=False, skills_root='/opt/custom-skills') -> dic
     return dict(info, status='applied', backup=str(backup.relative_to(root)))
 
 
+def configuration_plan(root: Path, skills_root: str = '/opt/custom-skills') -> tuple[dict, dict]:
+    """Ordinary boot registers skills only. Legacy conversion is an operator action."""
+    config = safe_path(root, 'config.yaml')
+    before = mapping(config)
+    # A previously interrupted transaction cannot be overwritten by normal boot.
+    validate_journals(root)
+    if any(safe_path(root, 'profiles/' + role).exists() for role in ROLES) or any(
+        safe_path(root, name + '/profile-state.json').exists() for name in STATE_DIRS
+    ):
+        raise ValueError('Legacy DevKit profiles/overlay remain; run the explicit stopped-container migration first')
+    return before, desired(before, skills_root)
+
+
+def configure(root: Path, *, skills_root='/opt/custom-skills', dry_run=False) -> dict:
+    before, after = configuration_plan(root, skills_root)
+    if dry_run:
+        return {'status': 'planned', 'default_config_changed': before != after}
+    if before == after:
+        return {'status': 'unchanged', 'default_config_changed': False}
+    with exclusive(root):
+        before, after = configuration_plan(root, skills_root)
+        if before == after:
+            return {'status': 'unchanged', 'default_config_changed': False}
+        config = safe_path(root, 'config.yaml')
+        original = config.read_bytes() if config.exists() else None
+        mode = stat.S_IMODE(config.stat().st_mode) if original is not None else 0o600
+        encoded = yaml.safe_dump(after, allow_unicode=True, sort_keys=False).encode('utf-8')
+        if yaml.safe_load(encoded.decode('utf-8')) != after:
+            raise ValueError('YAML round-trip mismatch')
+        if original is not None:
+            backup_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+            backup = safe_path(root, STATE_DIR + '/backups/' + backup_id + '/config.yaml')
+            atomic(backup, original)
+        atomic(config, encoded, mode)
+    return {'status': 'configured', 'default_config_changed': True}
+
+
 def status(root: Path, skills_root='/opt/custom-skills') -> dict:
     before, after, jobs, overlay = build_plan(root, skills_root)
     ready = before == after and not jobs and overlay is None
@@ -413,7 +450,7 @@ def assert_boot_quiet() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('plan', 'apply', 'status'))
+    parser.add_argument('action', choices=('plan', 'apply', 'status', 'configure', 'configure-plan'))
     parser.add_argument('--data-root', type=Path, default=Path('/opt/data'))
     parser.add_argument('--skills-root', default=os.getenv('HERMES_CONTAINER_CUSTOM_SKILLS_PATH', '/opt/custom-skills'))
     parser.add_argument('--boot', action='store_true', help='Required for apply; run before gateway reconciliation')
@@ -421,7 +458,12 @@ def main() -> int:
     try:
         if not args.skills_root.startswith('/'):
             raise ValueError('Skill root must be absolute')
-        if args.action == 'status':
+        if args.action in ('configure', 'configure-plan'):
+            if args.action == 'configure':
+                if not args.boot: raise ValueError('Configure requires the quiescent boot phase (--boot)')
+                assert_boot_quiet()
+            report = configure(args.data_root, skills_root=args.skills_root, dry_run=args.action == 'configure-plan')
+        elif args.action == 'status':
             report = status(args.data_root, args.skills_root)
         else:
             if args.action == 'apply':
