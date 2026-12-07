@@ -8,6 +8,9 @@ import subprocess
 import tempfile
 
 TARGETS = {
+    'skill-suggestions': ('agent/devkit_skill_suggestions.py', 'agent/skill_commands.py',
+                         'hermes_cli/commands_completion.py', 'tui_gateway/command_discovery.py',
+                         'hermes_cli/gateway_plugin_commands.py', 'hermes_cli/cli_modal_mixin.py'),
     'approval-render': ('hermes_cli/cli_agent_setup_mixin.py',
                         'hermes_cli/devkit_approval_render.py'),
 }

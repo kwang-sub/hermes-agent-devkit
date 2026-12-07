@@ -39,8 +39,7 @@ services:
         source: hermes-data
         target: /opt/data
 
-      # 역할별 Skill과 공통 Skill은 하나의 read-only custom-skills root에서 관리한다.
-      # default의 skills.external_dirs가 core와 shared를 참조한다.
+      # 단일 읽기 전용 루트를 등록하면 Hermes가 하위 폴더를 스킬 카테고리로 읽는다.
       - type: bind
         source: ${HERMES_HOST_CUSTOM_SKILLS_PATH:-./custom-skills}
         target: ${HERMES_CONTAINER_CUSTOM_SKILLS_PATH:-/opt/custom-skills}
@@ -117,8 +116,6 @@ services:
       JIRA_INCLUDE_FIELD_NAMES: ${JIRA_INCLUDE_FIELD_NAMES:-}
       JIRA_VERIFY_SSL: ${JIRA_VERIFY_SSL:-true}
 
-      FIGMA_ACCESS_TOKEN: ${FIGMA_ACCESS_TOKEN:-}
-      FIGMA_OAUTH_TOKEN: ${FIGMA_OAUTH_TOKEN:-}
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
 
 

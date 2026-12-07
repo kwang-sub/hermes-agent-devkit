@@ -2,9 +2,9 @@
 
 ## 목적과 적용 범위
 
-논의는 자유롭게 이어가고 실제 변경 직전에만 계획과 사용 스킬을 확인한다. 동작의 단일 기준은 `custom-skills/core/dev-session/SKILL.md`의 **변경 직전 승인 — 단일 기준**이다. 이 문서는 사용 예시와 검증 방법이며 별도의 승인 규칙이나 실행 엔진이 아니다.
+논의는 자유롭게 이어가고 실제 변경 직전에만 계획과 사용 스킬을 확인한다. 동작의 단일 기준은 `custom-skills/workflow/dev-session-policy/SKILL.md`의 **변경 직전 승인 — 단일 기준**이다. 이 문서는 사용 예시와 검증 방법이며 별도의 승인 규칙이나 실행 엔진이 아니다.
 
-기존 `dev-session` 자동 로드를 사용한다. 추가 스킬 전부를 자동 로드하거나 작업별 Kanban 카드·Worker·Reviewer를 만들지 않는다. `AGENTS.md`와 공통 지침은 이 계약을 참조한다. Git 게시·운영 DB 적용·삭제의 기존 안전 기준은 유지한다.
+기존 `dev-session-policy` 자동 로드를 사용한다. 추가 스킬 전부를 자동 로드하거나 작업별 Kanban 카드·Worker·Reviewer를 만들지 않는다. `AGENTS.md`와 공통 지침은 이 계약을 참조한다. Git 게시·운영 DB 적용·삭제의 기존 안전 기준은 유지한다.
 
 ## 대화 예시
 
@@ -78,11 +78,11 @@ LLM을 호출하거나 자연어 분류기를 실행하는 테스트가 아니�
 
 ## 적용 확인
 
-PR 병합 후 기존 `update-devkit.ps1` 경로로 최신화한다. 새 Hermes 세션에서 `dev-session`이 자동 로드됐는지 확인한다. 이미 열려 있던 세션은 이전 본문을 읽었을 수 있으므로 새 세션을 사용하거나 최신 스킬을 명시적으로 다시 읽힌다. 전역 스킬 목록이나 사용자 인증·메모리·기존 프로젝트 파일은 이 정책 변경으로 수정하지 않는다.
+PR 병합 후 기존 `update-devkit.ps1` 경로로 최신화한다. 새 Hermes 세션에서 `dev-session-policy`가 자동 로드됐는지 확인한다. 이미 열려 있던 세션은 이전 본문을 읽었을 수 있으므로 새 세션을 사용하거나 최신 스킬을 명시적으로 다시 읽힌다. 전역 스킬 목록이나 사용자 인증·메모리·기존 프로젝트 파일은 이 정책 변경으로 수정하지 않는다.
 
 ## 선택형 승인 UI
 
-`dev-session`은 최종 계획·스킬을 보여준 다음 `clarify`에 단일 질문, `choices=["작업 진행","작업 보류"]`, `devkit_approval=true`를 전달한다. 세 번째 행은 내장 Other 입력 동작을 재사용한 **추가 요구사항**이다. 숫자 3 또는 세 번째 행의 Enter에서 즉시 입력으로 전환하며, 별도 모델 호출/질문 생성은 필요 없다. 일반 Clarify의 Other·복수 질문·다중 선택은 변경하지 않는다.
+`dev-session-policy`는 최종 계획·스킬을 보여준 다음 `clarify`에 단일 질문, `choices=["작업 진행","작업 보류"]`, `devkit_approval=true`를 전달한다. 세 번째 행은 내장 Other 입력 동작을 재사용한 **추가 요구사항**이다. 숫자 3 또는 세 번째 행의 Enter에서 즉시 입력으로 전환하며, 별도 모델 호출/질문 생성은 필요 없다. 일반 Clarify의 Other·복수 질문·다중 선택은 변경하지 않는다.
 
 `approval.action`은 `proceed / hold / requirements / unapproved`이고 실제 승인 여부는 `approval.approved`다. 진행은 submitted + answered + proceed + true를 모두 확인한다. 추가 입력은 `approval.requirements`에 보존한다. 문장이 "작업 진행"과 같거나 '(Recommended)'로 끝나도 자유입력 출처는 유지되며 승인이 아니다.
 

@@ -51,7 +51,7 @@ else
 fi
 
 if [ ! -f "$toolchain_file" ]; then
-  echo "hermes-java: missing canonical $toolchain_file; run dev-project-bootstrap or workspace toolchain preparation first" >&2
+  echo "hermes-java: missing canonical $toolchain_file; set JAVA_HOME in this file to the project JDK before running hermes-java" >&2
   exit 2
 fi
 

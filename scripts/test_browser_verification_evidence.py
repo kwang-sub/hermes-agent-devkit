@@ -54,10 +54,10 @@ class BrowserEvidenceTests(unittest.TestCase):
             validate(value)
 
     def test_policy_is_integrated_in_devkit(self):
-        test = (ROOT / "custom-skills/shared/dev-frontend-test/SKILL.md").read_text(encoding="utf-8")
-        feature = (ROOT / "custom-skills/shared/dev-frontend-feature/SKILL.md").read_text(encoding="utf-8")
-        coder = (ROOT / "custom-skills/core/dev-review/SKILL.md").read_text(encoding="utf-8")
-        policy = (ROOT / "custom-skills/shared/dev-frontend-test/references/browser-verification.md").read_text(encoding="utf-8")
+        test = (ROOT / "custom-skills/frontend/dev-frontend-test/SKILL.md").read_text(encoding="utf-8")
+        feature = (ROOT / "custom-skills/frontend/dev-frontend-feature/SKILL.md").read_text(encoding="utf-8")
+        coder = (ROOT / "custom-skills/workflow/dev-change-review/SKILL.md").read_text(encoding="utf-8")
+        policy = (ROOT / "custom-skills/frontend/dev-frontend-test/references/browser-verification.md").read_text(encoding="utf-8")
         for token in ("Browser Verification Contract V1", "beforeunload", "BLOCKED_ENV",
                       "NOT_RUN", "browser_verification_evidence.py"):
             self.assertIn(token, test + policy)

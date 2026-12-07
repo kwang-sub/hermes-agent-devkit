@@ -116,7 +116,7 @@ def test_adapters_use_shared_execution() -> None:
             "run_to_stream(",
         ),
         REPO_ROOT
-        / "custom-skills/shared/dev-node-dependencies/scripts/node_runtime.py": (
+        / "custom-skills/frontend/dev-node-dependencies/scripts/node_runtime.py": (
             "from process_execution import run_inherit",
             "run_inherit(",
             "HERMES_NODE_COMMAND_TIMEOUT_SECONDS",

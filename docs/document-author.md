@@ -1,6 +1,6 @@
 # 문서 작성 스킬 사용 방법
 
-`dev-document-author`는 문서의 내용·문체·검토와 시안 선택 흐름을 담당한다. v0.2.0부터 신규·재디자인 PPT는 HTML 시안을 먼저 제시하고 선택 후 PPTX를 제작한다. 실제 파일 작업은 설치·검증된 `microsoft-office`, `pdf` 또는 지원 기능을 확인한 `tabella`를 사용한다. 설치된 스킬과 실행 도구를 확인한 뒤 해당 기능만 사용하며, `humanizer`는 선택 사항이다.
+`dev-docs-author`는 문서의 내용·문체·검토와 시안 선택 흐름을 담당한다. v0.2.0부터 신규·재디자인 PPT는 HTML 시안을 먼저 제시하고 선택 후 PPTX를 제작한다. 실제 파일 작업은 설치·검증된 `microsoft-office`, `pdf` 또는 지원 기능을 확인한 `tabella`를 사용한다. 설치된 스킬과 실행 도구를 확인한 뒤 해당 기능만 사용하며, `humanizer`는 선택 사항이다.
 
 ## 가장 중요한 기준
 
@@ -13,7 +13,7 @@
 ## 요청 예시
 
 ```text
-dev-document-author 스킬로 아래 초안을 고객사 안내문으로 다듬어 주세요.
+dev-docs-author 스킬로 아래 초안을 고객사 안내문으로 다듬어 주세요.
 합니다체를 유지하고, 수치와 처리 조건은 바꾸지 마세요.
 ```
 
@@ -35,10 +35,10 @@ PDF는 DOCX의 레이아웃을 유지하는 변환본이 필요합니다.
 
 ## PPT는 HTML 시안부터 확인한다
 
-기존과 같은 `/dev-document-author`로 요청한다. 별도 디자인 스킬 이름이나 플러그인 이름을 외울 필요는 없다.
+`/dev-docs-author`로 요청한다. 별도 디자인 스킬 이름이나 플러그인 이름을 외울 필요는 없다.
 
 ```text
-/dev-document-author 현재 프로젝트의 사용자 안내 PPT를 새로 작성해줘.
+/dev-docs-author 현재 프로젝트의 사용자 안내 PPT를 새로 작성해줘.
 ```
 
 신규·큰 디자인 변경이면 다음 순서로 진행한다.
@@ -75,21 +75,20 @@ HTML·decisions JSON은 시안 검토용 중간 자료다. 새로운 자동 실�
 
 ## DevKit 연결
 
-새 스킬은 `custom-skills/shared/dev-document-author/`에 있다. 기존 shared 경로를 사용하므로 별도 서비스나 새로운 마운트를 추가하지 않는다. 기본 자동 로드는 기존 `dev-session`만 유지한다. 새 정책과 포맷 참조는 문서 작업 때 필요한 것만 읽는다.
+스킬 경로는 `custom-skills/docs/dev-docs-author/`다. `docs` 카테고리에 속하며 기존 커스텀 스킬 마운트를 사용한다. 기본 자동 로드는 기존 `dev-session-policy`만 유지한다. 새 정책과 포맷 참조는 문서 작업 때 필요한 것만 읽는다.
 
-변경 전 승인은 기존 DevKit 절차를 따른다. 기능 문서는 `dev-feature-docs`, API 계약은 `dev-api-docs`의 책임을 유지한다. 공식 스킬·사용자 원본·컨테이너 설정을 자동으로 초기화하거나 바꾸지 않는다. 업데이트를 반영한 뒤 새 Hermes 세션에서 스킬 본문이 실제로 읽히는지 확인한다.
+변경 전 승인은 기존 DevKit 절차를 따른다. 기능 진행 문서는 `dev-docs-feature`, OpenAPI·Postman 문서는 `dev-api-docs`를 사용한다. 공식 스킬·사용자 원본·컨테이너 설정을 자동으로 초기화하거나 바꾸지 않는다. 업데이트를 반영한 뒤 새 Hermes 세션에서 스킬 본문이 실제로 읽히는지 확인한다.
 
 ## 자동 검증
 
 저장소 루트에서 실행한다.
 
 ```bash
-python3 custom-skills/shared/dev-document-author/tests/test_document_policy.py
-python3 custom-skills/shared/dev-document-author/tests/test_html_preview_policy.py
-bash scripts/verify.sh
+python3 custom-skills/docs/dev-docs-author/tests/test_document_policy.py
+python3 custom-skills/docs/dev-docs-author/tests/test_html_preview_policy.py
 ```
 
-기존 회귀 실행기가 신규 테스트를 자동으로 찾는다. 정책과 참조 파일, 예문의 보호 값, 스킬 등록, 기본 자동 로드 유지 여부를 검사한다. 이 테스트는 실제 LLM 문장 생성이나 DOCX/PDF 렌더링 테스트가 아니다. 별도 외부 모델 호출이나 문서 생성 의존성을 CI에 추가하지 않는다.
+정책과 참조 파일, 예문의 보호 값, 스킬 등록, 기본 자동 로드 유지 여부를 검사한다. 이 테스트는 실제 LLM 문장 생성이나 DOCX/PDF 렌더링 테스트가 아니다. 별도 외부 모델 호출이나 문서 생성 의존성을 CI에 추가하지 않는다.
 
 ## 실제 환경에서 확인할 항목
 

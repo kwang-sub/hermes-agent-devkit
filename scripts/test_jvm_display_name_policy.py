@@ -37,13 +37,13 @@ class JvmDisplayNamePolicyTests(unittest.TestCase):
 
     def test_skills_route_to_single_policy(self):
         for skill in ('dev-java-guidelines','dev-kotlin-guidelines','dev-spring-test'):
-            s=(ROOT/f'custom-skills/shared/{skill}/SKILL.md').read_text()
+            s=(ROOT/f'custom-skills/backend/{skill}/SKILL.md').read_text()
             self.assertIn('/opt/data/shared/references/jvm-test-display-name-policy.md',s)
             self.assertIn('@DisplayName("한글 설명")',s)
             self.assertIn('반드시',s)
 
     def test_common_and_self_review_enforce_rule(self):
-        for path in ('shared/references/coding-rules.md','custom-skills/core/dev-review/SKILL.md'):
+        for path in ('shared/references/coding-rules.md','custom-skills/workflow/dev-change-review/SKILL.md'):
             s=(ROOT/path).read_text();self.assertIn('jvm-test-display-name-policy.md',s);self.assertIn('@DisplayName',s)
 
     def test_bundled_kotlin_reference_tests_have_explicit_korean_display_names(self):
