@@ -213,7 +213,7 @@ class MigrationTest(unittest.TestCase):
             root=Path(temp)
             self.assertEqual(m.apply(root,skills_root='/skills')['status'],'applied')
             self.assertTrue(m.status(root,'/skills')['ready'])
-            self.assertEqual(m.mapping(root/'config.yaml')['skills']['external_dirs'],['/skills/shared','/skills/core'])
+            self.assertEqual(m.mapping(root/'config.yaml')['skills']['external_dirs'],['/skills'])
 
     def test_invalid_yaml_and_types_block_without_writes(self):
         for value in ('invalid: [', '[]', 'skills: x', 'toolsets: x', 'kanban: x'):

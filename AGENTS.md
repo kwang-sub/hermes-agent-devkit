@@ -13,7 +13,7 @@
 ## 스킬 및 검증
 - DevKit은 기존 프로젝트를 지원한다. 사용자 명시 요구와 기존 프로젝트의 도구·버전·설정이 우선이다. DevKit의 편의 스킬·캐시·도구·보고 양식은 필요한 경우에만 선택하며 프로젝트 설정 추가나 migration을 전제하지 않는다.
 - 데이터 보존, 사용자 승인, 기존 보안·권한, 위험 작업, 실제 실행에 필수인 조건은 유지한다. 선택 기능 또는 도구의 부재는 그 기능만 제한하며 관련 없는 작업을 차단하지 않는다. 검증 미실행과 실패는 사실대로 보고한다.
-- `dev-session-policy`를 자동 로드하고 `/opt/custom-skills/core`와 `/opt/custom-skills/shared`에서 필요한 스킬만 선택한다.
+- `dev-session-policy`를 자동 로드하고 `/opt/custom-skills` 아래 작업 분야별 카테고리에서 필요한 스킬을 선택한다.
 - 프로젝트 분석 `dev-project-pattern`, 기능 문서 `dev-docs-feature`, 자체 리뷰 `dev-change-review`, Worktree 생성/제거 `dev-worktree-create`/`dev-worktree-remove`, Git 게시 `dev-git-publish`, 병합 후 정리 `dev-git-cleanup`은 해당 요청이 있을 때만 사용한다.
 - Java/Kotlin/Spring/JPA, DB, API, TypeScript/Frontend, Infrastructure 공통 capability 및 실제 프로젝트 코드 관례를 적용한다.
 - Windows bind mount에서 Maven/Gradle/Node 빌드·캐시의 원본 보호를 위해 기존 `/opt/data` Linux 격리를 우선한다. 안전한 Linux-native workspace에서는 프로젝트의 기존 명령을 사용할 수 있다. 타당한 위험·변경 범위에 따라 compile/targeted test/package를 선택하며 실패를 PASS로 보고하지 않는다. 자체 검토를 독립 Reviewer 승인이라고 표현하지 않는다.
@@ -47,7 +47,7 @@ DevKit 설치·업데이트·승인 UI를 변경할 때 관련 최소 검증만 
 
 ### 새 DevKit 스킬 추가
 
-`custom-skills/core`와 `custom-skills/shared`에 스킬을 추가할 때는 용도를 보고 `SKILL.md`의 `metadata.hermes.slash_suggest`에 YAML 불리언을 지정한다.
+스킬은 용도에 맞는 `custom-skills/<카테고리>/<스킬명>/SKILL.md`에 추가한다. 기존 분야는 [스킬 목록](custom-skills/README.md)에서 확인한다. 새 스킬을 사용자가 직접 호출할지 결정하고 `SKILL.md`의 `metadata.hermes.slash_suggest`에 YAML 불리언을 지정한다.
 
 - `true`는 사용자가 직접 요청할 작업이나 산출물이 뚜렷할 때 쓴다. PR 게시(`dev-git-publish`)와 API 명세 작성(`dev-api-spec`)이 해당한다.
 - `false`는 세션이 기술 스택이나 변경 내용에 맞춰 참고하는 스킬에 쓴다. Spring 테스트 지침(`dev-spring-test`)과 기본 세션 정책(`dev-session-policy`)이 해당한다.

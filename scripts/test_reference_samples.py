@@ -28,18 +28,19 @@ class ReferenceSampleContractTest(unittest.TestCase):
         self.assertIn('samples/README.md', self.text(ROOT / 'shared/references/project-pattern-rules.md'))
 
     def test_skills_select_samples_without_forcing_all_loading(self):
-        for skill in ('dev-spring-data', 'dev-spring-feature', 'dev-spring-test', 'dev-api-docs'):
-            text = self.text(ROOT / 'custom-skills/shared' / skill / 'SKILL.md')
+        for group, skill in (('backend', 'dev-spring-data'), ('backend', 'dev-spring-feature'),
+                            ('backend', 'dev-spring-test'), ('api', 'dev-api-docs')):
+            text = self.text(ROOT / 'custom-skills' / group / skill / 'SKILL.md')
             for term in ('samples/spring/README.md', '기존 프로젝트', 'Java/Python', '실제', '자동', '복사'):
                 self.assertIn(term, text, f'{skill}: {term}')
-        for skill, name in (('dev-spring-data', 'jpa-converter-reference.md'),
-                            ('dev-spring-feature', 'exception-handling-reference.md'),
-                            ('dev-api-docs', 'spring-openapi-reference.md')):
-            self.assertTrue((ROOT / 'custom-skills/shared' / skill / 'references' / name).is_file())
+        for group, skill, name in (('backend', 'dev-spring-data', 'jpa-converter-reference.md'),
+                                  ('backend', 'dev-spring-feature', 'exception-handling-reference.md'),
+                                  ('api', 'dev-api-docs', 'spring-openapi-reference.md')):
+            self.assertTrue((ROOT / 'custom-skills' / group / skill / 'references' / name).is_file())
 
     def test_samples_are_not_new_auto_loaded_skills(self):
         self.assertEqual([], list(SAMPLES.rglob('SKILL.md')))
-        session = self.text(ROOT / 'custom-skills/core/dev-session-policy/SKILL.md')
+        session = self.text(ROOT / 'custom-skills/workflow/dev-session-policy/SKILL.md')
         self.assertNotIn('samples/spring/kotlin', session)
         self.assertNotIn('samples/spring', self.text(ROOT / 'scripts/devkit_default_profile.py'))
 

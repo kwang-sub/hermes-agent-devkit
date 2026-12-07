@@ -30,11 +30,15 @@ except ModuleNotFoundError as exc:
     import yaml
 
 ROLES = ('orchestrator', 'coder', 'reviewer')
-RETIRED = frozenset(('dev-workflow-orchestrate', 'dev-direct-flow', 'dev-workspace-dispatch',
+RETIRED_LEGACY_PATHS = {
+    ('core', 'dev-favorite-session'), ('core', 'dev-project-setup'),
+    ('shared', 'dev-analysis-report'), ('shared', 'dev-figma-design'), ('shared', 'dev-design-reference'),
+}
+RETIRED_ROLE_SKILLS = frozenset(('dev-workflow-orchestrate', 'dev-direct-flow', 'dev-workspace-dispatch',
     'dev-implement-plan', 'dev-code-review', 'dev-review-cycle', 'dev-flow-model-policy',
     'dev-skill-preflight', 'dev-task-recovery', 'dev-project-bootstrap', 'dev-project-resolve',
-    'dev-breakdown', 'dev-tech-dispatch', 'sdlc-review', 'dev-favorite-session',
-    'dev-project-setup', 'dev-analysis-report', 'dev-figma-design', 'dev-design-reference'))
+    'dev-breakdown', 'dev-tech-dispatch', 'sdlc-review'))
+RETIRED = RETIRED_ROLE_SKILLS | {name for _, name in RETIRED_LEGACY_PATHS}
 TOOLSETS = ('hermes-cli', 'kanban')
 AUTOLOAD = 'dev-session-policy'
 STATE_DIR = 'devkit-state'
@@ -52,6 +56,27 @@ RENAMED_SKILLS = {
     'dev-infrastructure': 'dev-infra-topology',
     'dev-official-docs-context': 'dev-docs-reference',
     'dev-document-author': 'dev-docs-author',
+}
+
+# Frozen locations of the skills shipped before the category layout. Discovery of
+# current and future skills is native to Hermes; this table is only for old configs.
+LEGACY_SKILL_PATHS = {
+    (old_group, name): f'{category}/{name}'
+    for old_group, category, names in (
+        ('core', 'workflow', ('dev-session-policy', 'dev-change-review', 'dev-project-pattern', 'dev-work-intake')),
+        ('core', 'git', ('dev-git-init', 'dev-git-publish', 'dev-git-cleanup', 'dev-worktree-create', 'dev-worktree-remove')),
+        ('core', 'docs', ('dev-docs-feature',)),
+        ('shared', 'docs', ('dev-docs-reference', 'dev-docs-author')),
+        ('shared', 'api', ('dev-api-contract', 'dev-api-docs', 'dev-api-spec')),
+        ('shared', 'backend', ('dev-java-guidelines', 'dev-kotlin-guidelines', 'dev-spring-data',
+                               'dev-spring-feature', 'dev-spring-guidelines', 'dev-spring-refactor', 'dev-spring-test')),
+        ('shared', 'frontend', ('dev-frontend-feature', 'dev-frontend-guidelines', 'dev-frontend-test',
+                                'dev-nextjs-feature', 'dev-node-dependencies', 'dev-typescript-guidelines', 'dev-ui-ux')),
+        ('shared', 'data', ('dev-data-feature', 'dev-data-modeling', 'dev-db-migration',
+                            'dev-db-performance', 'dev-db-query', 'dev-db-schema')),
+        ('shared', 'infra', ('dev-infra-topology',)),
+    )
+    for name in names
 }
 
 
@@ -100,33 +125,48 @@ def fields(doc: dict) -> dict:
             'autoload': list_value(skills, 'auto_load'), 'tools': list_value(doc, 'toolsets')}
 
 
+def migrated_skill_name(name: str) -> str | None:
+    """Accept bare IDs or known qualified old locations; leave unrelated namespaces alone."""
+    for separator in ('/', ':'):
+        group, found, skill = name.partition(separator)
+        if found and group in ('lite', 'core', 'shared'):
+            old_group = 'core' if group == 'lite' else group
+            if (old_group, skill) in RETIRED_LEGACY_PATHS:
+                return None
+            return LEGACY_SKILL_PATHS.get((old_group, RENAMED_SKILLS.get(skill, skill)), name)
+    return None if name in RETIRED else RENAMED_SKILLS.get(name, name)
+
+
 def migrated_skill_dir(path: str, skills_root: str) -> str | None:
-    """Migrate only known directories beneath a managed root, including legacy lite paths."""
+    """Rewrite only registrations under the configured or historical default mount."""
     normalized = Path(os.path.normpath(path))
-    for root in sorted({Path(skills_root), Path('/opt/custom-skills')}, key=lambda p: len(p.parts), reverse=True):
-        if not normalized.is_relative_to(root):
+    target = Path(skills_root)
+    for old_root in sorted({target, Path('/opt/custom-skills')}, key=lambda p: len(p.parts), reverse=True):
+        if not normalized.is_relative_to(old_root):
             continue
-        parts = normalized.relative_to(root).parts
+        parts = normalized.relative_to(old_root).parts
         if not parts:
-            return path
+            return str(target)
         group, *children = parts
         if group in ROLES:
             return None
         if group not in ('lite', 'core', 'shared'):
             return path
-        new_group = 'core' if group == 'lite' else group
-        if children and children[0] in RETIRED:
+        if not children:
+            return str(target)
+        if children[0] in RETIRED_ROLE_SKILLS:
             return None
-        if children and children[0] in RENAMED_SKILLS:
-            children[0] = RENAMED_SKILLS[children[0]]
-        elif group == new_group:
-            return path
-        return str(root.joinpath(new_group, *children))
+        old = f'{group}/{children[0]}'
+        new = migrated_skill_name(old)
+        if new is None:
+            return None
+        return path if new == old else str(target.joinpath(new, *children[1:]))
     return path
 
 
 def migrated_names(names: list[str]) -> list[str]:
-    return list(dict.fromkeys(RENAMED_SKILLS.get(name, name) for name in names if name not in RETIRED))
+    mapped = (migrated_skill_name(name) for name in names)
+    return list(dict.fromkeys(name for name in mapped if name is not None))
 
 
 def migrate_disabled(value):
@@ -141,7 +181,7 @@ def migrate_disabled(value):
                 return value
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         return value
-    if not any(name.strip() in RENAMED_SKILLS or name.strip() in RETIRED for name in names):
+    if all(migrated_skill_name(name.strip()) == name.strip() for name in names):
         return value
     return migrated_names([name.strip() for name in names])
 
@@ -154,9 +194,14 @@ def desired(doc: dict, skills_root: str) -> dict:
         skills = result['skills'] = {}
     dirs = (migrated_skill_dir(p, skills_root) for p in before['dirs'])
     skills['external_dirs'] = list(dict.fromkeys(
-        [path for path in dirs if path is not None] +
-        [skills_root.rstrip('/') + '/shared', skills_root.rstrip('/') + '/core']))
-    skills['auto_load'] = migrated_names([*before['autoload'], AUTOLOAD])
+        [path for path in dirs if path is not None] + [str(Path(skills_root))]))
+    autoload = migrated_names(before['autoload'])
+    if f'workflow/{AUTOLOAD}' in autoload or f'workflow:{AUTOLOAD}' in autoload:
+        # Older boots always appended the bare policy, even when explicitly pinned by path.
+        autoload = [name for name in autoload if name != AUTOLOAD]
+    elif AUTOLOAD not in autoload:
+        autoload.append(AUTOLOAD)
+    skills['auto_load'] = autoload
     if 'disabled' in skills:
         skills['disabled'] = migrate_disabled(skills['disabled'])
     by_platform = skills.get('platform_disabled')

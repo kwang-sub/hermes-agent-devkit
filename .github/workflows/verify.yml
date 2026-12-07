@@ -27,8 +27,7 @@ on:
       - 'scripts/*dialog*.py'
       - 'scripts/ui_runtime/**'
       - 'custom-skills/_lib/process_execution.py'
-      - 'custom-skills/core/*/SKILL.md'
-      - 'custom-skills/shared/*/SKILL.md'
+      - 'custom-skills/**/SKILL.md'
       - '.github/workflows/verify.yml'
   workflow_dispatch:
 
@@ -56,7 +55,7 @@ jobs:
           runtime=true
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
             Dockerfile compose.yml sample.env update-devkit.ps1 docker scripts .github/workflows/verify.yml \
-            custom-skills/_lib/process_execution.py custom-skills/core/dev-session-policy/SKILL.md; then
+            custom-skills/_lib/process_execution.py custom-skills/workflow/dev-session-policy/SKILL.md; then
             runtime=false
           fi
           echo "runtime=$runtime" >> "$GITHUB_OUTPUT"

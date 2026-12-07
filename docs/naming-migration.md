@@ -14,13 +14,13 @@ DevKit은 `default` 세션에서 직접 개발한다. 업데이트 후 새 대�
 | `dev-official-docs-context` | `dev-docs-reference` |
 | `dev-document-author` | `dev-docs-author` |
 | `dev-feature-docs` | `dev-docs-feature` |
-| `custom-skills/lite/` | `custom-skills/core/` |
+| `custom-skills/core/`, `shared/`, `lite/` 스킬 경로 | `custom-skills/<작업 분야>/<스킬명>/` |
 | `scripts/init-lite.ps1` | `scripts/init-devkit.ps1` |
 | `scripts/lite_default_profile.py` | `scripts/devkit_default_profile.py` |
 | `018-devkit-lite-init` | `018-devkit-init` |
 | `/run/devkit-lite-ready` | `/run/devkit-ready` |
 
-`core`는 세션·Git·작업 공간 관리 스킬, `shared`는 Java·DB·문서 작성 등 전문 스킬을 보관하는 폴더다. 실행 모드를 구분하지 않는다. 기본 자동 로드 스킬은 `dev-session-policy` 하나이며, 나머지는 해당 작업에 필요할 때 읽는다.
+`custom-skills/` 바로 아래의 폴더 이름이 Hermes에 표시되는 스킬 카테고리다. 예를 들어 세션 정책은 `workflow/dev-session-policy/`, Spring 기능 구현은 `backend/dev-spring-feature/`에 둔다. 새 카테고리를 추가하면 Hermes가 같은 방식으로 찾는다. 기본 자동 로드 스킬은 `dev-session-policy` 하나이며, 나머지는 해당 작업에 필요할 때 읽는다.
 
 이번 정리에서 `dev-favorite-session`, `dev-project-setup`, `dev-analysis-report`, `dev-figma-design`, `dev-design-reference`는 배포 목록에서 제거했다. 프론트엔드 작업에는 사용자가 제공한 화면 캡처나 프레임 자료를 직접 참고할 수 있다.
 
@@ -28,7 +28,9 @@ DevKit은 `default` 세션에서 직접 개발한다. 업데이트 후 새 대�
 
 기존 `update-devkit.ps1`을 그대로 사용한다. 일상 업데이트에는 별도 전환 명령, 설정 초기화, 새로운 서비스나 마운트가 필요하지 않다. 이전 역할 프로필이나 overlay가 남아 있을 때만 docs/devkit-migration.md의 명시적 이관을 수행한다. 업데이트 전에 진행 중 작업을 마무리한다. 실제 설정 변경은 기존과 같이 컨테이너 서비스가 시작되기 전에만 수행한다.
 
-업데이트 시 자동 로드 목록과 전체·플랫폼별 비활성 목록에서 변경된 이름을 치환하고 제거된 스킬을 정리한다(`skills.auto_load`, `skills.disabled`, `skills.platform_disabled`). `skills.external_dirs`에 개별 스킬 폴더가 등록되어 있으면 관리 대상 경로 아래에서만 이름 변경과 삭제를 반영한다. 예전 `lite` 폴더는 `core`로 전환한다. 사용자 개인 경로(`/personal/lite` 등), 추가 스킬, 모델, 인증, 메모리, 세션과 그 밖의 설정은 보존한다. 알 수 없는 과거 custom-skills 루트를 추측해 바꾸지 않는다.
+업데이트는 자동 로드 목록과 전체·플랫폼별 비활성 목록에서 이전 스킬명을 바꾸고 제거된 스킬을 정리한다(`skills.auto_load`, `skills.disabled`, `skills.platform_disabled`). 예전 분야를 붙인 `core/dev-review` 같은 항목도 새 경로인 `workflow/dev-change-review`로 전환한다.
+
+`skills.external_dirs`에는 설정된 스킬 루트 한 곳을 등록한다. 기본 경로는 `/opt/custom-skills`다. 이전 관리 폴더 `core`, `shared`, `lite`가 따로 등록돼 있으면 루트로 모으고 중복을 없앤다. 예전에 배포한 개별 스킬의 경로는 새 카테고리로 옮겨 적는다. `/personal/lite` 같은 개인 경로와 목록의 다른 항목은 보존한다. 이 과정은 프로필에 저장된 스킬 파일을 수정하지 않는다.
 
 새 설정을 다시 읽어 확인하며, 두 번째 업데이트에서는 같은 내용을 반복 기록하지 않는다. 새 이름이 반영된 뒤에는 새 Hermes 세션을 시작한다. 이미 열려 있는 세션이 기억한 스킬 이름과 본문은 자동 갱신된 것으로 간주하지 않는다. 옛 이름의 중복 스킬이나 별도 실행 모드는 등록하지 않는다.
 

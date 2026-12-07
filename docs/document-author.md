@@ -75,7 +75,7 @@ HTML·decisions JSON은 시안 검토용 중간 자료다. 새로운 자동 실�
 
 ## DevKit 연결
 
-스킬 경로는 `custom-skills/shared/dev-docs-author/`다. 기존 shared 경로를 사용하므로 별도 서비스나 새로운 마운트를 추가하지 않는다. 기본 자동 로드는 기존 `dev-session-policy`만 유지한다. 새 정책과 포맷 참조는 문서 작업 때 필요한 것만 읽는다.
+스킬 경로는 `custom-skills/docs/dev-docs-author/`다. `docs` 카테고리에 속하며 기존 커스텀 스킬 마운트를 사용한다. 기본 자동 로드는 기존 `dev-session-policy`만 유지한다. 새 정책과 포맷 참조는 문서 작업 때 필요한 것만 읽는다.
 
 변경 전 승인은 기존 DevKit 절차를 따른다. 기능 진행 문서는 `dev-docs-feature`, OpenAPI·Postman 문서는 `dev-api-docs`를 사용한다. 공식 스킬·사용자 원본·컨테이너 설정을 자동으로 초기화하거나 바꾸지 않는다. 업데이트를 반영한 뒤 새 Hermes 세션에서 스킬 본문이 실제로 읽히는지 확인한다.
 
@@ -84,8 +84,8 @@ HTML·decisions JSON은 시안 검토용 중간 자료다. 새로운 자동 실�
 저장소 루트에서 실행한다.
 
 ```bash
-python3 custom-skills/shared/dev-docs-author/tests/test_document_policy.py
-python3 custom-skills/shared/dev-docs-author/tests/test_html_preview_policy.py
+python3 custom-skills/docs/dev-docs-author/tests/test_document_policy.py
+python3 custom-skills/docs/dev-docs-author/tests/test_html_preview_policy.py
 ```
 
 정책과 참조 파일, 예문의 보호 값, 스킬 등록, 기본 자동 로드 유지 여부를 검사한다. 이 테스트는 실제 LLM 문장 생성이나 DOCX/PDF 렌더링 테스트가 아니다. 별도 외부 모델 호출이나 문서 생성 의존성을 CI에 추가하지 않는다.

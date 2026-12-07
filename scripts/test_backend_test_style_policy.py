@@ -109,9 +109,9 @@ class BackendTestStylePolicyTests(unittest.TestCase):
         self.assertFalse((POLICY_PATH.parent / 'backend-test-style-samples').exists())
 
     def test_session_spring_and_review_read_same_existing_reference(self):
-        for path in ('custom-skills/core/dev-session-policy/SKILL.md',
-                     'custom-skills/shared/dev-spring-test/SKILL.md',
-                     'custom-skills/core/dev-change-review/SKILL.md'):
+        for path in ('custom-skills/workflow/dev-session-policy/SKILL.md',
+                     'custom-skills/backend/dev-spring-test/SKILL.md',
+                     'custom-skills/workflow/dev-change-review/SKILL.md'):
             text = (ROOT / path).read_text(encoding='utf-8')
             with self.subTest(path=path):
                 self.assertIn(POLICY_LINK, text)
@@ -121,7 +121,7 @@ class BackendTestStylePolicyTests(unittest.TestCase):
                 self.assertTrue(resolved.is_file())
 
     def test_approval_template_and_automatic_test_discovery_remain(self):
-        session = (ROOT / 'custom-skills/core/dev-session-policy/SKILL.md').read_text(encoding='utf-8')
+        session = (ROOT / 'custom-skills/workflow/dev-session-policy/SKILL.md').read_text(encoding='utf-8')
         templates = re.findall(r'^```markdown\n(.*?)^```$', session, re.M | re.S)
         self.assertEqual(len(templates), 1)
         self.assertEqual(re.findall(r'^# .+$', templates[0], re.M), ['# 구현 계획', '# 사용 스킬'])

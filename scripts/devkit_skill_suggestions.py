@@ -17,7 +17,11 @@ def mark_skill(command, skill_md, frontmatter):
         parts = skill_md.resolve().relative_to(resolved_root).parts
     except (OSError, RuntimeError, ValueError):
         return
-    if len(parts) == 3 and parts[0] in ("core", "shared") and parts[-1] == "SKILL.md":
+    if len(parts) != 3:
+        return
+    category, directory, filename = parts
+    if (not category.startswith((".", "_")) and directory.startswith("dev-")
+            and frontmatter.get("name") == directory and filename == "SKILL.md"):
         command["devkit_slash_suggest"] = False
 
 

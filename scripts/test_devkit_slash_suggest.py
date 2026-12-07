@@ -43,9 +43,8 @@ class SlashSuggestionIntegrationTests(unittest.TestCase):
         self.personal = self.home / "skills"
         self.personal.mkdir(parents=True)
         self.owned = Path(temp.name) / "mounted-skills"
-        for group in ("core", "shared"):
-            shutil.copytree(BUNDLED / group, self.owned / group, ignore=shutil.ignore_patterns("__pycache__"))
-        config = {"skills": {"external_dirs": [str(self.owned / group) for group in ("core", "shared")],
+        shutil.copytree(BUNDLED, self.owned, ignore=shutil.ignore_patterns("__pycache__"))
+        config = {"skills": {"external_dirs": [str(self.owned)],
                              "auto_load": ["dev-session-policy"]}}
         (self.home / "config.yaml").write_text(json.dumps(config))
         self.enterContext(patch.dict(os.environ, {
@@ -97,10 +96,14 @@ class SlashSuggestionIntegrationTests(unittest.TestCase):
         from agent.skill_commands import build_auto_load_prompt, build_skill_invocation_message
         from tools.skills_tool import skills_list, skill_view
 
-        bundled = {path.parent.name for path in self.owned.glob("*/*/SKILL.md")}
+        bundled = {path.parent.name: path.parent.parent.name for path in self.owned.glob("*/*/SKILL.md")}
         listing = json.loads(skills_list())
         self.assertTrue(listing["success"], listing)
-        self.assertTrue(bundled <= {s["name"] for s in listing["skills"]})
+        actual = {s["name"]: s["category"] for s in listing["skills"] if s["name"] in bundled}
+        self.assertEqual(actual, bundled)
+        self.assertEqual(actual["dev-git-init"], "git")
+        data_skills = json.loads(skills_list(category="data"))["skills"]
+        self.assertIn("dev-db-query", {s["name"] for s in data_skills})
         self.assertIn("dev-db-query", build_skills_system_prompt())
         view = json.loads(skill_view("dev-db-query"))
         self.assertTrue(view["success"], view)
@@ -126,7 +129,7 @@ class SlashSuggestionIntegrationTests(unittest.TestCase):
             shutil.copytree(distribution / relative, self.personal / relative)
         cli = SimpleNamespace(_command_available=lambda cmd: True)
         palette = dict(command_catalog()["pairs"])
-        listed = {s["name"] for s in json.loads(skills_list())["skills"]}
+        listed = {s["name"]: s["category"] for s in json.loads(skills_list())["skills"]}
         for relative, heading in examples.items():
             name = Path(relative).name
             command = "/" + name
@@ -134,7 +137,7 @@ class SlashSuggestionIntegrationTests(unittest.TestCase):
                 self.assertIn(command, palette)
                 self.assertIn(command, tui_candidates(command))
                 self.assertIn(command, classic_candidates(cli, command))
-                self.assertIn(name, listed)
+                self.assertEqual(listed[name], Path(relative).parent.name)
                 self.assertIn(heading, json.loads(skill_view(name))["content"])
                 self.assertIn(heading, skill_commands.build_skill_invocation_message(command))
 
@@ -161,15 +164,17 @@ class SlashSuggestionIntegrationTests(unittest.TestCase):
 
     def test_reload_updates_visibility_and_respects_skill_origin(self):
         from agent.skill_commands import reload_skills
-        from tools.skills_tool import skill_view
+        from tools.skills_tool import skills_list, skill_view
 
         new = "dev-new-optional"
-        fixture_skill(self.owned / "shared", new)
+        category = self.owned / "observability"
+        fixture_skill(category, new)
         self.assertIn("/" + new, tui_candidates("/" + new))
-        fixture_skill(self.owned / "shared", new, suggest=False)
+        fixture_skill(category, new, suggest=False)
         reload_skills()
         self.assertNotIn("/" + new, tui_candidates("/" + new))
         self.assertTrue(json.loads(skill_view(new))["success"])
+        self.assertIn(new, {s["name"] for s in json.loads(skills_list(category=category.name))["skills"]})
 
         # A higher-precedence personal skill can share even a hidden DevKit name.
         name = "dev-db-query"
@@ -177,6 +182,22 @@ class SlashSuggestionIntegrationTests(unittest.TestCase):
         reload_skills()
         self.assertIn("/" + name, tui_candidates("/" + name))
         self.assertIn("Fixture body:", json.loads(skill_view(name))["content"])
+
+    def test_only_devkit_skills_in_published_category_directories_are_marked(self):
+        from agent.devkit_skill_suggestions import mark_skill
+
+        name = "dev-extra-skill"
+        metadata = {"name": name, "metadata": {"hermes": {"slash_suggest": False}}}
+        for manifest in (self.owned / "_lib" / name / "SKILL.md",
+                         self.owned / ".draft" / name / "SKILL.md",
+                         self.owned / "backend" / name / "README.md",
+                         self.owned / "backend" / "other-skill" / "SKILL.md",
+                         self.owned / "backend" / name / "references" / "SKILL.md",
+                         self.owned.parent / "third-party" / "backend" / name / "SKILL.md"):
+            with self.subTest(manifest=manifest):
+                command = {"name": name}
+                mark_skill(command, manifest, metadata)
+                self.assertNotIn("devkit_slash_suggest", command)
 
 
 if __name__ == "__main__":
