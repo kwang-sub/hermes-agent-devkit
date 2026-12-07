@@ -11,10 +11,12 @@
 - 대상 프로젝트의 `AGENTS.md`, JDK/라이브러리/Node 버전과 기존 코드·테스트·API·DB 계약을 우선한다. 불필요한 dependency upgrade/refactor를 하지 않는다.
 
 ## 스킬 및 검증
+- DevKit은 기존 프로젝트를 지원한다. 사용자 명시 요구와 기존 프로젝트의 도구·버전·설정이 우선이다. DevKit의 편의 스킬·캐시·도구·보고 양식은 필요한 경우에만 선택하며 프로젝트 설정 추가나 migration을 전제하지 않는다.
+- 데이터 보존, 사용자 승인, 기존 보안·권한, 위험 작업, 실제 실행에 필수인 조건은 유지한다. 선택 기능 또는 도구의 부재는 그 기능만 제한하며 관련 없는 작업을 차단하지 않는다. 검증 미실행과 실패는 사실대로 보고한다.
 - `dev-session`을 자동 로드하고 `/opt/custom-skills/core`와 `/opt/custom-skills/shared`에서 필요한 스킬만 선택한다.
 - 프로젝트 분석 `dev-project-pattern`, 기능 문서 `dev-feature-docs`, 자체 리뷰 `dev-review`, Worktree 생성/제거 `dev-worktree-create`/`dev-worktree-remove`, Git 게시 `git-pr-publish`, 병합 후 정리 `git-workspace-cleanup`은 해당 요청이 있을 때만 사용한다.
 - Java/Kotlin/Spring/JPA, DB, API, TypeScript/Frontend, Infrastructure 공통 capability 및 실제 프로젝트 코드 관례를 적용한다.
-- Maven/Gradle/Node/pnpm 빌드·캐시는 기존 `/opt/data` Linux 격리를 유지한다. 타당한 위험·변경 범위에 따라 compile/targeted test/package를 선택하며 실패를 PASS로 보고하지 않는다. 자체 검토를 독립 Reviewer 승인이라고 표현하지 않는다.
+- Windows bind mount에서 Maven/Gradle/Node 빌드·캐시의 원본 보호를 위해 기존 `/opt/data` Linux 격리를 우선한다. 안전한 Linux-native workspace에서는 프로젝트의 기존 명령을 사용할 수 있다. 타당한 위험·변경 범위에 따라 compile/targeted test/package를 선택하며 실패를 PASS로 보고하지 않는다. 자체 검토를 독립 Reviewer 승인이라고 표현하지 않는다.
 
 ## 데이터 / Git / Kanban
 - `/opt/data`·OAuth·메모리·세션·기존 Kanban 기록·Docker named volume 및 mount는 보존한다. Standard 역할 프로필 데이터는 삭제하지 않고 보존한다.
@@ -28,7 +30,7 @@
 - target Java 및 Kotlin 버전을 따른다. Preview/Incubator, Entity record/data class, Optional, mutable collection, N+1, parallelStream, virtual thread, coroutine/GlobalScope는 해당 언어 지침으로 확인한다.
 - `shared/references/coding-rules.md`, `implementation-decision-rules.md`가 Stack/Capability Skill의 공통 기준이다. 기존 변경을 덮어쓰거나 무관한 style 정리로 범위를 넓히지 않는다.
 - 코드 로그 메시지는 영어로 작성한다. secret/token/password는 logging call과 검증 결과에도 노출하지 않는다.
-- Maven은 `shared/references/maven-runtime.md`, Gradle/Node는 `shared/references/verification-level-policy.md`의 canonical runtime contract를 사용한다. `hermes-java`/`hermes-maven` launcher와 공통 Process Execution 계층을 raw executable fallback으로 우회하지 않는다.
+- Maven은 `shared/references/maven-runtime.md`, Gradle/Node는 `shared/references/verification-level-policy.md`를 참고한다. `hermes-java`/`hermes-maven` 및 검증 helper는 안전한 격리·캐시가 필요할 때 사용한다. 실제 안전·권한 검사를 우회하지 않는다.
 
 <!-- HERMES-COMMON:END -->
 

@@ -91,7 +91,7 @@ class SessionApprovalContractTests(unittest.TestCase):
     def test_missing_required_skill_stops_affected_changes(self):
         text = section(self.policy, '### 사용 스킬의 실제 확인')
         self.assert_terms(text, '읽기 실패', '`미확인`과 이유', '필요한 변경은 시작하지 않는다',
-                          '일반 지식으로 몰래 대체', '변경된 계획으로 승인받는다')
+                          '일반 지식으로 몰래 대체', '변경된 계획으로 승인받는다', '그 외 선택 스킬이 없으면')
 
     def test_logical_model_uses_relevant_skills_not_ddl_permission(self):
         text = section(self.policy, '### 사용 스킬의 실제 확인')

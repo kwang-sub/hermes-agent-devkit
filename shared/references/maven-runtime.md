@@ -7,7 +7,7 @@
 
 - 미확인 세션은 `SESSION_HISTORY_BEST_EFFORT_V1`, pending 기록은 기존 `SESSION_HISTORY_FINALIZE`를 그대로 따른다.
 
-Maven canonical launcher는 `/usr/local/bin/hermes-maven`이다. `hermes-java ./mvnw ...`와 `hermes-java mvn ...`도 Maven launcher로 위임하며 raw Wrapper/global Maven으로 조용히 fallback하지 않는다. `mvn` 입력도 현재 build root에 Wrapper properties가 있으면 프로젝트 버전을 우선한다. Wrapper가 없는 프로젝트의 명시적 `mvn` 입력만 기존 설치된 executable을 사용한다. 새로운 전역 설치, 사내 의존성 임의 대체, Maven 버전 변경은 하지 않는다.
+Windows bind mount의 안전한 관리형 Maven launcher는 `/usr/local/bin/hermes-maven`이다. 이 문서는 관리형 실행 경로의 세부 동작이다. 이미 격리된 Linux-native 프로젝트에서는 기존 Wrapper·JDK·Maven 설정을 사용할 수 있으며 DevKit의 `.hermes/toolchain.env` 생성을 전제하지 않는다. `hermes-java ./mvnw ...`와 `hermes-java mvn ...`도 Maven launcher로 위임하며 raw Wrapper/global Maven으로 조용히 fallback하지 않는다. `mvn` 입력도 현재 build root에 Wrapper properties가 있으면 프로젝트 버전을 우선한다. Wrapper가 없는 프로젝트의 명시적 `mvn` 입력만 기존 설치된 executable을 사용한다. 새로운 전역 설치, 사내 의존성 임의 대체, Maven 버전 변경은 하지 않는다.
 
 Git Workspace는 primary worktree의 `.hermes/toolchain.env`, Non-Git은 현재 위치에서 가장 가까운 canonical toolchain을 사용한다. build root가 하위 module이면 승인된 build root를 cwd로 지정하고 해당 `./mvnw`를 전달한다. multi-module의 `-pl`/`-am` 등 승인 옵션은 보존한다. 서로 다른 저장소의 설정을 자동 검색·혼합하지 않는다.
 
@@ -17,7 +17,7 @@ Git Workspace는 primary worktree의 `.hermes/toolchain.env`, Non-Git은 현재 
 /usr/local/bin/hermes-maven --diagnose ./mvnw
 ```
 
-이 호출은 지정 toolchain, Maven executable 예상 경로, repository, 기존 상위 디렉터리 쓰기 가능 여부만 확인한다. 다운로드·캐시 생성·컴파일을 하지 않는다. `READY`는 executable 존재, `PREPARATION_REQUIRED`는 프로젝트 배포본 준비 필요일 뿐 compile/test 성공 증거가 아니다. helper 부재라면 지정 `/usr/local/bin/hermes-maven`만 확인한 뒤 `MAVEN_LAUNCHER_MISSING`으로 관리 단계에 전달한다. `/`·`/workspace` 전체, HOME cache, Windows disk에서 `mvn`/Spring JAR를 찾지 않는다.
+이 호출은 지정 toolchain, Maven executable 예상 경로, repository, 기존 상위 디렉터리 쓰기 가능 여부만 확인한다. 다운로드·캐시 생성·컴파일을 하지 않는다. `READY`는 executable 존재, `PREPARATION_REQUIRED`는 프로젝트 배포본 준비 필요일 뿐 compile/test 성공 증거가 아니다. 관리형 실행이 필요한 상황에서 helper가 없다면 `MAVEN_LAUNCHER_MISSING`을 해당 실행의 제약으로 보고한다. 안전한 기존 Linux 환경 또는 별도로 승인된 격리 경로가 있으면 사용할 수 있다. `/`·`/workspace` 전체, HOME cache, Windows disk에서 `mvn`/Spring JAR를 찾지 않는다.
 
 실제 검증은 승인된 다운로드/네트워크 정책 안에서 프로젝트 `distributionUrl`의 배포본을 DevKit cache에 준비한다. 이것은 이미 선택된 toolchain 준비이며 전역 Maven 설치/버전 업그레이드가 아니다. 네트워크 사용 승인이 없거나 오프라인 계약이면 관리 단계에서 배포본·의존성을 먼저 준비한다. wrapper script는 실행·개행 수정하지 않고 properties만 읽으므로 CRLF `mvnw` 자체는 blocker가 아니다.
 

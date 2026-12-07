@@ -57,4 +57,4 @@ metadata:
 
 ## Browser execution boundary — Browser Verification Contract V1
 UI 검증은 `dev-frontend-test`의 `Browser execution boundary`와 `scripts/ui_runtime` 관리형 adapter를 사용한다.
-브라우저 capability가 없거나 세션 증거가 실패하면 `NOT_EXECUTED`를 보고한다. native dialog의 승인/거절 근거 없이 beforeunload 성공을 주장하지 않는다. 관리형 브라우저 검증 실패를 raw Playwright/CDP 또는 임의 fallback script로 우회하지 않는다. 공식 `native_dialog_response` 근거와 실제 changed behavior를 확인한다.
+브라우저 capability가 없거나 세션 증거가 실패하면 해당 브라우저 검증만 `NOT_EXECUTED`로 보고한다. 나머지 가능한 검증·작업은 계속한다. native dialog의 승인/거절 근거 없이 beforeunload 성공을 주장하지 않는다. 관리형 브라우저 검증 실패를 raw Playwright/CDP 또는 임의 fallback script로 우회하지 않는다. 공식 `native_dialog_response` 근거와 실제 changed behavior를 확인한다.

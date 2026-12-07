@@ -28,9 +28,9 @@ metadata:
 
 문서가 맞아도 현재 설치 조합이 compile되지 않으면 완료로 간주하지 않는다. 반대로 compiler 오류를 감추기 위해 문서 evidence 없이 버전·strictness를 임의 변경하지 않는다.
 
-## Documentation Required Gate
+## Documentation Required Gate (필요한 경우에만)
 
-다음이면 구현 전에 이 Skill을 적용한다.
+다음의 실제 version/API 동작을 기존 코드·설치된 local type/source만으로 충분히 확인할 수 없을 때 이 Skill을 적용한다. 이미 근거가 충분하면 외부 문서 조회를 반복하지 않는다.
 
 ```text
 외부 SDK/library 신규 도입 또는 사용 API 추가
@@ -62,7 +62,7 @@ Context7 장애만으로 즉시 `blocked`로 만들지 않는다. 공식 upstrea
 
 ## 1. Version First
 
-문서 조회 전에 실제 project evidence로 version을 확정한다.
+버전 차이가 구현에 영향을 주는 경우 실제 project evidence로 version을 확인한다. 확인 불가능한 버전이 관련 없는 변경을 막지는 않는다.
 
 Node package는 helper를 우선 사용한다.
 
