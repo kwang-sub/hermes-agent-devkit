@@ -28,6 +28,31 @@ Reject { New-PreservedMountOverride -Mounts $Mounts -Workspace '/other' -Compose
 if ((Get-MountSignature $Mounts) -eq (Get-MountSignature @($Bind,$Workspace,$Extra))) { throw 'Data replacement not detected' }
 Write-Host '[PASS] Named volume, host bind, external mount, read-only, duplicate and mismatch fixtures'
 
+foreach ($Path in @('d:\Work\Repo', 'D:/Work/Repo', '/run/desktop/mnt/host/d/Work/Repo')) {
+    if ((Get-ComparableBindSource $Path) -cne 'D:/Work/Repo') { throw "Drive bind spelling differs: $Path" }
+}
+foreach ($Path in @('D:\', '/run/desktop/mnt/host/d', '/run/desktop/mnt/host/d/')) {
+    if ((Get-ComparableBindSource $Path) -cne 'D:/') { throw "Drive root spelling differs: $Path" }
+}
+foreach ($Path in @('/mnt/d/Work/Repo', '/run/desktop/mnt/host/disk/Work/Repo', '/RUN/desktop/mnt/host/d/Work/Repo',
+        '/var/lib/Docker', 'D:relative', '\\server\share\Repo')) {
+    if ((Get-ComparableBindSource $Path) -cne $Path) { throw "Unrelated bind source was rewritten: $Path" }
+}
+if ((Get-ComparableBindSource '/run/desktop/mnt/host/d/Work\Repo') -ceq 'D:/Work/Repo') {
+    throw 'A literal Linux backslash was treated as a path separator'
+}
+$DesktopWorkspace = $Workspace.PSObject.Copy()
+$DesktopWorkspace.Source = '/run/desktop/mnt/host/d/workspace'
+foreach ($Change in @(@{Source='/run/desktop/mnt/host/e/workspace'}, @{Source='/run/desktop/mnt/host/d/other'},
+        @{Destination='/Workspace'}, @{RW=$false}, @{Propagation='rshared'})) {
+    $Different = $DesktopWorkspace.PSObject.Copy()
+    foreach ($Field in $Change.Keys) { $Different.$Field = $Change[$Field] }
+    if ((Get-MountSignature @($Workspace)) -ceq (Get-MountSignature @($Different))) {
+        throw "A real mount change was accepted: $($Change.Keys)"
+    }
+}
+Write-Host '[PASS] Docker Desktop drive aliases and distinct mount identities'
+
 $HistoryRoot=Join-Path ([IO.Path]::GetTempPath()) ('devkit-mount-evidence-test-'+[Guid]::NewGuid().ToString('N'))
 $OriginalWarningPreference=$WarningPreference
 try {
@@ -62,14 +87,14 @@ try {
     }
     if ((Get-Content -LiteralPath $BeforePath -Raw) -cne $BeforeRaw) { throw 'After evidence replaced the before snapshot' }
 
-    $CaseWorkspace=[pscustomobject]@{Type='bind';Source='d:/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'}
+    $CaseWorkspace=[pscustomobject]@{Type='bind';Source='/run/desktop/mnt/host/d/Workspace';Destination='/workspace';RW=$true;Propagation='rprivate'}
     $Inspect.Mounts=@($Data,$CaseWorkspace,$Extra)
     Write-MountEvidence -Directory $Second -Phase after -Inspect $Inspect -ContainerName 'fixture' -BeforeMounts $Mounts
     $Changed=ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path $Second 'after.json') -Raw)
     if ($Changed.comparison.matches -or $Changed.comparison.before_only.Count -ne 1 -or
         $Changed.comparison.after_only.Count -ne 1 -or
         $Changed.comparison.before_only -cnotcontains 'bind|D:/workspace|/workspace|True|rprivate' -or
-        $Changed.comparison.after_only -cnotcontains 'bind|d:/workspace|/workspace|True|rprivate') {
+        $Changed.comparison.after_only -cnotcontains 'bind|D:/Workspace|/workspace|True|rprivate') {
         throw 'Evidence lost a case-sensitive mount difference'
     }
 

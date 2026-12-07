@@ -185,7 +185,6 @@ $PreviousWindowsTempPath = if ($PreviousWindowsTempPathExists) { $env:HERMES_WIN
 $OverrideFile = $null
 try {
     Set-Location $RepoRoot
-    . (Join-Path $RepoRoot "scripts/devkit-mounts.ps1")
     if ($SkipProfileInit) { throw "DevKit skill registration cannot be bypassed." }
     if ($VerifyDetailed -or $ConfigureGitHub) {
         Write-Warning "Detailed runtime verification and GitHub login are no longer update operations. Use the relevant tool directly."
@@ -220,6 +219,7 @@ try {
         return
     }
     if ($ChangedFiles -contains "sample.env") { Write-Warning "sample.env changed. Existing .env is intentionally not overwritten." }
+    . (Join-Path $RepoRoot "scripts/devkit-mounts.ps1")
     $env:HERMES_WINDOWS_TEMP_CONTAINER_PATH=Get-HermesWindowsTempContainerPath
     $ComposeArgs=@("compose","--project-directory",$RepoRoot,"-f",(Join-Path $RepoRoot "compose.yml"))
     # Never print resolved compose configuration: it contains user credentials.

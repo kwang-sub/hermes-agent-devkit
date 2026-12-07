@@ -40,10 +40,25 @@ function Assert-PersistentMounts {
     if ($Source.Count -ne 1 -or $Source[0].Type -ne 'bind' -or -not $Source[0].RW) { throw 'Expected one writable workspace bind' }
 }
 
+function Get-ComparableBindSource {
+    param([string]$Source)
+    # Docker Desktop can report the same drive bind in Windows or VM notation.
+    # Keep directory case and treat backslashes as separators only on Windows paths.
+    if ($Source -cmatch '^[A-Za-z]:[\\/]') {
+        return $Source.Substring(0,1).ToUpperInvariant() + ':' + $Source.Substring(2).Replace('\', '/')
+    }
+    if ($Source -cmatch '^/run/desktop/mnt/host/([a-z])(?:/|\z)') {
+        return $Matches[1].ToUpperInvariant() + ':/' + $Source.Substring($Matches[0].Length)
+    }
+    return $Source
+}
+
 function Get-MountSignature {
     param([object[]]$Mounts)
     $Rows = foreach ($Mount in $Mounts) {
-        $Source = if ($Mount.Type -eq 'volume') { [string]$Mount.Name } else { [string]$Mount.Source }
+        $Source = [string]$Mount.Source
+        if ($Mount.Type -eq 'volume') { $Source = [string]$Mount.Name }
+        elseif ($Mount.Type -eq 'bind') { $Source = Get-ComparableBindSource $Source }
         $Propagation = if ($null -ne $Mount.PSObject.Properties['Propagation']) { [string]$Mount.Propagation } else { '' }
         "{0}|{1}|{2}|{3}|{4}" -f $Mount.Type,$Source,$Mount.Destination,$Mount.RW,$Propagation
     }
