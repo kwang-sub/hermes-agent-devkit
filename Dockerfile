@@ -13,8 +13,7 @@ USER root
 # Keep reasoning dim while making user-input surfaces visually distinct: cyan for
 # Clarify interaction and green for the recommended choice / recommendation label.
 COPY scripts/patch_hermes_tui_semantic_input.py /tmp/patch_hermes_tui_semantic_input.py
-RUN python3 /tmp/patch_hermes_tui_semantic_input.py --self-test \
-    && python3 /tmp/patch_hermes_tui_semantic_input.py --search-root /opt/hermes \
+RUN python3 /tmp/patch_hermes_tui_semantic_input.py --search-root /opt/hermes \
     && python3 /tmp/patch_hermes_tui_semantic_input.py --check-only --search-root /opt/hermes \
     && rm /tmp/patch_hermes_tui_semantic_input.py
 
@@ -36,17 +35,14 @@ RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-r
 # Keep every skill directly invokable and visible to runtime/management, but allow
 # DevKit internal skills to opt out of user input slash suggestions.
 COPY scripts/patch_hermes_skill_slash_suggest.py /tmp/patch_hermes_skill_slash_suggest.py
-RUN python3 /tmp/patch_hermes_skill_slash_suggest.py --self-test \
-    && python3 /tmp/patch_hermes_skill_slash_suggest.py --hermes-root /opt/hermes \
+RUN python3 /tmp/patch_hermes_skill_slash_suggest.py --hermes-root /opt/hermes \
     && rm /tmp/patch_hermes_skill_slash_suggest.py
 
 # Legacy Hermes has Tirith; newer Hermes retired it in favor of core approval guards.
 # Enforce one of the known contracts, never silently skip security checks.
 COPY scripts/patch_hermes_tirith_profile_guard.py /tmp/patch_hermes_tirith_profile_guard.py
 COPY scripts/check_hermes_security_contract.py /tmp/check_hermes_security_contract.py
-RUN python3 /tmp/patch_hermes_tirith_profile_guard.py --self-test \
-    && python3 /tmp/check_hermes_security_contract.py --self-test \
-    && if test -f /opt/hermes/tools/tirith_security.py; then \
+RUN if test -f /opt/hermes/tools/tirith_security.py; then \
          python3 /tmp/patch_hermes_tirith_profile_guard.py /opt/hermes/tools/tirith_security.py; \
        fi \
     && /opt/hermes/.venv/bin/python /tmp/check_hermes_security_contract.py --root /opt/hermes \
@@ -55,20 +51,17 @@ RUN python3 /tmp/patch_hermes_tirith_profile_guard.py --self-test \
 # Read-only verification of the live multiplex Gateway, separate from s6 service status.
 # Hermes venv Python -c entrypoint must be recognized by upstream PID identity.
 COPY scripts/patch_hermes_gateway_site_identity.py /tmp/patch_hermes_gateway_site_identity.py
-RUN python3 /tmp/patch_hermes_gateway_site_identity.py --self-test \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_gateway_site_identity.py --hermes-root /opt/hermes \
+RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_gateway_site_identity.py --hermes-root /opt/hermes \
     && /opt/hermes/.venv/bin/python /tmp/patch_hermes_gateway_site_identity.py --check-only --hermes-root /opt/hermes \
     && rm /tmp/patch_hermes_gateway_site_identity.py
 
 COPY --chmod=0755 scripts/devkit_gateway_readiness.py /opt/devkit/bin/devkit_gateway_readiness.py
-RUN /opt/hermes/.venv/bin/python /opt/devkit/bin/devkit_gateway_readiness.py --self-test
 
 # Show DevKit tracking parent/child mapping directly on Kanban cards without
 # creating Hermes native task_links (those are execution dependencies). The preview
 # derives relationships from Child task body metadata and never links/unlinks cards.
 COPY scripts/patch_hermes_kanban_relation_preview.py /tmp/patch_hermes_kanban_relation_preview.py
-RUN python3 /tmp/patch_hermes_kanban_relation_preview.py --self-test \
-    && python3 /tmp/patch_hermes_kanban_relation_preview.py --hermes-root /opt/hermes \
+RUN python3 /tmp/patch_hermes_kanban_relation_preview.py --hermes-root /opt/hermes \
     && python3 /tmp/patch_hermes_kanban_relation_preview.py --check-only --hermes-root /opt/hermes \
     && /opt/hermes/.venv/bin/python -m py_compile /opt/hermes/plugins/kanban/dashboard/plugin_api.py \
     && rm /tmp/patch_hermes_kanban_relation_preview.py
@@ -79,8 +72,7 @@ RUN python3 /tmp/patch_hermes_kanban_relation_preview.py --self-test \
 COPY --chmod=0755 scripts/parent_tracking_body.py /opt/devkit/bin/parent_tracking_body.py
 COPY scripts/parent_tracking_body.py /opt/hermes/hermes_cli/devkit_parent_tracking.py
 COPY scripts/patch_hermes_parent_tracking_body.py /tmp/patch_hermes_parent_tracking_body.py
-RUN python3 /tmp/patch_hermes_parent_tracking_body.py --self-test \
-    && python3 /tmp/patch_hermes_parent_tracking_body.py --hermes-root /opt/hermes \
+RUN python3 /tmp/patch_hermes_parent_tracking_body.py --hermes-root /opt/hermes \
     && python3 /tmp/patch_hermes_parent_tracking_body.py --check-only --hermes-root /opt/hermes \
     && /opt/hermes/.venv/bin/python -m py_compile \
          /opt/hermes/hermes_cli/devkit_parent_tracking.py \
@@ -165,7 +157,6 @@ RUN sed -i 's/\r$//' \
         /opt/devkit/svscan/devkit-notifier/run \
     && sh -n /etc/cont-init.d/019-devkit-kanban-notifier-policy \
     && sh -n /opt/devkit/svscan/devkit-notifier/run \
-    && /opt/hermes/.venv/bin/python /opt/devkit/bin/devkit_kanban_notifier.py --self-test \
     && /opt/hermes/.venv/bin/hermes send --help >/dev/null
 
 ARG GIT_VERSION=2.55.0

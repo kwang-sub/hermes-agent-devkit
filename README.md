@@ -99,12 +99,12 @@ docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-de
 → 재검증 → 기존 컨테이너 정상 정지 → 정지 상태 재검증
 → 같은 mounts로 컨테이너 재생성
 → 서비스 시작 전 default 전환·역할 프로필 보관
-→ mount 동일성·default·live Gateway·툴체인·Git 검증
+→ mount 동일성·default·live Gateway·핵심 보안 검증
 ```
 
 기존 `/opt/data`가 named volume이든 영속 host bind든 그대로 사용한다. 외부 bind, 읽기 전용 여부, 사용자 정의 volume 이름도 보존한다. 알 수 없는 mount 유형, subpath, 중복 대상이나 Compose와 기존 Workspace의 불일치는 자동 변환하지 않고 중단한다. 실제 `/opt/data`를 새 빈 볼륨으로 교체하지 않는다.
 
-빌드 실패 시 기존 컨테이너를 교체하지 않는다. 전환/부팅 오류가 발생한 뒤 반복 재생성으로 덮지 않는다. 정지 이후 재검증에서 동시 작업을 발견하면 기존 컨테이너는 정지 상태로 보존되며 원인을 확인해야 한다. `-SkipVerify`도 mount/default 안전 검사는 생략하지 못한다. `-SkipProfileInit`은 폐기되어 오류로 종료한다. `-NoRepair`는 호환 인수이며 자동 repair는 사용하지 않는다.
+빌드 실패 시 기존 컨테이너를 교체하지 않는다. 전환/부팅 오류가 발생한 뒤 반복 재생성으로 덮지 않는다. 정지 이후 재검증에서 동시 작업을 발견하면 기존 컨테이너는 정지 상태로 보존되며 원인을 확인해야 한다. `-SkipVerify`도 mount/default/Gateway/보안 안전 검사는 생략하지 못한다. 전체 도구·선택 기능 진단은 `-VerifyDetailed` 또는 `scripts/verify-container-runtime.ps1`로 명시 실행한다. GitHub 인증이 없어도 기본 업데이트는 성공하며 대화형 인증은 `-ConfigureGitHub`로 요청할 때만 실행한다. `-SkipProfileInit`은 폐기되어 오류로 종료한다. `-NoRepair`는 호환 인수이며 자동 repair는 사용하지 않는다.
 
 루트에서 실행할 PowerShell 스크립트는 `update-devkit.ps1` 하나만 제공한다. Git 모드 전환이나 Standard 재생성 경로는 없다.
 
@@ -157,7 +157,7 @@ bash scripts/verify.sh
 
 이 명령은 활성 스킬·참조·도메인 정책·빌드 격리·updater 구조 검사와 모든 보존된 Python 회귀 테스트를 실행한다. Linux 프로세스·Git fixture, Maven/Gradle 증거 캐시, Node 격리, UI adapter, 설정 보안, migration 실패·충돌·멱등성 등을 포함한다. 실제 사용자 DB나 프로젝트를 수정하지 않는다.
 
-CI는 Linux 전체 회귀, Windows PowerShell 5.1 문법과 모의 Docker updater, 실제 Maven 두 버전, 최신 Hermes 이미지 빌드 및 격리 볼륨 부팅/재시작·이관·실패 차단을 검증한다. 실제 제품의 UI 검증은 선택적인 별도 browser smoke다. Windows PowerShell 모의 검사와 Linux Docker 검증이 사용자의 Windows Docker Desktop/OAuth/모델 응답을 대신하지는 않는다.
+CI는 PR 및 dev 기준으로 Linux 회귀와 Windows updater 안전성 검증을 실행하고, 개별 Maven/UI/최신 Hermes 이미지 검증은 관련 경로 변경 및 수동 실행을 중심으로 수행한다. 최신 Hermes 호환성은 정기적으로도 확인한다. 실제 제품의 UI 검증은 선택적인 별도 browser smoke다. Windows PowerShell 모의 검사와 Linux Docker 검증이 사용자의 Windows Docker Desktop/OAuth/모델 응답을 대신하지는 않는다.
 
 Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node/pnpm은 `dev-node-dependencies`의 기존 도구를 쓴다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 

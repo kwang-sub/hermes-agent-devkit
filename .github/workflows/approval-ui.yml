@@ -1,7 +1,7 @@
 name: DevKit approval UI contracts
 on:
   push:
-    branches: [dev, "feat/**", "fix/**", "refactor/**"]
+    branches: [dev]
     paths:
       - "scripts/*approval*"
       - "scripts/patch_hermes_tui_semantic_input.py"

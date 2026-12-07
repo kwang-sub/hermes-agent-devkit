@@ -1,8 +1,10 @@
 name: UI verification runtime
 on:
   pull_request:
+    paths: ['Dockerfile', 'scripts/*browser*', 'scripts/*dialog*', 'scripts/*ui*', 'scripts/ui_runtime/**', 'custom-skills/shared/dev-frontend-test/**', '.github/workflows/ui-verification.yml']
   push:
     branches: [dev, main]
+    paths: ['Dockerfile', 'scripts/*browser*', 'scripts/*dialog*', 'scripts/*ui*', 'scripts/ui_runtime/**', 'custom-skills/shared/dev-frontend-test/**', '.github/workflows/ui-verification.yml']
   workflow_dispatch:
     inputs:
       managed_smoke:

@@ -1,7 +1,7 @@
 name: Approval native rendering
 on:
   push:
-    branches: [dev, 'fix/**', 'feat/**', 'refactor/**']
+    branches: [dev]
     paths:
       - 'scripts/*approval*'
       - 'scripts/*display_name*'

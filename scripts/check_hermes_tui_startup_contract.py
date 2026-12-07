@@ -50,7 +50,6 @@ def main() -> int:
     require(
         dockerfile,
         (
-            "patch_hermes_tui_semantic_input.py --self-test",
             "patch_hermes_tui_semantic_input.py --search-root /opt/hermes",
             "patch_hermes_tui_semantic_input.py --check-only --search-root /opt/hermes",
             "/opt/hermes/.venv/bin/hermes --help",

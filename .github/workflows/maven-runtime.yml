@@ -2,7 +2,7 @@ name: Maven managed runtime
 
 on:
   push:
-    branches: [dev, 'fix/**', 'feat/**', 'feature/**', 'refactor/**']
+    branches: [dev]
     paths:
       - 'scripts/hermes-*'
       - 'scripts/*maven*'
@@ -11,6 +11,14 @@ on:
       - 'Dockerfile'
       - '.github/workflows/maven-runtime.yml'
   pull_request:
+    paths:
+      - 'scripts/hermes-*'
+      - 'scripts/*maven*'
+      - 'scripts/maven-output-extension/**'
+      - 'scripts/verification/**'
+      - 'Dockerfile'
+      - '.github/workflows/maven-runtime.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

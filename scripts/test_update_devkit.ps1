@@ -104,9 +104,10 @@ function global:docker {
     }
     if ($A[0] -eq 'stop') { Assert-FixtureBeforeEvidence; return }
     if ($A[0] -eq 'exec') {
+        if ($global:FixtureMode -eq 'core-fail' -and $A -contains '/opt/devkit/bin/devkit_gateway_readiness.py') { $global:LASTEXITCODE=1; return }
         if ($A -contains 'printenv') {
             switch ($A[-1]) {
-                'HERMES_GIT_USER_NAME' {'Fixture'}
+                'HERMES_GIT_USER_NAME' { if ($global:FixtureMode -ne 'git-unconfigured') {'Fixture'} }
                 'HERMES_GIT_USER_EMAIL' {'fixture@example.invalid'}
                 'GH_CONFIG_DIR' {'/opt/data/gh'}
             }
@@ -125,7 +126,7 @@ function Run-Fixture([string]$Mode,[bool]$Fail) {
     $global:FixtureCaughtMessage=''
     $Caught=$false
     try {
-        & (Join-Path $Root 'update-devkit.ps1') -Container 'fixture-hermes' -Branch 'refactor/devkit-only-runtime' -NoPull -SkipVerify -SkipGitHubAuth | Out-Null
+        & (Join-Path $Root 'update-devkit.ps1') -Container 'fixture-hermes' -Branch 'refactor/devkit-only-runtime' -NoPull -SkipGitHubAuth | Out-Null
     }
     catch { $Caught=$true; $global:FixtureCaughtMessage=$_.Exception.Message; Write-Host "[FIXTURE] $Mode -> $($_.Exception.Message)" }
     if ($Caught -ne $Fail) { throw "Unexpected updater result: $Mode (failed=$Caught)" }
@@ -139,6 +140,9 @@ function Read-FixtureEvidence([string]$Phase) {
     return ConvertFrom-Json -InputObject $Raw
 }
 try {
+    $Optional=Run-Fixture 'git-unconfigured' $false
+    if (@($Optional | Where-Object {$_ -like '*auth login*' -or $_ -like '*pnpm --version*'}).Count) { throw 'Normal update invoked optional diagnostics or login' }
+    $CoreFailure=Run-Fixture 'core-fail' $true
     $Calls=Run-Fixture 'normal' $false
     $Before=Read-FixtureEvidence 'before'
     $After=Read-FixtureEvidence 'after'

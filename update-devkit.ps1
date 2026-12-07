@@ -18,7 +18,8 @@ Default behavior:
 4. Build latest once. A failed build leaves the current container running.
 5. Recheck, stop, recheck read-only, then recreate preserving every mount.
 6. Image boot migrates default configuration before any Gateway service starts.
-7. Verify mount identity, default config, live Gateway and Git publishing.
+7. Verify mount identity, default config, live Gateway and core security.
+    Detailed diagnostics and interactive GitHub authentication are opt-in.
 No automatic repair/recreation is attempted after a data/migration failure.
 
 The process-local Windows Temp override is restored before the script exits.
@@ -31,7 +32,9 @@ param(
     [switch]$NoPull,
     [switch]$ForceRebuild,
     [switch]$NoRepair, # Deprecated: unsafe automatic repair is no longer performed.
-    [switch]$SkipVerify,
+    [switch]$SkipVerify, # Compatibility: core safety checks cannot be skipped.
+    [switch]$VerifyDetailed,
+    [switch]$ConfigureGitHub,
     [switch]$SkipProfileInit, # Deprecated; cannot bypass mandatory boot migration.
     [switch]$SkipGitHubAuth
 )
@@ -110,6 +113,8 @@ function Restart-UpdatedUpdater {
         [switch]$ForceRebuildRequested,
         [switch]$NoRepairRequested,
         [switch]$SkipVerifyRequested,
+        [switch]$VerifyDetailedRequested,
+        [switch]$ConfigureGitHubRequested,
         [switch]$SkipProfileInitRequested,
         [switch]$SkipGitHubAuthRequested
     )
@@ -138,6 +143,8 @@ function Restart-UpdatedUpdater {
     if ($ForceRebuildRequested) { $RestartArgs += "-ForceRebuild" }
     if ($NoRepairRequested) { $RestartArgs += "-NoRepair" }
     if ($SkipVerifyRequested) { $RestartArgs += "-SkipVerify" }
+    if ($VerifyDetailedRequested) { $RestartArgs += "-VerifyDetailed" }
+    if ($ConfigureGitHubRequested) { $RestartArgs += "-ConfigureGitHub" }
     if ($SkipProfileInitRequested) { $RestartArgs += "-SkipProfileInit" }
     if ($SkipGitHubAuthRequested) { $RestartArgs += "-SkipGitHubAuth" }
 
@@ -238,7 +245,8 @@ function Initialize-GitPublishing {
     param(
         [Parameter(Mandatory = $true)]
         [string]$ContainerName,
-        [switch]$SkipAuthentication
+        [switch]$SkipAuthentication,
+        [switch]$InteractiveLogin
     )
 
     $GitUserName = Get-ContainerEnvValue -ContainerName $ContainerName -Name "HERMES_GIT_USER_NAME"
@@ -286,6 +294,10 @@ function Initialize-GitPublishing {
     }
 
     $Auth = Test-GitHubAuthentication -ContainerName $ContainerName
+    if (-not $Auth.Ready -and -not $InteractiveLogin) {
+        Write-Warning "GitHub authentication unavailable; configure it before publishing, or use -ConfigureGitHub."
+        return [pscustomobject]@{ IdentityConfigured = $true; GitHubAuthReady = $false }
+    }
     if (-not $Auth.Ready) {
         Write-Host "[AUTH] GitHub CLI authentication is missing. Starting interactive device login."
         Write-Host "[AUTH] Credentials will be stored under $GhConfigDir on the persistent hermes-data volume."
@@ -426,7 +438,7 @@ try {
         $ChangedFiles=@(Invoke-NativeCapture -FilePath "git" -Arguments @("diff","--name-only",$BeforeSha,$AfterSha))
     }
     if (-not $NoPull -and $ChangedFiles -contains "update-devkit.ps1") {
-        Restart-UpdatedUpdater -ScriptPath $MyInvocation.MyCommand.Path -BranchName $Branch -RemoteName $Remote -ContainerName $Container -ForceRebuildRequested:$ForceRebuild -NoRepairRequested:$NoRepair -SkipVerifyRequested:$SkipVerify -SkipGitHubAuthRequested:$SkipGitHubAuth
+        Restart-UpdatedUpdater -ScriptPath $MyInvocation.MyCommand.Path -BranchName $Branch -RemoteName $Remote -ContainerName $Container -ForceRebuildRequested:$ForceRebuild -NoRepairRequested:$NoRepair -SkipVerifyRequested:$SkipVerify -VerifyDetailedRequested:$VerifyDetailed -ConfigureGitHubRequested:$ConfigureGitHub -SkipGitHubAuthRequested:$SkipGitHubAuth
         return
     }
     if ($ChangedFiles -contains "sample.env") { Write-Warning "sample.env changed. Existing .env is intentionally not overwritten." }
@@ -478,13 +490,22 @@ try {
     Write-Host "[RUN] Recreate with preserved mounts; pre-service boot migration is mandatory"
     Invoke-Native -FilePath "docker" -Arguments ($ComposeArgs+@("up","-d","--force-recreate","--no-build"))
     Assert-PostUpdate -BeforeMounts $BeforeMounts -Name $Container -SkillsRoot $SkillsRoot -MountEvidenceDirectory $MountEvidenceDirectory
-    if (-not $SkipVerify) {
+    # Core readiness/security is mandatory; optional feature diagnostics never gate a normal update.
+    & (Join-Path $RepoRoot "scripts/verify-container-runtime.ps1") -Container $Container -CoreOnly
+    if ($LASTEXITCODE -ne 0) { throw "Core runtime verification failed; no automatic repair or data rollback" }
+    if ($VerifyDetailed -and -not $SkipVerify) {
         & (Join-Path $RepoRoot "scripts/verify-container-runtime.ps1") -Container $Container
-        if ($LASTEXITCODE -ne 0) { throw "Runtime verification failed; no automatic repair or data rollback" }
+        if ($LASTEXITCODE -ne 0) { throw "Requested detailed runtime verification failed" }
     }
-    else { Write-Warning "Extended runtime verification skipped; mount/default safety checks still ran." }
-    Write-Host "[RUN] Git publish identity/auth bootstrap"
-    $GitState=Initialize-GitPublishing -ContainerName $Container -SkipAuthentication:$SkipGitHubAuth
+    Write-Host "[RUN] Git publish identity/auth bootstrap (optional)"
+    $GitState=[pscustomobject]@{ IdentityConfigured = $false; GitHubAuthReady = $false }
+    try {
+        $GitState=Initialize-GitPublishing -ContainerName $Container -SkipAuthentication:$SkipGitHubAuth -InteractiveLogin:$ConfigureGitHub
+    }
+    catch {
+        if ($ConfigureGitHub) { throw }
+        Write-Warning "Git publishing is not ready: $($_.Exception.Message)"
+    }
     Write-Host "[PASS] DevKit update completed"
     Write-Host "UPDATED_FROM=$BeforeSha"
     Write-Host "UPDATED_TO=$AfterSha"

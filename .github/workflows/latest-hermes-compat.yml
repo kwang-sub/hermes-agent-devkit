@@ -2,14 +2,13 @@ name: Verify Latest Hermes Compatibility
 
 on:
   push:
-    branches:
-      - dev
-      - "fix/**"
-      - "feat/**"
-      - "feature/**"
-      - "perf/**"
-      - "refactor/**"
+    branches: [dev]
+    paths: ['Dockerfile', 'compose.yml', 'docker/**', 'scripts/**', 'custom-skills/shared/dev-node-dependencies/**', '.github/workflows/latest-hermes-compat.yml']
   pull_request:
+    paths: ['Dockerfile', 'compose.yml', 'docker/**', 'scripts/**', 'custom-skills/shared/dev-node-dependencies/**', '.github/workflows/latest-hermes-compat.yml']
+  schedule:
+    - cron: '35 20 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read

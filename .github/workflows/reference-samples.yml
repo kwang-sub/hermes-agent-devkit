@@ -1,7 +1,7 @@
 name: Reference sample contracts
 on:
   push:
-    branches: [dev, 'feat/**', 'fix/**', 'refactor/**']
+    branches: [dev]
     paths: ['shared/references/samples/**', 'custom-skills/shared/dev-spring-*/**', 'custom-skills/shared/dev-api-docs/**', 'scripts/test_reference_samples.py', '.github/workflows/reference-samples.yml']
   pull_request:
     paths: ['shared/references/samples/**', 'custom-skills/shared/dev-spring-*/**', 'custom-skills/shared/dev-api-docs/**', 'scripts/test_reference_samples.py', '.github/workflows/reference-samples.yml']

@@ -1,7 +1,8 @@
 #requires -Version 5.1
 
 param(
-    [string]$Container = "hermes-dev"
+    [string]$Container = "hermes-dev",
+    [switch]$CoreOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -76,6 +77,93 @@ if (-not $ContainerInspect.State.Running) {
 
 $ExpectedJavaHomeEntry = "JAVA_HOME=/opt/jdks/temurin-17"
 $ContainerEnv = @($ContainerInspect.Config.Env)
+
+Invoke-DockerCheck -Label "Hermes CLI stable path" -DockerArgs @(
+    "exec", "--user", "hermes", $Container, "/usr/local/bin/hermes", "--help"
+)
+$MultiplexEnvEntry = @($ContainerEnv | Where-Object { $_ -like "GATEWAY_MULTIPLEX_PROFILES=*" }) | Select-Object -First 1
+if ($MultiplexEnvEntry -ne "GATEWAY_MULTIPLEX_PROFILES=true") {
+    throw "[FAIL] DevKit Gateway topology. Expected 'GATEWAY_MULTIPLEX_PROFILES=true', got '$MultiplexEnvEntry'. Rebuild/recreate the DevKit container."
+}
+Write-Host "[OK] DevKit Gateway topology -> default multiplex"
+
+# The s6 'up' state is distinct from the live default Gateway identity and
+# multiplex served-profile publication. The probe inspects both, waits for
+# bounded startup, attempts one control-socket rescan only for a live host,
+# and prints a classified diagnostic on failure.
+Invoke-DockerCheck -Label "Default DevKit Gateway served-profile contract" -DockerArgs @(
+    "exec", "--user", "hermes", $Container,
+    "/opt/hermes/.venv/bin/python",
+    "/opt/devkit/bin/devkit_gateway_readiness.py",
+    "--wait-seconds", "60"
+)
+
+# Wait for Gateway startup before checking the nested svscan controls. Share
+# these checks with the actual-image smoke test, using the same runtime users.
+Invoke-DockerCheck -Label "s6 dynamic Gateway scandir and default service" -DockerArgs @(
+    "exec", "--user", "hermes", $Container,
+    "/opt/hermes/.venv/bin/python", "/opt/devkit/bin/devkit_s6_runtime.py", "gateway"
+)
+
+$SecurityContractCheck = @'
+import os
+from pathlib import Path
+current = Path("/opt/hermes/approval")
+if (current / "detection/patterns.py").is_file() or (current / "floors.py").is_file():
+    from approval.detection.patterns import detect_hardline_command, detect_dangerous_command
+    from approval.floors import _hardline_block_result
+else:
+    from tools.approval_detection import detect_hardline_command, detect_dangerous_command
+    from tools.approval_floors import _hardline_block_result
+assert callable(detect_hardline_command)
+assert callable(detect_dangerous_command)
+assert callable(_hardline_block_result)
+
+if Path("/opt/hermes/tools/tirith_security.py").is_file():
+    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from tools.tirith_security import _devkit_only_analysis_incomplete, _devkit_tirith_subprocess_env
+    before_home = os.environ.get("HOME")
+    before_hermes_home = os.environ.get("HERMES_HOME")
+    token = set_hermes_home_override("/tmp/devkit-security-probe")
+    try:
+        env = _devkit_tirith_subprocess_env()
+        assert env.get("HERMES_HOME") == "/tmp/devkit-security-probe"
+        assert env.get("HOME")
+        assert os.environ.get("HOME") == before_home
+        assert os.environ.get("HERMES_HOME") == before_hermes_home
+        assert _devkit_only_analysis_incomplete([{"rule_id": "analysis_incomplete"}])
+        assert not _devkit_only_analysis_incomplete([{"rule_id": "malware_package"}])
+    finally:
+        reset_hermes_home_override(token)
+    print("legacy Tirith routed-profile guard contract valid")
+else:
+    from hermes_cli.config_migrations import _RETIRED_TIRITH_KEYS
+    assert "tirith_enabled" in _RETIRED_TIRITH_KEYS
+    assert "tirith_fail_open" in _RETIRED_TIRITH_KEYS
+    print("upstream retired Tirith; core approval guard contract valid")
+'@
+
+$SecurityContractCheck | & docker exec -i --user hermes $Container /opt/hermes/.venv/bin/python -
+if ($LASTEXITCODE -ne 0) {
+    throw "[FAIL] Hermes security guard runtime contract. Re-run .\update-devkit.ps1 or rebuild/recreate the container."
+}
+Write-Host "[OK] Hermes security guard runtime contract"
+
+$DevKitDispatcherCheck = @'
+import os
+from gateway.kanban_watchers import GatewayKanbanWatchersMixin
+assert os.environ.get("HERMES_KANBAN_DISPATCH_IN_GATEWAY") == "false"
+assert GatewayKanbanWatchersMixin()._kanban_dispatcher_boot() is None
+print("Native Kanban dispatcher disabled; no worker spawned")
+'@
+$DevKitDispatcherCheck | & docker exec -i --user hermes $Container /opt/hermes/.venv/bin/python -
+if ($LASTEXITCODE -ne 0) { throw "[FAIL] DevKit record-only Kanban contract" }
+
+if ($CoreOnly) {
+    Write-Host "[PASS] Core DevKit runtime is ready"
+    return
+}
+
 $SkillEnv = @($ContainerEnv | Where-Object { $_ -like "HERMES_CONTAINER_CUSTOM_SKILLS_PATH=*" }) | Select-Object -First 1
 $SkillsRoot = if ($SkillEnv) { ($SkillEnv -split "=",2)[1] } else { "/opt/custom-skills" }
 
@@ -154,9 +242,6 @@ Write-Host "[OK] Managed Maven runtime/cache contract"
 Invoke-DockerExactOutputCheck -Label "Standalone pnpm 12.5.1 runtime" -DockerArgs @(
     "exec", "--user", "hermes", $Container, "/usr/local/bin/pnpm", "--version"
 ) -Expected "12.5.1"
-Invoke-DockerCheck -Label "Hermes CLI stable path" -DockerArgs @(
-    "exec", "--user", "hermes", $Container, "/usr/local/bin/hermes", "--help"
-)
 Invoke-DockerCheck -Label "Kanban board inventory CLI" -DockerArgs @(
     "exec", "--user", "hermes", $Container,
     "/opt/hermes/.venv/bin/hermes", "kanban", "boards", "list", "--json"
@@ -197,74 +282,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "[OK] DevKit Kanban notifier ownership contract"
 
-$MultiplexEnvEntry = @($ContainerEnv | Where-Object { $_ -like "GATEWAY_MULTIPLEX_PROFILES=*" }) | Select-Object -First 1
-if ($MultiplexEnvEntry -ne "GATEWAY_MULTIPLEX_PROFILES=true") {
-    throw "[FAIL] DevKit Gateway topology. Expected 'GATEWAY_MULTIPLEX_PROFILES=true', got '$MultiplexEnvEntry'. Rebuild/recreate the DevKit container."
-}
-Write-Host "[OK] DevKit Gateway topology -> default multiplex"
-
-# The s6 'up' state is distinct from the live default Gateway identity and
-# multiplex served-profile publication. The probe inspects both, waits for
-# bounded startup, attempts one control-socket rescan only for a live host,
-# and prints a classified diagnostic on failure.
-Invoke-DockerCheck -Label "Default DevKit Gateway served-profile contract" -DockerArgs @(
-    "exec", "--user", "hermes", $Container,
-    "/opt/hermes/.venv/bin/python",
-    "/opt/devkit/bin/devkit_gateway_readiness.py",
-    "--wait-seconds", "60"
-)
-
-# Wait for Gateway startup before checking the nested svscan controls. Share
-# these checks with the actual-image smoke test, using the same runtime users.
-Invoke-DockerCheck -Label "s6 dynamic Gateway scandir and default service" -DockerArgs @(
-    "exec", "--user", "hermes", $Container,
-    "/opt/hermes/.venv/bin/python", "/opt/devkit/bin/devkit_s6_runtime.py", "gateway"
-)
-
 Invoke-DockerCheck -Label "DevKit Kanban notifier service is running" -DockerArgs @(
     "exec", "--user", "root", $Container,
     "/opt/hermes/.venv/bin/python", "/opt/devkit/bin/devkit_s6_runtime.py", "notifier"
 )
-
-Write-Host "[OK] Default DevKit Gateway serves default"
-$SecurityContractCheck = @'
-import os
-from pathlib import Path
-from tools.approval_detection import detect_hardline_command, detect_dangerous_command
-from tools.approval_floors import _hardline_block_result
-assert callable(detect_hardline_command)
-assert callable(detect_dangerous_command)
-assert callable(_hardline_block_result)
-
-if Path("/opt/hermes/tools/tirith_security.py").is_file():
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    from tools.tirith_security import _devkit_only_analysis_incomplete, _devkit_tirith_subprocess_env
-    before_home = os.environ.get("HOME")
-    before_hermes_home = os.environ.get("HERMES_HOME")
-    token = set_hermes_home_override("/tmp/devkit-security-probe")
-    try:
-        env = _devkit_tirith_subprocess_env()
-        assert env.get("HERMES_HOME") == "/tmp/devkit-security-probe"
-        assert env.get("HOME")
-        assert os.environ.get("HOME") == before_home
-        assert os.environ.get("HERMES_HOME") == before_hermes_home
-        assert _devkit_only_analysis_incomplete([{"rule_id": "analysis_incomplete"}])
-        assert not _devkit_only_analysis_incomplete([{"rule_id": "malware_package"}])
-    finally:
-        reset_hermes_home_override(token)
-    print("legacy Tirith routed-profile guard contract valid")
-else:
-    from hermes_cli.config_migrations import _RETIRED_TIRITH_KEYS
-    assert "tirith_enabled" in _RETIRED_TIRITH_KEYS
-    assert "tirith_fail_open" in _RETIRED_TIRITH_KEYS
-    print("upstream retired Tirith; core approval guard contract valid")
-'@
-
-$SecurityContractCheck | & docker exec -i --user hermes $Container /opt/hermes/.venv/bin/python -
-if ($LASTEXITCODE -ne 0) {
-    throw "[FAIL] Hermes security guard runtime contract. Re-run .\update-devkit.ps1 or rebuild/recreate the container."
-}
-Write-Host "[OK] Hermes security guard runtime contract"
 
 Invoke-DockerCheck -Label "Kanban tracking relation preview API v2" -DockerArgs @(
     "exec", "--user", "hermes", $Container, "sh", "-lc",
@@ -274,16 +295,6 @@ Invoke-DockerCheck -Label "Kanban tracking relation preview UI v2" -DockerArgs @
     "exec", "--user", "hermes", $Container, "sh", "-lc",
     "grep -q DEVKIT_KANBAN_RELATION_PREVIEW_UI_V2 /opt/hermes/plugins/kanban/dashboard/dist/index.js && grep -q DEVKIT_KANBAN_RELATION_PREVIEW_CSS_V2 /opt/hermes/plugins/kanban/dashboard/dist/style.css"
 )
-
-$DevKitDispatcherCheck = @'
-import os
-from gateway.kanban_watchers import GatewayKanbanWatchersMixin
-assert os.environ.get("HERMES_KANBAN_DISPATCH_IN_GATEWAY") == "false"
-assert GatewayKanbanWatchersMixin()._kanban_dispatcher_boot() is None
-print("Native Kanban dispatcher disabled; no worker spawned")
-'@
-$DevKitDispatcherCheck | & docker exec -i --user hermes $Container /opt/hermes/.venv/bin/python -
-if ($LASTEXITCODE -ne 0) { throw "[FAIL] DevKit record-only Kanban contract" }
 
 Invoke-DockerCheck -Label "Shared custom skill root" -DockerArgs @(
     "exec", "--user", "hermes", $Container, "test", "-d", "$SkillsRoot/shared"
