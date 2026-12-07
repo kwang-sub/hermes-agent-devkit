@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, database, performance, execution-plan, index, locking]
     related_skills: [dev-data-feature, dev-db-query, dev-db-schema]
     requires_tools: [terminal]

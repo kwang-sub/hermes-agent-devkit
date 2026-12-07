@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, frontend, test, storybook, visual, playwright, vitest, jest, cypress, testing-library]
     related_skills: [dev-frontend-feature, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature, dev-ui-ux, dev-node-dependencies]
     requires_tools: [terminal]

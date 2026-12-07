@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [dev, core, documentation, planning, feature, requirements]
     related_skills: [dev-session-policy, dev-project-pattern]
     requires_tools: [terminal]

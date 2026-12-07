@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, database, physical-schema, constraint, index, datatype, naming]
     related_skills: [dev-data-feature, dev-data-modeling, dev-db-migration]
     requires_tools: [terminal]

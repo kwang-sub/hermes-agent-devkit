@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, core, project-analysis, patterns, architecture, stack, conventions]
     related_skills: [dev-java-guidelines, dev-kotlin-guidelines, dev-spring-guidelines, dev-frontend-feature, dev-data-feature]
     requires_tools: [terminal]

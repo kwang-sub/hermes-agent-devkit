@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, frontend, feature, design-reference, image, figma, ui, ux, typescript, react, nextjs]
     related_skills: [dev-docs-reference, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-node-dependencies, dev-api-contract, dev-ui-ux]
     requires_tools: [terminal, skill_view]

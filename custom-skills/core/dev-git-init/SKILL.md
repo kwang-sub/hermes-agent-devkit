@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [git, core, init, workspace, gitignore, java, kotlin, node, python, idea]
     related_skills: [dev-session-policy, dev-project-pattern, dev-git-publish]
     requires_tools: [terminal]

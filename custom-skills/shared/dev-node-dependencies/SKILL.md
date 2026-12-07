@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, node, pnpm, dependency, package-manager, lockfile, runtime, tirith, security, headless]
     related_skills: [dev-frontend-feature, dev-typescript-guidelines, dev-nextjs-feature, dev-frontend-test]
     requires_tools: [terminal]

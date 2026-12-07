@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, coder, spring, jpa, data-jpa, querydsl, repository, entity, converter]
     related_skills: [dev-spring-guidelines, dev-spring-feature, dev-spring-test]
     requires_tools: [terminal]

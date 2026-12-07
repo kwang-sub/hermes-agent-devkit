@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, frontend, nextjs, performance, bundle, navigation, cache, image, font, script, turbopack, server-component]
     related_skills: [dev-typescript-guidelines, dev-frontend-guidelines, dev-frontend-test, dev-api-contract, dev-ui-ux]
     requires_tools: [terminal]

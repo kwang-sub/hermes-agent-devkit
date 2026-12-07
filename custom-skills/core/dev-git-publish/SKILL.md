@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [git, core, commit, push, pull-request, github, worktree, approval]
     related_skills: [dev-change-review, dev-worktree-create, dev-worktree-remove]
     requires_tools: [terminal]

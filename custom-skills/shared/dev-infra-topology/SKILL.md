@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, infrastructure, runtime, host, port, docker, compose, database, supabase, transition, reconciliation]
     related_skills: [dev-project-pattern, dev-data-feature, dev-db-migration, dev-spring-feature, dev-frontend-feature]
     requires_tools: [terminal, skill_view]

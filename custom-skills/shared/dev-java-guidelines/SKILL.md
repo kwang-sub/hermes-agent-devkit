@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, java, guidelines, convention, official-docs, record, sealed, pattern-matching, optional, collections, virtual-thread, lombok, javadoc]
     related_skills: [dev-project-pattern, dev-kotlin-guidelines, dev-spring-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test]
     requires_tools: [terminal]

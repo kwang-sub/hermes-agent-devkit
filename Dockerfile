@@ -5,7 +5,7 @@ FROM eclipse-temurin:17-jdk-jammy AS jdk17
 FROM eclipse-temurin:21-jdk-jammy AS jdk21
 FROM node:22-bookworm-slim AS devkit-node
 
-# Extend the official runtime only for the DevKit change-approval workflow.
+# Extend the official runtime for DevKit approval and skill suggestions.
 FROM ${HERMES_BASE_IMAGE} AS hermes-devkit-runtime
 
 USER root
@@ -20,6 +20,12 @@ COPY scripts/apply_optional_hermes_patch.py scripts/devkit_approval_render.py sc
 RUN python3 /tmp/apply_optional_hermes_patch.py --root /opt/hermes --name approval-render -- \
     /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes \
     && rm /tmp/apply_optional_hermes_patch.py /tmp/devkit_approval_render.py /tmp/patch_hermes_approval_render.py
+
+# Filter DevKit suggestions in the terminal UI. Keep the original UI on an incompatible image.
+COPY scripts/apply_optional_hermes_patch.py scripts/patch_hermes_skill_suggestions.py scripts/devkit_skill_suggestions.py /tmp/
+RUN python3 /tmp/apply_optional_hermes_patch.py --root /opt/hermes --name skill-suggestions -- \
+    /opt/hermes/.venv/bin/python /tmp/patch_hermes_skill_suggestions.py --hermes-root /opt/hermes \
+    && rm /tmp/apply_optional_hermes_patch.py /tmp/patch_hermes_skill_suggestions.py /tmp/devkit_skill_suggestions.py
 
 # Register only DevKit skills before upstream starts services. No automatic legacy migration.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2

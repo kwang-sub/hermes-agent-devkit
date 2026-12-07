@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [dev, core, git, worktree, cleanup]
     requires_tools: [terminal]
 ---

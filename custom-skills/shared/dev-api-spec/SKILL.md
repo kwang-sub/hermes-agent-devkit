@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [dev, api, spec, markdown, design-first, source-sync, audit, legacy, contract]
     related_skills: [dev-api-contract, dev-api-docs, dev-project-pattern, dev-spring-feature, dev-frontend-feature]
     requires_tools: [terminal, skill_view]

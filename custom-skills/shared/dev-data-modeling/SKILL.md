@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, data, dba, modeling, subject-area, erd, dbml, relationship, cardinality, work-unit]
     related_skills: [dev-data-feature, dev-db-schema, dev-db-migration]
     requires_tools: [terminal]

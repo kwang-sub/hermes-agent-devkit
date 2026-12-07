@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [dev, documentation, writing, korean, documents, policy]
     related_skills: [dev-session-policy, dev-docs-feature, dev-api-docs]
     requires_tools: [terminal, skill_view]

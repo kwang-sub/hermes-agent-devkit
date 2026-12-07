@@ -146,12 +146,15 @@ class NamingMigrationTests(unittest.TestCase):
             header = path.read_text(encoding='utf-8').split('---', 2)[1]
             skill = m.yaml.safe_load(header)
             name = skill['name']
+            hermes = skill['metadata']['hermes']
             with self.subTest(path=path):
+                self.assertIsInstance(hermes.get('slash_suggest'), bool,
+                                      'metadata.hermes.slash_suggest must be a YAML boolean')
                 self.assertRegex(name, r'^dev-[a-z0-9]+-[a-z0-9]+$')
                 self.assertEqual(name, path.parent.name)
                 self.assertNotIn(name, names)
             names.add(name)
-            related.update(skill['metadata']['hermes'].get('related_skills', []))
+            related.update(hermes.get('related_skills', []))
         self.assertFalse((set(m.RENAMED_SKILLS.values()) | related) - names)
         self.assertFalse(names & (set(m.RENAMED_SKILLS) | m.RETIRED))
 

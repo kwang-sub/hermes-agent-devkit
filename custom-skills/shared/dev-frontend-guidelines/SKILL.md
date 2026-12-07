@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, frontend, react, component, state, hooks, effect, compiler, profiler, transition, memoization, accessibility, performance]
     related_skills: [dev-typescript-guidelines, dev-nextjs-feature, dev-frontend-test, dev-api-contract, dev-ui-ux]
     requires_tools: [terminal]

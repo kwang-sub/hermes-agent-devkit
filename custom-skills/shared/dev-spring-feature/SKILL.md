@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, coder, spring, feature, controller, service, dto, validation, exception, problem-detail]
     related_skills: [dev-docs-reference, dev-spring-guidelines, dev-spring-data, dev-spring-test, dev-api-docs]
     requires_tools: [terminal, skill_view]

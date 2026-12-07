@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [git, core, workspace, worktree, cleanup, branch, pull-request, github, approval]
     related_skills: [dev-git-publish, dev-worktree-remove]
     requires_tools: [terminal]

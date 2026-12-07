@@ -16,21 +16,24 @@ Java/Kotlin/Spring/JPA, TypeScript/React/Next.js, API·DBML·DB migration·SQL·
 
 JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐시/산출물 격리, 실행 timeout·자식 프로세스 종료·유효한 PASS 증거 재사용, 영어 코드 로그·Secret 보호 규칙을 유지한다. 자체 검토는 독립 Reviewer 승인과 다르다.
 
-| 요청 | 스킬 |
+Hermes에서 `/`를 입력하면 다음 DevKit 스킬을 자동완성 후보로 볼 수 있다. 같은 작업을 자연어로 요청해도 된다.
+
+| 요청 | 슬래시 명령 |
 |---|---|
-| 기존 비Git 폴더의 로컬 Git 초기화·최초 커밋 | `dev-git-init` (Java·Node·Python·IDE `.gitignore` 템플릿 포함) |
-| 분리된 작업 공간 생성 / 제거 | `dev-worktree-create` / `dev-worktree-remove` |
-| Git 커밋·푸시·PR 게시 | `dev-git-publish` |
-| 병합 후 Worktree·브랜치 정리 | `dev-git-cleanup` |
-| 기능 논의·문서화·진행 상태 확인 | `dev-docs-feature` |
-| 자연스러운 문서 작성·수정 및 여러 포맷 출력 | `dev-docs-author` |
-| 프로젝트 구조·패턴 분석 | `dev-project-pattern` |
-| Jira 요구사항 읽기 | `dev-work-intake` |
-| 변경사항 자체 리뷰 | `dev-change-review` |
+| 기존 비Git 폴더의 로컬 Git 초기화·최초 커밋 | `/dev-git-init` (Java·Node·Python·IDE `.gitignore` 템플릿 포함) |
+| 분리된 작업 공간 생성 / 제거 | `/dev-worktree-create` / `/dev-worktree-remove` |
+| Git 커밋·푸시·PR 게시 | `/dev-git-publish` |
+| 병합 후 Worktree·브랜치 정리 | `/dev-git-cleanup` |
+| 기능 논의·문서화·진행 상태 확인 | `/dev-docs-feature` |
+| 자연스러운 문서 작성·수정 및 여러 포맷 출력 | `/dev-docs-author` |
+| Markdown API 명세 작성·검토 | `/dev-api-spec` |
+| OpenAPI·Postman 문서 생성·갱신 | `/dev-api-docs` |
+| Jira 요구사항 읽기 | `/dev-work-intake` |
+| 변경사항 자체 리뷰 | `/dev-change-review` |
 
 `dev-git-init`은 기존 프로젝트 파일과 `.gitignore`를 보존하고 승인된 파일만 최초 커밋한다. JAR·XLSX·ZIP은 최종 산출물일 수 있어 기본적으로 일괄 제외하지 않는다. 기본 브랜치는 `dev`, 최초 커밋 메시지는 `chore(init): initialize workspace`이며 원격 연결과 푸시는 하지 않는다.
 
-`dev-session-policy`만 기본 자동 로드한다. 스킬 전체 본문을 매번 로드하지 않는다. 별도 Managed Project 등록, Board 생성, 모델 등급 선택, Worker 소유권 검사는 없다.
+`dev-session-policy`만 기본 자동 로드한다. 프로젝트 구조 조사(`dev-project-pattern`)와 언어별 구현·테스트 지침은 요청 내용과 프로젝트에 맞춰 세션이 선택한다. 스킬 전체 본문을 매번 로드하지 않는다. 별도 Managed Project 등록, Board 생성, 모델 등급 선택, Worker 소유권 검사는 없다.
 
 `dev-docs-author`는 자연스러운 한국어와 내용 보존을 우선한다. 실제 DOCX/PPTX/XLSX/CSV/PDF 작업은 설치된 Hermes 공식 스킬에 맡기며, 문서 요청에서만 필요한 정책을 읽는다. [사용 방법과 검증 범위](docs/document-author.md)를 참고한다.
 
@@ -134,13 +137,13 @@ gh auth login --hostname github.com --git-protocol https --web
 
 ## Hermes 공식 기능
 
-Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 dispatcher 비활성화만 유지한다. 별도 Kanban notifier, 관계 UI/기록 패치, Slash 자동완성 필터 및 Gateway/보안/브라우저 내부 패치를 설치하지 않는다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
+Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 dispatcher 비활성화만 유지한다. DevKit 자동완성 필터는 마운트된 `custom-skills/core/`와 `custom-skills/shared/`의 스킬만 대상으로 한다. 공식 스킬과 다른 경로에 설치한 스킬은 Hermes의 기존 표시·호출 규칙을 따른다. 새 Hermes 버전에서 자동완성 필터를 적용할 수 없으면 이미지 빌드에 경고를 기록하고 Hermes 기본 목록을 사용한다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
 
 기본 승인 UI는 DevKit의 유지 기능이다. 승인 본문 렌더링은 호환되지 않으면 원본 파일을 보존하고 경고하며, 실제 승인 결과 판단은 변경하지 않는다.
 
 ## 검증
 
-CI는 `.github/workflows/verify.yml` 하나다. 관련 PR 또는 수동 실행에서 Docker 이미지 빌드, 승인 UI 동작, 스킬 등록 및 PowerShell 마운트/업데이트 테스트만 수행한다. 문서 문구·전체 회귀·일일 최신 Hermes 검사와 개별 기능별 CI는 실행하지 않는다. 보존된 테스트는 실제 관련 기능을 변경할 때 직접 실행한다. CI 통과를 사용자 Windows PC의 정상 업데이트나 실제 모델 응답 확인과 동일하게 보고하지 않는다.
+CI는 `.github/workflows/verify.yml` 하나다. 스킬을 추가하거나 수정한 PR에서는 이름과 자동완성 표시 설정을 검증한다. 런타임 관련 변경이나 수동 실행에서는 Docker 이미지 빌드, 승인 UI, 실제 Hermes 자동완성·에이전트 스킬 조회, PowerShell 마운트·업데이트도 검증한다. 문서 문구·전체 회귀·일일 최신 Hermes 검사와 개별 기능별 CI는 실행하지 않는다. 보존된 테스트는 실제 관련 기능을 변경할 때 직접 실행한다. CI 통과를 사용자 Windows PC의 정상 업데이트나 실제 모델 응답 확인과 동일하게 보고하지 않는다.
 
 Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm을 제공하고 pnpm은 선택적으로 설치한다. Yarn/Bun은 해당 runtime이 있을 때 사용한다. DevKit을 위한 lockfile migration은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 

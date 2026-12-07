@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, core, direct, interactive, kanban-optional]
     related_skills: [dev-git-init, dev-change-review, dev-project-pattern, dev-docs-feature, dev-docs-author, dev-git-publish, dev-data-feature, dev-data-modeling, dev-java-guidelines, dev-spring-guidelines, dev-spring-test, dev-docs-reference]
     requires_tools: [terminal, clarify]

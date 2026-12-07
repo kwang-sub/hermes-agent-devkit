@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, database, physicalization, migration, flyway, liquibase, ddl, compatibility, work-unit]
     related_skills: [dev-data-feature, dev-data-modeling, dev-db-schema, dev-spring-data]
     requires_tools: [terminal, skill_view]

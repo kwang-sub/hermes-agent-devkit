@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, api, contract, backend, frontend, integration, typescript, spec]
     related_skills: [dev-api-spec, dev-api-docs, dev-spring-feature, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature]
     requires_tools: [terminal, skill_view]

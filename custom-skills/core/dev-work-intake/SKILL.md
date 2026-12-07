@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [dev, intake, jira, work-item, orchestrator]
     related_skills: [dev-project-pattern, dev-docs-feature]
     requires_tools: [terminal]

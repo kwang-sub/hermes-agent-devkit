@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: true
     tags: [dev, core, review, self-review, code-quality, regression, verification]
     related_skills: [dev-project-pattern, dev-java-guidelines, dev-spring-guidelines, dev-spring-test, dev-frontend-test, dev-docs-reference]
     requires_tools: [terminal]

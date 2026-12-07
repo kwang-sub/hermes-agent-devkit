@@ -6,6 +6,7 @@ author: local
 platforms: [linux]
 metadata:
   hermes:
+    slash_suggest: false
     tags: [dev, coder, spring, spring-boot, guidelines, convention, official-docs, dependency-injection, configuration, transaction, validation, webmvc, webflux, rest-client]
     related_skills: [dev-java-guidelines, dev-kotlin-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test, dev-api-docs]
     requires_tools: [terminal]

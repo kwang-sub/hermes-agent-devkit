@@ -9,6 +9,8 @@ on:
       - 'docker/**'
       - 'scripts/*approval*.py'
       - 'scripts/patch_hermes_tui_semantic_input.py'
+      - 'scripts/patch_hermes_skill_suggestions.py'
+      - 'scripts/test_devkit_slash_suggest.py'
       - 'scripts/apply_optional_hermes_patch.py'
       - 'scripts/devkit_*.py'
       - 'scripts/devkit-mounts.ps1'
@@ -25,7 +27,8 @@ on:
       - 'scripts/*dialog*.py'
       - 'scripts/ui_runtime/**'
       - 'custom-skills/_lib/process_execution.py'
-      - 'custom-skills/core/dev-session-policy/SKILL.md'
+      - 'custom-skills/core/*/SKILL.md'
+      - 'custom-skills/shared/*/SKILL.md'
       - '.github/workflows/verify.yml'
   workflow_dispatch:
 
@@ -33,7 +36,34 @@ permissions:
   contents: read
 
 jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runtime: ${{ steps.scope.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate packaged skill metadata
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python scripts/test_devkit_naming_migration.py NamingMigrationTests.test_migrated_names_resolve_to_packaged_skills
+      - id: scope
+        name: Select runtime checks
+        run: |
+          runtime=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
+            Dockerfile compose.yml sample.env update-devkit.ps1 docker scripts .github/workflows/verify.yml \
+            custom-skills/_lib/process_execution.py custom-skills/core/dev-session-policy/SKILL.md; then
+            runtime=false
+          fi
+          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
+
   image:
+    needs: catalog
+    if: needs.catalog.outputs.runtime == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -42,20 +72,22 @@ jobs:
           persist-credentials: false
       - name: Build the DevKit image
         run: docker build --pull -t devkit-ci .
-      - name: Approval UI and basic skill registration
+      - name: Approval UI, skill registration and slash suggestions
         run: |
           docker run --rm --network none --user hermes \
             --mount "type=bind,source=$PWD/scripts,target=/checks,readonly" \
             --entrypoint /opt/hermes/.venv/bin/python devkit-ci \
             /checks/check_hermes_approval_ui.py --hermes-root /opt/hermes
-          docker run --rm --network none --user hermes --workdir /checkout/scripts \
+          docker run --rm --network none --user hermes --workdir /checkout/scripts --env PYTHONPATH=/opt/hermes \
             --mount "type=bind,source=$PWD,target=/checkout,readonly" \
             --entrypoint /opt/hermes/.venv/bin/python devkit-ci \
             -m unittest \
             test_devkit_default_profile.MigrationTest.test_normal_configuration_is_readonly_until_boot_and_does_not_archive \
             test_devkit_naming_migration.NamingMigrationTests.test_boot_migrates_existing_skill_settings_and_keeps_personal_entries \
-            test_devkit_naming_migration.NamingMigrationTests.test_migrated_names_resolve_to_packaged_skills
+            test_devkit_slash_suggest
   mounts:
+    needs: catalog
+    if: needs.catalog.outputs.runtime == 'true'
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
