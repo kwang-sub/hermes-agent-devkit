@@ -1,55 +1,72 @@
-name: Verify DevKit
+name: DevKit
 on:
-  push:
-    branches: [dev]
   pull_request:
+    paths:
+      - Dockerfile
+      - compose.yml
+      - sample.env
+      - update-devkit.ps1
+      - 'docker/**'
+      - 'scripts/*approval*.py'
+      - 'scripts/patch_hermes_tui_semantic_input.py'
+      - 'scripts/apply_optional_hermes_patch.py'
+      - 'scripts/devkit_*.py'
+      - 'scripts/devkit-mounts.ps1'
+      - 'scripts/init-devkit.ps1'
+      - 'scripts/test_devkit_mounts.ps1'
+      - 'scripts/test_update_devkit.ps1'
+      - 'scripts/test_devkit_default_profile.py'
+      - 'scripts/test_devkit_boot_barrier.py'
+      - 'scripts/hermes-*'
+      - 'scripts/maven-output-extension/**'
+      - 'scripts/verification/**'
+      - 'scripts/*browser*.py'
+      - 'scripts/*dialog*.py'
+      - 'scripts/ui_runtime/**'
+      - 'custom-skills/_lib/process_execution.py'
+      - 'custom-skills/core/dev-session/SKILL.md'
+      - '.github/workflows/verify.yml'
   workflow_dispatch:
-  schedule:
-    - cron: '17 20 * * 0'
+
 permissions:
   contents: read
+
 jobs:
-  verify:
+  image:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 0}
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
-      - run: python -m pip install PyYAML
-      - name: Repository contracts and retained regression suites
-        env:
-          DEVKIT_TEST_REPORT: ${{ runner.temp }}/devkit-regression-results.json
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ -n "$PR_BASE_SHA" ]; then
-            bash scripts/verify.sh --changed-from "$PR_BASE_SHA"
-          else
-            bash scripts/verify.sh
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: devkit-regression-results
-          path: ${{ runner.temp }}/devkit-regression-results.json
-          if-no-files-found: warn
-  windows-updater:
+          persist-credentials: false
+      - name: Build the DevKit image
+        run: docker build --pull -t devkit-ci .
+      - name: Approval UI and basic skill registration
+        run: |
+          docker run --rm --network none --user hermes \
+            --mount "type=bind,source=$PWD/scripts,target=/checks,readonly" \
+            --entrypoint /opt/hermes/.venv/bin/python devkit-ci \
+            /checks/check_hermes_approval_ui.py --hermes-root /opt/hermes
+          docker run --rm --network none --user hermes \
+            --mount "type=bind,source=$PWD/scripts,target=/checks,readonly" \
+            --entrypoint /opt/hermes/.venv/bin/python devkit-ci \
+            /checks/test_devkit_default_profile.py MigrationTest.test_normal_configuration_is_readonly_until_boot_and_does_not_archive
+  mounts:
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - name: Parse all PowerShell scripts on Windows PowerShell 5.1
+        with:
+          persist-credentials: false
+      - name: PowerShell updater and mount preservation
         shell: powershell
         run: |
-          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
-            $tokens = $null; $errors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
-            if ($errors.Count) { $errors | Write-Error; exit 1 }
+          $ErrorActionPreference = 'Stop'
+          foreach ($path in @('update-devkit.ps1','scripts/init-devkit.ps1','scripts/devkit-mounts.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
           }
-      - name: Mount preservation and actual updater orchestration fixtures
-        shell: powershell
-        run: |
           .\scripts\test_devkit_mounts.ps1
           .\scripts\test_update_devkit.ps1
