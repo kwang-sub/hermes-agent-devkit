@@ -43,6 +43,6 @@
 - Active Hermes profile: `default`
 - Kanban: 선택적 기록
 
-이 DevKit의 스크립트·스킬을 변경할 때 Git CI와 updater 회귀 검증을 함께 수행한다.
+DevKit 설치·업데이트·승인 UI를 변경할 때 관련 최소 검증만 수행한다. 스킬 문서의 단순 변경은 전체 CI나 컨테이너 재생성을 강제하지 않는다.
 
 <!-- HERMES-PROJECT:END -->

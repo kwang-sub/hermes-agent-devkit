@@ -64,7 +64,7 @@ Copy-Item sample.env .env
 notepad .env
 ```
 
-Dashboard 인증 값, 호스트 Workspace, Git 작성자 이름·이메일 등을 `.env`에 지정한다. API 키·OAuth·실제 `.env`는 저장소에 커밋하지 않는다. 기존 `.env`를 sample로 덮어쓰지 않는다.
+Dashboard 인증 값과 호스트 Workspace 등을 `.env`에 지정한다. Git 작성자 및 연동 값은 필요한 경우 설정한다. API 키·OAuth·실제 `.env`는 저장소에 커밋하지 않는다. 기존 `.env`를 sample로 덮어쓰지 않는다.
 
 ```powershell
 .\update-devkit.ps1
@@ -79,36 +79,30 @@ docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-de
 
 다른 프로젝트 작업은 실제 bind 경로에 대응하는 `--workdir`를 사용한다. `/workspace`와 `hermes-dev`는 기본값이며 환경설정이 다르면 맞게 지정한다. 작업할 프로젝트 경로에서 시작하면 된다.
 
-## 업데이트와 기존 Standard 환경 전환
+## 업데이트
 
-업데이트 전에 진행 중인 CLI·빌드·개발 작업을 안전하게 끝낸다. 업데이트는 컨테이너 재시작을 포함한다. 실행 중인 Kanban `running/review` 기록이 있으면 첫 전환을 차단하며 카드나 claim을 자동 변경하지 않는다. 죽은 Worker로 의심되는 과거 카드도 임의 완료 처리하지 않는다.
+업데이트 전에 진행 중인 CLI·빌드 작업을 마무리한다. 컨테이너가 재생성된다.
 
 ```powershell
 .\update-devkit.ps1
-# 운영 브랜치 외에서 승인한 개발 버전을 검증할 때만:
+# 승인된 개발 브랜치 검증:
 # .\update-devkit.ps1 -Branch <현재-브랜치> -NoPull
 ```
 
-순서:
-
 ```text
-깨끗한 DevKit checkout 확인 → Git fast-forward
-→ 실제 Docker mount 확인·보존 override 생성
-→ 기존 데이터를 readonly로 마이그레이션 계획 검증
-→ 최신 Hermes 이미지 build --pull (한 번)
-→ 재검증 → 기존 컨테이너 정상 정지 → 정지 상태 재검증
-→ 같은 mounts로 컨테이너 재생성
-→ 서비스 시작 전 default 전환·역할 프로필 보관
-→ mount 동일성·default·live Gateway·핵심 보안 검증
+Git fast-forward (로컬 수정 보존)
+→ 기존 마운트 확인 및 보존 override
+→ Docker 이미지 build --pull
+→ 기존 설정 읽기 전용 확인 (1회)
+→ docker compose up --wait (기동 확인)
+→ 마운트 동일성 확인
 ```
 
-기존 `/opt/data`가 named volume이든 영속 host bind든 그대로 사용한다. 외부 bind, 읽기 전용 여부, 사용자 정의 volume 이름도 보존한다. 알 수 없는 mount 유형, subpath, 중복 대상이나 Compose와 기존 Workspace의 불일치는 자동 변환하지 않고 중단한다. 실제 `/opt/data`를 새 빈 볼륨으로 교체하지 않는다.
+빌드나 기존 설정 확인이 실패하면 실행 중인 컨테이너를 교체하지 않는다. 새 이미지가 준비되기 전에는 컨테이너를 정지하지 않는다. `-ForceRebuild`는 이미지 빌드 캐시를 사용하지 않는다. 기존 `-SkipVerify` 등 호환 인수로 데이터 보호를 생략할 수 없다. GitHub 인증, JDK/pnpm 버전 검사, 기능별 검증은 업데이트에서 실행하지 않는다.
 
-빌드 실패 시 기존 컨테이너를 교체하지 않는다. 전환/부팅 오류가 발생한 뒤 반복 재생성으로 덮지 않는다. 정지 이후 재검증에서 동시 작업을 발견하면 기존 컨테이너는 정지 상태로 보존되며 원인을 확인해야 한다. `-SkipVerify`도 mount/default/Gateway/보안 안전 검사는 생략하지 못한다. 전체 도구·선택 기능 진단은 `-VerifyDetailed` 또는 `scripts/verify-container-runtime.ps1`로 명시 실행한다. GitHub 인증이 없어도 기본 업데이트는 성공하며 대화형 인증은 `-ConfigureGitHub`로 요청할 때만 실행한다. `-SkipProfileInit`은 폐기되어 오류로 종료한다. `-NoRepair`는 호환 인수이며 자동 repair는 사용하지 않는다.
+`/opt/data`의 named volume/host bind, Windows Workspace/Temp, 외부 read-only mount 및 사용자 마운트는 기존 식별자와 권한을 보존한다. 알 수 없는 mount 유형, 중복 대상 또는 실제 Workspace 불일치는 자동 변경하지 않는다.
 
-루트에서 실행할 PowerShell 스크립트는 `update-devkit.ps1` 하나만 제공한다. Git 모드 전환이나 Standard 재생성 경로는 없다.
-
-기존 이미지가 새 빌드 후 Docker 로컬 이미지 저장소에서 사라져도 정상 이관 검사를 계속할 수 있도록, 빌드 전에는 사용 가능한 로컬 이미지를 사용하고 빌드 후·정지 후에는 **새로 빌드한 이미지 ID**로 고정해 사전 검사를 수행한다. 빌드 전 사용 가능한 이미지가 없을 때에는 빌드 후 검사를 필수로 수행하며, 기존 컨테이너는 사전 검사 성공 전에 정지하지 않는다.
+기존 Orchestrator/Coder/Reviewer 프로필과 미완료 이관 기록은 자동으로 이동하지 않는다. 과거 환경에서 처음 전환하는 경우에만 [수동 이관 안내](docs/devkit-migration.md)를 따른다.
 
 ### 마운트 진단 이력
 
@@ -120,47 +114,40 @@ docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-de
 
 ## 보존과 복구
 
-| 데이터 | 처리 |
-|---|---|
-| default 모델·OAuth·메모리·세션 및 사용자 설정 | 관리 대상 필드 외 보존 |
-| 기존 Kanban DB·카드·상태·사용자 프로젝트 | 수정/삭제하지 않음 |
-| 기존 `profiles/orchestrator`, `coder`, `reviewer` | `devkit-state/legacy-profiles/`로 보관 |
-| 설정 및 이전 overlay 기록 | `devkit-state/backups/`에 보존 |
-| named volume / host bind / 외부 mounts | 실제 식별자와 권한 유지 |
+- 모델·OAuth·메모리·세션·Kanban DB·프로젝트 파일·기존 알림 기록은 삭제하지 않는다.
+- 기본 스킬 등록만 기존 설정에 반영한다. 변경 전 설정은 private backup에 보관한다.
+- 이전 역할 프로필 archive와 backup, migration journal은 그대로 유지한다.
+- 오류가 발생해도 반복 재생성하거나 데이터를 삭제하지 않는다. `docker compose logs`와 마운트 이력을 확인한다.
 
-위 경로는 새 기록의 위치다. 이전 버전에서 이미 만든 백업·보관본은 기존 위치에 남으며 함께 검사한다. 상세 기준은 `docs/naming-migration.md`를 참고한다.
+이전 역할을 명시적으로 이관할 때는 `docs/devkit-migration.md`를 사용한다. 일상 업데이트에 이관 명령은 필요하지 않다.
 
-전환 전 데이터를 백업해 두는 것을 권장한다. 전환 도중 오류는 이 작업이 변경한 내용만 되돌린다. 프로세스 강제 종료·충돌로 `prepared` journal이 남았으면 자동 덮어쓰기/복구를 중단한다. 다음 부팅도 실패하도록 하여 부분 상태로 Worker가 시작되지 않게 한다.
+## GitHub 게시 설정 (필요한 경우만)
 
-복구는 컨테이너를 정지한 상태에서 journal의 backup과 실제 현재 데이터를 대조한 뒤 수행한다. 이후 사용자 변경이 있으면 오래된 config를 통째로 복원하지 않는다. 동명 active/archive가 동시에 존재해도 자동 병합·삭제하지 않는다. 과거 Standard 코드로 되돌리는 작업과 데이터 복구는 별개의 명시적 운영 작업이다. `docker compose down -v`, 볼륨 삭제, `git reset/clean/stash`로 문제를 우회하지 않는다.
-
-상태 확인은 읽기 전용이다:
+기존 Git 작성자와 `/opt/data/gh`의 인증을 유지한다. 신규 환경이라 Git 작성자 또는 GitHub 인증이 필요한 경우에만 컨테이너에서 설정한다.
 
 ```powershell
-.\scripts\init-devkit.ps1 -Mode status
-# 내부 진단 시에만 사용: 사용할 Docker 이미지 명시 필요
-.\scripts\init-devkit.ps1 -Mode plan -ImageReference 'hermes-dev:0.1.0'
-.\scripts\verify-container-runtime.ps1
+docker exec -it --user hermes hermes-dev sh
 ```
 
-## Kanban과 Gateway
+```bash
+git config --global user.name "$HERMES_GIT_USER_NAME"
+git config --global user.email "$HERMES_GIT_USER_EMAIL"
+gh auth login --hostname github.com --git-protocol https --web
+```
 
-Hermes의 native Gateway transport를 유지하되 DevKit 개발 역할은 default만 사용한다. `HERMES_KANBAN_DISPATCH_IN_GATEWAY=false`와 default `kanban.dispatch_in_gateway=false`로 자동 Worker 실행을 끈다. 기존 ready/review 카드를 재실행하거나 역할 프로필을 다시 생성하지 않는다.
+위 이름·이메일은 .env에서 비어 있지 않게 설정한 경우의 예시다. 기존 프로젝트별 설정이 있으면 그 설정을 우선한다. 토큰을 소스나 .env에 기록하지 않는다.
 
-Kanban은 요청한 기록·조회 용도다. 선택적 알림 bridge는 이벤트와 자신만의 커서만 처리하며 작업 파일·handoff·scratch를 삭제하지 않는다. native notification 중복 구독은 기본에서 차단한다. 기존 부모·자식 관계 표시와 기록은 유지한다. 사용자 생성 다른 Hermes 프로필 데이터는 임의 변경하지 않는다.
+## Hermes 공식 기능
+
+Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 dispatcher 비활성화만 유지한다. 별도 Kanban notifier, 관계 UI/기록 패치, Slash 자동완성 필터 및 Gateway/보안/브라우저 내부 패치를 설치하지 않는다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
+
+기본 승인 UI는 DevKit의 유지 기능이다. 승인 본문 렌더링은 호환되지 않으면 원본 파일을 보존하고 경고하며, 실제 승인 결과 판단은 변경하지 않는다.
 
 ## 검증
 
-```bash
-bash scripts/verify.sh
-```
+CI는 `.github/workflows/verify.yml` 하나다. 관련 PR 또는 수동 실행에서 Docker 이미지 빌드, 승인 UI 동작, 스킬 등록 및 PowerShell 마운트/업데이트 테스트만 수행한다. 문서 문구·전체 회귀·일일 최신 Hermes 검사와 개별 기능별 CI는 실행하지 않는다. 보존된 테스트는 실제 관련 기능을 변경할 때 직접 실행한다. CI 통과를 사용자 Windows PC의 정상 업데이트나 실제 모델 응답 확인과 동일하게 보고하지 않는다.
 
-이 명령은 활성 스킬·참조·도메인 정책·빌드 격리·updater 구조 검사와 모든 보존된 Python 회귀 테스트를 실행한다. Linux 프로세스·Git fixture, Maven/Gradle 증거 캐시, Node 격리, UI adapter, 설정 보안, migration 실패·충돌·멱등성 등을 포함한다. 실제 사용자 DB나 프로젝트를 수정하지 않는다.
-
-CI는 PR 및 dev 기준으로 Linux 회귀와 Windows updater 안전성 검증을 실행한다. PR의 기존 Markdown 문서/스킬 수정만 관련 회귀와 공통 승인·부팅 계약으로 좁히고, 코드·공통 정책·파일 추가/삭제·diff 확인 실패 및 정기/수동 실행은 전체 회귀를 유지한다. 생략한 suite는 미실행으로 표시한다. 또한 개별 Maven/UI/최신 Hermes 이미지 검증은 관련 경로 변경 및 수동 실행을 중심으로 수행한다. 최신 Hermes 호환성은 정기적으로도 확인한다. 실제 제품의 UI 검증은 선택적인 별도 browser smoke다. Windows PowerShell 모의 검사와 Linux Docker 검증이 사용자의 Windows Docker Desktop/OAuth/모델 응답을 대신하지는 않는다.
-
-Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm 및 pnpm을 제공하고 Yarn/Bun은 해당 runtime이 있을 때 사용한다. DevKit을 위한 lockfile migration은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
+Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm을 제공하고 pnpm은 선택적으로 설치한다. Yarn/Bun은 해당 runtime이 있을 때 사용한다. DevKit을 위한 lockfile migration은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 
 상세 전환 경계는 `docs/devkit-migration.md`, 검증 이동 내역은 `docs/validation-history.md`를 참고한다.
 
-선택적 승인 메시지 렌더링과 Kanban 관계 미리보기 patch는 upstream 호환 실패 시 원본 파일을 복원하고 경고한다. 최신 Hermes 호환 CI는 `DEVKIT_STRICT_OPTIONAL_PATCHES=1`로 이 실패도 감지한다. 실제 승인 처리·보안 guard·Gateway/부팅 안전성 검사는 선택적 patch로 처리하지 않는다.

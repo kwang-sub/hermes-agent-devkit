@@ -459,9 +459,8 @@ def main() -> int:
         if not args.skills_root.startswith('/'):
             raise ValueError('Skill root must be absolute')
         if args.action in ('configure', 'configure-plan'):
-            if args.action == 'configure':
-                if not args.boot: raise ValueError('Configure requires the quiescent boot phase (--boot)')
-                assert_boot_quiet()
+            if args.action == 'configure' and not args.boot:
+                raise ValueError('Configure requires the boot initialization phase (--boot)')
             report = configure(args.data_root, skills_root=args.skills_root, dry_run=args.action == 'configure-plan')
         elif args.action == 'status':
             report = status(args.data_root, args.skills_root)

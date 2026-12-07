@@ -55,6 +55,6 @@ metadata:
 - Maven/Gradle 검증은 `/opt/devkit/scripts/verification/`의 역할 독립 캐시 helper를 사용할 수 있다. `--scope-path` 변경, 테스트 명령·코드·툴체인 변경, 외부 상태 의존 시 과거 PASS를 그대로 믿지 않는다.
 - 검증 명령/결과/미실행 사유, 잔여 위험을 기록한다. 자체 검토를 독립 Reviewer 승인과 동일하게 주장하지 않는다.
 
-## Browser execution boundary — Browser Verification Contract V1
-UI 검증은 `dev-frontend-test`의 `Browser execution boundary`와 `scripts/ui_runtime` 관리형 adapter를 사용한다.
-브라우저 capability가 없거나 세션 증거가 실패하면 해당 브라우저 검증만 `NOT_EXECUTED`로 보고한다. 나머지 가능한 검증·작업은 계속한다. native dialog의 승인/거절 근거 없이 beforeunload 성공을 주장하지 않는다. 관리형 브라우저 검증 실패를 raw Playwright/CDP 또는 임의 fallback script로 우회하지 않는다. 공식 `native_dialog_response` 근거와 실제 changed behavior를 확인한다.
+## UI 검증
+
+실제 UI 동작과 디자인 검증이 변경 범위에 필요하면 기존 프로젝트 runner 또는 Hermes 공식 브라우저를 사용한다. 별도 adapter/fixture/증적 검사는 필요할 때만 사용한다. 브라우저 검증을 할 수 없으면 해당 검증만 미실행으로 표시하며 나머지 검토를 진행한다. 실제 Dialog 승인/거절과 결과를 확인하지 않았다면 성공으로 보고하지 않는다.

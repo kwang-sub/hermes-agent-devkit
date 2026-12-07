@@ -209,9 +209,9 @@ UNKNOWN은 임의 구현하지 않는다. 확인 가능한 기존 규칙은 재�
 11. IMPLEMENTATION_SCOPE_READY 확정
 12. 최소 변경 구현
 13. 의미 있는 stateful/shared UI면 기존 Storybook catalog 갱신 검토
-14. UI 변경이면 dev-ui-ux quality gate
+14. UI 변경이면 dev-ui-ux의 관련 품질 지침 참고
 15. `VERIFICATION_LEVEL_POLICY_V1`로 `STATIC_COMPILE → TARGETED_TEST → PACKAGE_BUILD` 중 필요한 최소 수준을 선택하고 Desktop/Mobile verification matrix 수행. 일반 source 변경에서 build를 기본 final gate로 사용하지 않음
-16. handoff evidence 기록
+16. 실제 결과와 미검증 사항 간단히 기록
 ```
 
 ## Frontend 실행 환경
@@ -382,61 +382,13 @@ ChatGPT/디자인 PNG를 곧바로 장기 regression golden으로 사용하지 �
 ## Browser verification integration
 
 UI 작업에서 브라우저 동작 AC가 있으면 `dev-frontend-test/references/browser-verification.md`를
-필요할 때 로드하고, Node Environment Gate 이후 browser capability를 필요한 범위만 확인한다.
+필요할 때 참고하고, 프로젝트의 기존 runner 또는 Hermes 공식 브라우저 도구로 관련 동작만 검증한다.
 Browser 검증은 Node 검증의 대체 수단이 아니며 신규 프로젝트 dependency를 강제하지 않는다.
 Provider 변경은 기존 승인 경계를 따르고, 실패한 필수 AC는 NOT_RUN + 실행 원인으로 분리한다.
 
-## Handoff
+## 결과 보고
 
-```text
-Frontend Mode: REFERENCE_DRIVEN | CODE_DRIVEN
-Design Source: IMAGE | FIGMA | EXISTING_CODE
-Design Status: DRAFT | REFERENCE | APPROVED | N/A
-Design Fidelity: STRUCTURE | VISUAL | HIGH | N/A
-Reference: <repo path | Figma URL | current code>
-Screen Spec: <path | none>
-View Strategy: SHARED | RESPONSIVE | HYBRID | SPLIT_VIEW | N/A
-View Strategy Rationale:
-Platform Scope: DESKTOP | MOBILE | BOTH | N/A
-Section Overrides: <... | NONE>
-Package / View Plan:
-Shared Implementation:
-Split Implementation:
-API Impact: NONE | SHARED_CONTRACT | CONTRACT_CHANGE | N/A
-Responsive / Breakpoint Source:
-Desktop/Mobile Verification Matrix:
-Observed / Inferred / Unknown:
-- ...
-Applied Capability Skills:
-- ...
-Execution environment: available | unavailable | not required
-Execution limitations (if any)
-Dependency policy: relevant project settings, if needed
-
-Approved Builds: <package@version,... | NONE>
-Denied Builds: <package@version,... | NONE>
-Verification Runtime: linux-isolated-node-runtime | NOT_RUN
-Source Verification Fallback: FORBIDDEN
-Documentation Required: yes | no
-Documentation Ready: pass | partial | blocked | NOT_REQUIRED
-Documentation Version Match: EXACT | COMPATIBLE | LATEST_ONLY | LOCAL_ONLY | UNKNOWN | NOT_REQUIRED
-Official/Local Type Evidence:
-- ...
-Node Dependency Preflight: PASS | BLOCKED | NOT_REQUIRED
-Package Root / Manager / Lockfile: <evidence | NOT_REQUIRED>
-Tirith Package Preflight: allow | approval_required | unavailable | NOT_REQUIRED
-Component/Token Reuse:
-- ...
-Storybook Catalog: UPDATED | NOT_REQUIRED | NOT_AVAILABLE
-Design Conformance: PASS | MANUAL_PASS | NOT_RUN | NOT_REQUIRED
-Visual Regression: PASS | NOT_RUN | NOT_REQUIRED
-Design Conflicts:
-- ...
-Verification:
-- ...
-Residual Risk:
-- ...
-```
+구현 범위, 기존 패턴/디자인과 달라진 부분, 실제 실행한 검증 명령과 결과, 미실행 이유를 간결하게 기록한다. 복잡한 화면에서만 View Strategy, API 영향, 디자인 충돌 등 필요한 항목을 추가한다. 별도 handoff 포맷·환경 Gate·증적 JSON을 강제하지 않는다.
 
 ## 불변식
 

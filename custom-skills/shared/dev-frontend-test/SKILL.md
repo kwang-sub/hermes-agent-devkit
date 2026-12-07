@@ -250,45 +250,12 @@ Windows bind mount의 node_modules와 생성물을 보호하기 위해 Linux 격
 
 기존 script 중 변경에 필요한 최소 검증을 선택한다. 예: npm run typecheck, pnpm run test, yarn test, bun run test. 사용할 수 없는 도구 때문에 수행하지 못한 검증은 NOT_RUN과 원인을 보고한다. 실제 실패를 PASS로 처리하지 않는다.
 
-## Browser Capability Gate / evidence
+## 브라우저 검증
 
-Browser-dependent AC가 있으면 `references/browser-verification.md`의 Browser Verification Contract V1을 따른다.
-기존 프로젝트 runner와 승인된 Verification Provider를 우선한다. 필요한 capability만 사전 확인하고,
-환경 차단은 AC `NOT_RUN`과 별도 실행 상태로 기록한다. 동일 provider/capability/signature의 반복 실패는
-새 근거 없이 제품 구현 단계를 반복 실행하지 않는다. A~E 격리 진단 PASS는 제품 화면의 PASS가 아니다.
-실제 browser_exec 응답 경로, 사용자 활성화, beforeunload dismiss 및 데이터 보존을 구분하여 검증한다.
-브라우저 증적 파일은 `scripts/browser_verification_evidence.py`로 검증하며, 필수 AC 미확인 상태로
-자체 검토 단계 인계하거나 기존 TRIAGE를 자동 해제하지 않는다.
+관련 사용자 동작이나 시각 검증이 실제 범위일 때만 수행한다. 기존 Playwright/Cypress/Storybook runner 또는 Hermes 공식 브라우저 도구를 선택한다. 필요할 경우 `references/browser-verification.md`와 기존 진단 helper를 참고한다. 새 브라우저 Provider, 별도 공통 fixture, 증적 schema나 전체 dialog 검사를 필수로 요구하지 않는다.
 
-## Handoff
+브라우저 환경 실패는 해당 검증의 NOT_RUN/실패로 보고하며 다른 가능한 작업을 차단하지 않는다. 기존 사용자 탭이나 입력 데이터를 무단 변경하지 않고 실제 승인/거절과 결과를 확인한다.
 
-```text
-Skill: dev-frontend-test
-Detected test/catalog stack
-Verification Modes
-Verification Level: STATIC_COMPILE | TARGETED_TEST | PACKAGE_BUILD
-Verification Escalation Reason: <NONE | evidence>
-Project Verification Source: TASK_APPROVED | PROJECT_SCRIPT | CI | BUILD_TOOL_DEFAULT
-View Strategy: SHARED | RESPONSIVE | HYBRID | SPLIT_VIEW | N/A
-Desktop/Mobile Verification Matrix
-Affected tests/stories/pages
-Commands / Results
-Execution environment: available | unavailable | not required
-Execution limitations (if any)
-Dependency policy (if relevant)
+## 결과 보고
 
-Source Verification Fallback: FORBIDDEN
-Node Runtime Isolation: PASS | NOT_REQUIRED | BLOCKED
-Node Runtime Cache Root: /opt/data/node | NOT_REQUIRED
-Node Workspace Lock: PASS | NOT_REQUIRED | BLOCKED
-Storybook Catalog: UPDATED | NOT_REQUIRED | NOT_AVAILABLE
-Design Conformance: PASS | MANUAL_PASS | FAIL | NOT_RUN | NOT_REQUIRED
-Visual Regression: PASS | FAIL | NOT_RUN | NOT_REQUIRED
-Human Visual Review: PASS | NOT_RUN | NOT_REQUIRED
-Full suite: PASS | NOT_REQUIRED | FAIL_...
-Browser Capability Gate: PASS | BLOCKED | NOT_REQUIRED
-Browser Execution Status: PASS | FAIL | BLOCKED_ENV | UNSUPPORTED | INCONCLUSIVE | NOT_RUN
-Browser Capability Evidence: <validated JSON path | NONE>
-Required AC Outstanding: <AC IDs | NONE>
-Residual risk
-```
+실제 검증한 동작/화면, 명령과 결과, 필요하면 캡처, 미실행 사유를 간단히 남긴다. 결과 확인에 필요하지 않은 별도 handoff 형식이나 반복 검사를 강제하지 않는다.

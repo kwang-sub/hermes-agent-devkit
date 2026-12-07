@@ -116,17 +116,14 @@ ENV HERMES_NODE_ROOT=/opt/data/node
 ENV PATH="/usr/local/bin:/opt/pnpm/bin:/opt/pnpm:${PATH}:/opt/devkit/node/bin"
 
 RUN set -eu; \
-    mkdir -p "$HERMES_NODE_ROOT"; \
+    mkdir -p "$HERMES_NODE_ROOT" /opt/devkit/pnpm; \
     stage="$(mktemp -d)"; \
     touch "$stage/shrc"; \
     if curl -fsSL https://get.pnpm.io/install.sh -o "$stage/install.sh" \
-       && env PNPM_VERSION="$PNPM_VERSION" PNPM_HOME="$stage/pnpm" ENV="$stage/shrc" SHELL="$(command -v sh)" sh "$stage/install.sh" \
-       && pnpm_target="$(find "$stage/pnpm" \\( -type f -o -type l \\) -name pnpm -perm -111 | head -n 1)" \
-       && test -n "$pnpm_target"; then \
-        relative="${pnpm_target#"$stage/pnpm/"}"; \
-        mkdir -p /opt/devkit; \
-        mv "$stage/pnpm" /opt/devkit/pnpm; \
-        ln -sf "/opt/devkit/pnpm/$relative" /usr/local/bin/pnpm; \
+       && env PNPM_VERSION="$PNPM_VERSION" PNPM_HOME=/opt/devkit/pnpm ENV="$stage/shrc" SHELL="$(command -v sh)" sh "$stage/install.sh" \
+       && pnpm_target="$(find /opt/devkit/pnpm -type f -name pnpm -perm -111 | head -n 1)" \
+       && test -n "$pnpm_target" && test -x "$pnpm_target"; then \
+        ln -sf "$pnpm_target" /usr/local/bin/pnpm; \
     else \
         echo '[WARN] Optional standalone pnpm installation unavailable; existing upstream tooling retained' >&2; \
     fi; \

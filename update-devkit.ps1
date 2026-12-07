@@ -43,7 +43,10 @@ function Invoke-NativeCapture {
 
     $Output = & $FilePath @Arguments 2>&1
     if ($LASTEXITCODE -ne 0) {
-        $Detail = (@($Output) -join [Environment]::NewLine).Trim()
+        # Resolved Compose config may contain credentials; never expose its capture.
+        $Detail = if ($FilePath -eq "docker" -and $Arguments -contains "config") {
+            "Compose configuration failed; check local .env and compose.yml."
+        } else { (@($Output) -join [Environment]::NewLine).Trim() }
         throw "Command failed. ExitCode=$LASTEXITCODE Command=$FilePath $($Arguments -join ' ')`n$Detail"
     }
     return @($Output)
