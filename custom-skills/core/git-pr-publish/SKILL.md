@@ -15,6 +15,10 @@ metadata:
 
 사용자가 명시적으로 Git 게시를 요청할 때만 수행한다. Orchestrator, Kanban Task, Reviewer 승인 또는 worker context를 요구하지 않는다. 기존 Git helper의 fingerprint/EOL-only 안전 계약을 재사용한다. Git publish는 source 수정, merge, branch/worktree 삭제를 하지 않는다.
 
+## Git 설정이 필요한 경우
+
+업데이트 시 GitHub 인증이나 global identity를 초기화하지 않는다. 실제 게시 전에 기존 프로젝트/사용자 Git 작성자 및 영속 GH_CONFIG_DIR 인증을 먼저 사용한다. 작성자 또는 인증이 없을 때만 사용자에게 원인을 알리고 승인된 범위에서 Git 설정 또는 `gh auth login --hostname github.com --git-protocol https --web`을 수행한다. .env의 HERMES_GIT_USER_NAME/EMAIL은 비어 있지 않을 때만 사용하며 기존 설정을 무단 덮어쓰지 않는다.
+
 ## 실행 순서
 1. 현재 Git repository와 현재 branch, remote, 사용자가 지정한 base branch를 확인한다. 지정이 없고 remote HEAD가 명확할 때만 사용하며, 불명확하면 사용자에게 확인한다. main/master/dev를 추측하지 않는다.
 2. 현재 세션의 테스트 결과 및 미완료 위험을 사용자에게 알린다. 검증했다고 주장할 근거가 없으면 그대로 표시한다.

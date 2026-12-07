@@ -1,7 +1,5 @@
-# 선택적 Kanban 알림
+# Hermes 공식 알림 사용
 
-`HERMES_KANBAN_NOTIFY_ENABLED`, platform, target은 기존 `.env` 설정을 따른다. disabled 상태에서는 메시지를 보내지 않는다. 활성화 시 Hermes `send` 경로로 새 이벤트를 전달하며 과거 이벤트를 임의 재전송하지 않는다.
+DevKit의 별도 Kanban notifier와 자동 발송 bridge는 운영 이미지에서 제거되었다. 기존 데이터와 cursor, Discord 인증 정보는 삭제하지 않는다. 필요한 메시지 기능은 설치된 Hermes의 공식 Gateway/메시징 설정으로 구성한다. 기존 `HERMES_KANBAN_NOTIFY_*` 설정은 DevKit 발송을 시작하지 않는다. `DISCORD_HOME_CHANNEL`을 필요한 경우 명시한다. 기존 target 값은 Compose에서 채널 기본값의 호환용으로만 읽는다.
 
-이 bridge는 작업 실행기가 아니다. Task/Board 데이터는 읽기 전용이며 자신의 delivery cursor만 영속화한다. 워커 실행·프로필 변경·claim 복구·프로젝트 파일 삭제는 하지 않는다. 기존 기록의 역할명은 역사적 정보로 표시할 수 있다.
-
-default의 native notifier/auto-subscribe는 중복 발송 방지를 위해 꺼 두고, native dispatcher도 비활성화한다. 알림이 일반 DevKit 개발의 필수 조건이 되지 않는다. 정확한 기록 경계는 `kanban-policy.md`를 참고한다.
+과거 native notifier/auto-subscribe를 꺼 둔 사용자 설정은 자동으로 변경하거나 다시 활성화하지 않는다.

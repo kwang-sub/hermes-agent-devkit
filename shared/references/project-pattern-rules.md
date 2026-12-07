@@ -26,7 +26,7 @@ DevKit의 stack/capability reference
 
 ## 2. 작업 전 탐색
 
-최소한 다음을 확인한다.
+변경 범위와 관련된 항목만 다음에서 선택해 확인한다. 작은 변경에 전체 계층 탐색을 강제하지 않는다.
 
 ```text
 build/dependency file
@@ -99,7 +99,7 @@ Decision Needed:
 
 ## 5. 구현 Evidence
 
-구현 단계는 handoff에 최소한 다음을 기록한다.
+변경에 영향이 있는 경우 다음 항목 중 필요한 근거만 간단히 기록한다. 별도 handoff 문서나 고정 형식을 요구하지 않는다.
 
 ```text
 Pattern References: <재사용한 기존 파일/클래스>

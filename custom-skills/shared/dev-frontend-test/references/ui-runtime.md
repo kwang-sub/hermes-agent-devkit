@@ -1,6 +1,6 @@
 # 공통 화면 검증 실행
 
-이 실행부는 기존 Playwright/Cypress/프로젝트 runner를 대체하지 않는다.
+이 실행부는 선택적 진단 helper이며 기존 Playwright/Cypress/프로젝트 runner와 Hermes 공식 브라우저 도구를 대체하지 않는다.
 그 도구가 있으면 그대로 사용하고, Hermes 경로에서만 반복되는 실행 코드를 재사용한다.
 제품 소스·인증·dependency·Provider를 검증 편의로 변경하지 않는다.
 
@@ -110,24 +110,9 @@ Hermes의 클립보드 동작은 기본 활성화하지 않는다. 전용 소유
 접근성 자동 snapshot을 전체 WCAG 준수 판정으로 사용하지 않는다. 성능 관찰값이 있다는
 이유로 Lighthouse 등 별도 점수 기준을 새로 추가하지 않는다.
 
-## 회귀 검증
+## 선택적 진단
 
-기존 단위/계약 테스트에 더해 `.github/workflows/ui-verification.yml`이 UI 공통부 테스트를
-실행한다. 실제 관리형 브라우저 연결은 수동 `workflow_dispatch`의 managed-smoke에서
-`hermes-ui-smoke` 이미지로 검사한다. 사용자 profile·소스·비밀키를 마운트하지 않으며
-모델/API 호출 없이 실제 browser_exec → 공식 dialog → viewport/capture → 정리를 실행한다.
-Docker 빌드/실브라우저 접근이 불가능하면 NOT_RUN/BLOCKED로 보고하고 가짜 성공으로 바꾸지 않는다.
-
-```bash
-/opt/hermes/.venv/bin/python /opt/devkit/bin/verify_ui_browser_runtime.py \
-  --profile-home /opt/data/profiles/coder \
-  --artifact-dir /opt/data/browser-verification
-```
-
-필요한 기능만 추가할 때: `--features upload,download,popup,frame`.
-이 명령은 임시 HTTP fixture만 검증한다. 기존 dialog 6개 조합 검사는
-`verify_browser_dialog_runtime.py`를 유지한다. 둘의 PASS를 제품 UI 전체 AC PASS로 확대하지 않는다.
-기존 Node Environment Gate와 승인된 실제 제품 harness에서 나머지 제품 AC를 별도로 진행한다.
+공통 adapter 자체의 문제가 의심될 때만 해당 기능의 단위 테스트 또는 기존 `verify_ui_browser_runtime.py` / `verify_browser_dialog_runtime.py`를 필요에 따라 실행한다. 설치·업데이트·기본 CI에서는 실행하지 않는다. 실제 사용자 프로필을 마운트해 테스트하는 대신 승인된 전용 테스트 환경을 사용한다. 임시 fixture의 PASS는 실제 제품 AC의 PASS가 아니다.
 
 개발 테스트용 `--mode cdp-test --chrome /path/to/existing/chromium`은 설치된 Chromium의
 공통부를 검사하는 명시적 경로일 뿐, Hermes가 없을 때의 fallback이 아니다. 출력 Provider도

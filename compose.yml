@@ -12,6 +12,7 @@ services:
     container_name: ${HERMES_CONTAINER_NAME:-hermes-dev}
 
     restart: unless-stopped
+    stop_grace_period: 30s
 
     # Hermes 공식 이미지의 s6-overlay /init과 root bootstrap을 유지하기 위해
     # init: true, user: hermes, cap_drop: ALL, no-new-privileges는 지정하지 않는다.
@@ -66,7 +67,7 @@ services:
       HERMES_HOST_WORKSPACE_PATH: ${HERMES_HOST_WORKSPACE_PATH:-D:/workspace}
       HERMES_CONTAINER_WORKSPACE_PATH: ${HERMES_CONTAINER_WORKSPACE_PATH:-/workspace}
 
-      # Git publish identity is declared in local .env and re-applied by update-devkit.ps1.
+      # Optional Git publish identity is configured only when publishing.
       # GIT_CONFIG_GLOBAL points at the persistent volume so routed Hermes profiles with a
       # profile-specific HOME still resolve the exact same global user.name/user.email.
       HERMES_GIT_USER_NAME: ${HERMES_GIT_USER_NAME:-}
@@ -121,12 +122,9 @@ services:
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
 
 
-      HERMES_KANBAN_NOTIFY_ENABLED: ${HERMES_KANBAN_NOTIFY_ENABLED:-false}
-      HERMES_KANBAN_NOTIFY_PLATFORM: ${HERMES_KANBAN_NOTIFY_PLATFORM:-discord}
-      HERMES_KANBAN_NOTIFY_TARGET: ${HERMES_KANBAN_NOTIFY_TARGET:-}
-
+      # Native Hermes messaging configuration; no DevKit notification bridge.
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
-      DISCORD_HOME_CHANNEL: ${HERMES_KANBAN_NOTIFY_TARGET:-}
+      DISCORD_HOME_CHANNEL: ${DISCORD_HOME_CHANNEL:-${HERMES_KANBAN_NOTIFY_TARGET:-}}
       HERMES_WORK_ITEM_DIR: ${HERMES_WORK_ITEM_DIR:-/opt/data/work-items}
 
     ports:
@@ -143,7 +141,7 @@ services:
       test:
         - CMD-SHELL
         - >-
-          /opt/hermes/.venv/bin/python -c "import socket; s=socket.create_connection(('127.0.0.1', ${HERMES_DASHBOARD_CONTAINER_PORT:-9119}), timeout=5); s.close()" || exit 1
+          test -f /run/devkit-ready && /opt/hermes/.venv/bin/python -c "import socket; s=socket.create_connection(('127.0.0.1', ${HERMES_DASHBOARD_CONTAINER_PORT:-9119}), timeout=5); s.close()" || exit 1
       interval: 30s
       timeout: 10s
       retries: 5

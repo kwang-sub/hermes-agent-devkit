@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cached pnpm verification routed only through canonical Linux Node isolation.
+"""Optional cached project verification in the Linux Node workspace.
 
 Only PASS evidence for an identical command, toolchain and covered source scope
 may be reused. Project scripts/CI conventions and dependency approvals remain
@@ -30,6 +30,8 @@ DEFAULT_EVIDENCE_ROOT = Path(
 RUNTIME_SCRIPT = Path(__file__).with_name("node_runtime.py")
 AUTO_CONFIG_FILES = (
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc",
+    "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb",
+    ".yarnrc", ".yarnrc.yml", "bunfig.toml", ".nvmrc", ".node-version",
     ".env", ".env.local", ".env.production", ".env.development", ".env.test",
     "turbo.json", "nx.json",
 )
@@ -57,7 +59,7 @@ def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[
     if command and command[0] == "--":
         command = command[1:]
     if not command or not args.scope_path:
-        parser.error("a canonical pnpm command and explicit --scope-path are required")
+        parser.error("a project verification command and explicit --scope-path are required")
     return args, command
 
 
@@ -191,7 +193,11 @@ def run(
     validate_pnpm_command(command)
     package_root = resolve_package_root(workspace, cwd)
     # Still enforce toolchain/build-policy checks on cache hits.
-    validate_project_environment(package_root)
+    environment = validate_project_environment(package_root)
+    if isinstance(environment, dict):
+        validate_pnpm_command(command, str(environment["package_manager"]))
+        # Native/unlocked projects should not reuse evidence across an untracked toolchain.
+        no_reuse = no_reuse or not environment["managed_pnpm"]
     selected = covered_files(workspace, package_root, scope_paths)
     request_hash = request_digest(
         workspace=workspace, cwd=cwd, mode=mode, command=command, files=selected,

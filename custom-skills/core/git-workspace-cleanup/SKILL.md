@@ -283,7 +283,4 @@ git-workspace-cleanup: merge 후 worktree/승인된 branch cleanup (DevKit 단�
 
 ```bash
 python3 custom-skills/core/git-workspace-cleanup/tests/test_workspace_cleanup.py
-python3 scripts/check_workspace_cleanup_contract.py
-python3 scripts/check_skill_contract.py
-python3 scripts/check_update_devkit_contract.py
 ```

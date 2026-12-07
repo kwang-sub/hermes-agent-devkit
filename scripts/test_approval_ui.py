@@ -167,40 +167,4 @@ class CoreResultSignatureTests(unittest.TestCase):
                 self.assertEqual(len(calls),1)
 
 
-class ApprovalPolicyTests(unittest.TestCase):
-    def test_skill_calls_real_single_question_ui(self):
-        text=(ROOT/'custom-skills/core/dev-session/SKILL.md').read_text()
-        self.assertIn('requires_tools: [terminal, clarify]',text)
-        example=json.loads(re.search(r'```json\n(.*?)\n```',text,re.S)[1])
-        self.assertEqual(len(example['questions']),1)
-        self.assertIs(example['questions'][0]['devkit_approval'],True)
-        self.assertEqual(example['questions'][0]['choices'],ui.CHOICES)
-        self.assertIn('approval.action=proceed',text)
-        self.assertIn('approval.approved=true',text)
-        self.assertIn('고정된 승인 포맷을 출력하거나 승인을 요구하지 않는다',text)
-        self.assertIn('런타임 잠금은 아니다',text)
-
-    def test_native_ui_test_is_installed_in_actual_image(self):
-        docker=(ROOT/'Dockerfile').read_text()
-        for name in ('devkit_approval_ui.py','patch_hermes_approval_ui.py','check_hermes_approval_ui.py'):
-            self.assertIn(name,docker)
-        self.assertIn('/tmp/check_hermes_approval_ui.py --hermes-root /opt/hermes',docker)
-        workflow=(ROOT/'.github/workflows/approval-ui.yml').read_text()
-        self.assertIn('bf0203a794a07aac3ff764972ab9087baa4e4f4e',workflow)
-        self.assertIn('main',workflow)
-        self.assertIn('check_hermes_approval_ui.py',workflow)
-        self.assertNotIn('Capture exact source fixtures',workflow)
-
-    def test_no_extra_root_entrypoint_or_approval_database(self):
-        self.assertEqual(sorted(p.name for p in ROOT.glob('*.ps1')),['update-devkit.ps1'])
-        helper=(ROOT/'scripts/devkit_approval_ui.py').read_text()
-        self.assertNotIn('sqlite3',helper)
-        self.assertNotIn('subprocess',helper)
-
-    def test_docs_distinguish_native_ui_tests_from_llm_guarantee(self):
-        text=(ROOT/'docs/session-approval.md').read_text()
-        for term in ('작업 진행','작업 보류','추가 요구사항','Python CLI','prompt_toolkit','LLM'):
-            self.assertIn(term,text)
-
-
 if __name__=='__main__': unittest.main()

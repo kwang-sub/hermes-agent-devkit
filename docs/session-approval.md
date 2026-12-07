@@ -72,7 +72,7 @@ Hermes: 앞선 승인은 논리 DBML까지이므로 운영 DB 변경을 시작�
 
 ## 자동 검증과 한계
 
-`scripts/test_devkit_session_approval.py`는 **정적 정책 계약 검사**다. 두 챕터의 순서·단일 템플릿, 논의/대기/실행 경계, 스킬 확인 근거, 재승인 및 중단 규칙, 루트/공통 지침 정합성, 설명 문서의 누락을 검사한다. 기존 `scripts/run_regression_tests.py`가 이 테스트를 자동 발견한다.
+기본 CI는 정책 문구를 검사하지 않는다. 이미지 빌드와 설치된 Hermes 승인 UI의 실제 입력/결과 동작만 검사한다. 개별 helper 테스트는 필요할 때 실행할 수 있다.
 
 LLM을 호출하거나 자연어 분류기를 실행하는 테스트가 아니며, 실제 `skill_view`나 쓰기 도구를 차단하는 런타임 잠금도 추가하지 않는다. CI 성공으로 모든 응답의 승인 준수를 보장할 수 없다. 실제 운영 동작은 위 수동 시나리오의 응답·도구 호출로 별도 확인해야 한다.
 
@@ -104,7 +104,7 @@ PR 병합 후 기존 `update-devkit.ps1` 경로로 최신화한다. 새 Hermes �
 
 ### 검증 범위
 
-`scripts/test_approval_ui.py`는 어댑터·패치 불변식과 정책 연결을 검사한다. `scripts/check_hermes_approval_ui.py --hermes-root <path>`는 실제 upstream 소스의 normalizer/result, CLI 렌더러·키 처리 함수, Gateway 왕복 변환을 실행하며 prompt_toolkit 입력 파이프도 구동한다. 모델/알림 등 비관련 계층은 테스트 대역이다. pinned upstream과 최신 이미지에서 검증하되 실제 사용자 Windows Terminal의 IME·전체 라이브 모델 세션까지 실행했다고 주장하지 않는다.
+`scripts/test_approval_ui.py`는 어댑터·패치 불변식과 정책 연결을 검사한다. `scripts/check_hermes_approval_ui.py --hermes-root <path>`는 실제 upstream 소스의 normalizer/result, CLI 렌더러·키 처리 함수, Gateway 왕복 변환을 실행하며 prompt_toolkit 입력 파이프도 구동한다. 모델/알림 등 비관련 계층은 테스트 대역이다. 현재 빌드된 이미지에서 검증하되 실제 사용자 Windows Terminal의 IME·전체 라이브 모델 세션까지 실행했다고 주장하지 않는다.
 
 지원 UI는 기본 Python CLI다. Desktop/Web/메신저는 이번 변경 대상이 아니며 출처 메타데이터가 없는 승인 응답은 fail-closed 처리한다. 추가된 것은 UI 질문·결과 어댑터이지, 쓰기 도구를 감시하는 승인 실행 엔진이나 영속 상태 저장소가 아니다. 기존 위험 명령 확인을 우회하지 않는다.
 

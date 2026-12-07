@@ -53,7 +53,7 @@ function global:docker {
         $Image=if ($global:FixtureRecreated) {$global:FixtureNewDigest} else {$global:FixtureLegacyDigest}
         ConvertTo-Json -InputObject @([pscustomobject]@{
             Id=$Id;Image=$Image;Mounts=$Mounts;State=[pscustomobject]@{Running=$true}
-            Config=[pscustomobject]@{WorkingDir='/workspace';Env=@('TOKEN=never-store-env-secret');Labels=@{secret='never-store-label-secret'}}
+            Config=[pscustomobject]@{WorkingDir='/workspace';Env=@('TOKEN=never-store-env-secret','GATEWAY_MULTIPLEX_PROFILES=true');Labels=@{secret='never-store-label-secret'}}
         }) -Depth 10 -Compress
         return
     }
@@ -86,7 +86,12 @@ function global:docker {
             if ($global:FixtureMode -eq 'build-fail') {$global:LASTEXITCODE=1}
             else {$global:FixtureBuildComplete=$true}
         }
-        if ($A -contains 'up') { Assert-FixtureBeforeEvidence; $global:FixtureRecreated=$true }
+        if ($A -contains 'up') {
+            Assert-FixtureBeforeEvidence
+            if ($A -notcontains '--wait' -or $A -notcontains '--no-build') { throw 'Compose readiness or no-build flag missing' }
+            $global:FixtureRecreated=$true
+            if ($global:FixtureMode -eq 'boot-fail') { $global:LASTEXITCODE=1 }
+        }
         return
     }
     if ($A[0] -eq 'run') {
@@ -98,21 +103,13 @@ function global:docker {
         if ($Entry -lt 0) { throw 'Migration subprocess entrypoint was not explicit' }
         $ActualImage=$A[$Entry+2]
         $Expected=if ($global:FixtureBuildComplete) {$global:FixtureNewDigest} else {$global:FixtureOldDigest}
-        if ($ActualImage -ne $Expected) { throw "Migration used stale image: $ActualImage instead of $Expected" }
-        if ($global:FixtureMode -eq 'active-worker') {$global:LASTEXITCODE=1}
+        if ($ActualImage -ne $Expected -or $A -notcontains 'configure-plan') { throw 'Expected exactly the new-image configuration plan' }
+        if ($global:FixtureMode -eq 'legacy-config') {$global:LASTEXITCODE=1}
         return
     }
     if ($A[0] -eq 'stop') { Assert-FixtureBeforeEvidence; return }
     if ($A[0] -eq 'exec') {
-        if ($A -contains 'printenv') {
-            switch ($A[-1]) {
-                'HERMES_GIT_USER_NAME' {'Fixture'}
-                'HERMES_GIT_USER_EMAIL' {'fixture@example.invalid'}
-                'GH_CONFIG_DIR' {'/opt/data/gh'}
-            }
-        }
-        elseif ($A -contains '--get') { if ($A[-1] -eq 'user.name') {'Fixture'} else {'fixture@example.invalid'} }
-        return
+        throw 'Normal updater must not run extra container diagnostics or GitHub setup'
     }
     throw 'Unexpected Docker command in updater fixture'
 }
@@ -125,7 +122,7 @@ function Run-Fixture([string]$Mode,[bool]$Fail) {
     $global:FixtureCaughtMessage=''
     $Caught=$false
     try {
-        & (Join-Path $Root 'update-devkit.ps1') -Container 'fixture-hermes' -Branch 'refactor/devkit-only-runtime' -NoPull -SkipVerify -SkipGitHubAuth | Out-Null
+        & (Join-Path $Root 'update-devkit.ps1') -Container 'fixture-hermes' -Branch 'refactor/devkit-only-runtime' -NoPull -SkipGitHubAuth | Out-Null
     }
     catch { $Caught=$true; $global:FixtureCaughtMessage=$_.Exception.Message; Write-Host "[FIXTURE] $Mode -> $($_.Exception.Message)" }
     if ($Caught -ne $Fail) { throw "Unexpected updater result: $Mode (failed=$Caught)" }
@@ -148,20 +145,16 @@ try {
         -not $After.comparison.matches) { throw 'Normal updater evidence did not retain the original and recreated identities' }
     $FirstHistory=$global:FixtureRunHistory
     if (@($Calls | Where-Object {$_ -like '* build --pull'}).Count -ne 1) { throw 'Latest was not built exactly once' }
-    if (@($Calls | Where-Object {$_ -like 'docker run *'}).Count -ne 3) { throw 'Three readonly preflights required' }
-    if (@($Calls | Where-Object {$_ -like '* up -d --force-recreate --no-build'}).Count -ne 1) { throw 'Expected one recreation' }
-    if (@($Calls | Where-Object {$_ -like '* image inspect *'}).Count -ne 2) { throw 'Pre/post build tagged image lookup missing' }
+    if (@($Calls | Where-Object {$_ -like 'docker run *'}).Count -ne 1) { throw 'Expected one read-only configuration preflight' }
+    if (@($Calls | Where-Object {$_ -like '* up -d --force-recreate --no-build --wait --wait-timeout *'}).Count -ne 1) { throw 'Expected one recreation and readiness wait' }
+    if (@($Calls | Where-Object {$_ -like '* image inspect *'}).Count -ne 1) { throw 'Expected one new-image lookup' }
     if (@($Calls | Where-Object {$_ -like '* image inspect *' + $global:FixtureLegacyDigest}).Count) {
         throw 'Obsolete container image was queried despite a usable tagged image'
     }
-    if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 2) { throw 'History introduced another container inspection' }
-    $Skipped=Run-Fixture 'image-missing-before-build' $false
-    if (@($Skipped | Where-Object {$_ -like 'docker run *'}).Count -ne 2) { throw 'Both mandatory post-build gates missing after pre-build image lookup failed' }
-    if (@($Skipped | Where-Object {$_ -like '* image inspect *' + $global:FixtureLegacyDigest}).Count -ne 1) {
-        throw 'Missing tagged image did not trigger safe old-image fallback'
-    }
+    if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 2) { throw 'Unexpected container inspection count' }
+    [void](Run-Fixture 'boot-fail' $true)
     if (@(Get-ChildItem -LiteralPath $FirstHistory -Filter '*.json' -Recurse -File).Count -ne 2) { throw 'Another updater run removed previous history' }
-    foreach ($Mode in @('active-worker','build-fail','dirty','image-missing-after-build')) {
+    foreach ($Mode in @('legacy-config','build-fail','dirty','image-missing-after-build')) {
         $Calls=Run-Fixture $Mode $true
         if (@($Calls | Where-Object {$_ -like 'docker stop *' -or $_ -like '* up -d *'}).Count) { throw "Current runtime changed after $Mode" }
         if ($Mode -ne 'dirty') { [void](Read-FixtureEvidence 'before') }
@@ -188,7 +181,7 @@ try {
     [void](Run-Fixture 'history-unavailable' $false)
     [void](Run-Fixture 'history-unavailable-mismatch' $true)
     if ($global:FixtureCaughtMessage -notlike 'Mount identity changed after recreation.*') { throw 'History failure hid the original mount error' }
-    Write-Host '[PASS] Image digest pinned after rebuild; pruned old image; missing image fallback; readonly plans; mount/dirty/build/worker guards'
+    Write-Host '[PASS] One read-only plan, one build/recreation; boot, mount, dirty checkout and legacy config guards'
     Write-Host '[PASS] Before/after mount history survives success and failure without changing updater decisions or exposing credentials'
 }
 finally {

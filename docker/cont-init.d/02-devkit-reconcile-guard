@@ -2,8 +2,8 @@
 # Installed in place of 02-reconcile-profiles; original stays image-local.
 set -eu
 if [ ! -f /run/devkit-ready ] || [ -L /run/devkit-ready ]; then
-    echo '[devkit] Reconciliation refused before successful migration' >&2
+    echo '[devkit] Reconciliation refused before successful configuration' >&2
     exit 1
 fi
-echo '[devkit] Reconciliation enabled after successful migration'
+echo '[devkit] Reconciliation enabled after successful configuration'
 exec /opt/devkit/upstream/02-reconcile-profiles

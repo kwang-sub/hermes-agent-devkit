@@ -14,7 +14,7 @@ DEFAULT_ROOT = Path(os.getenv("HERMES_NODE_ROOT", "/opt/data/node"))
 
 # Host/Windows generated state must never enter the Linux verification workspace.
 # node_modules is preserved only in the isolated destination and is guarded by a
-# package.json + pnpm-lock.yaml dependency fingerprint.
+# project manifest, lockfile and package-manager configuration fingerprint.
 GENERATED_NAMES = {
     "node_modules",
     ".next",
@@ -160,12 +160,13 @@ def _sync_tree(source: Path, destination: Path) -> None:
 
 def dependency_fingerprint(package_root: Path) -> str:
     manifest = package_root / "package.json"
-    lockfile = package_root / "pnpm-lock.yaml"
-    workspace_policy = package_root / "pnpm-workspace.yaml"
+    dependency_files = ("pnpm-lock.yaml", "pnpm-workspace.yaml", "package-lock.json",
+                        "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb",
+                        ".npmrc", ".yarnrc", ".yarnrc.yml", "bunfig.toml", ".nvmrc", ".node-version")
     if not manifest.is_file():
         raise WorkspaceError(f"package.json is missing from isolated package root: {package_root}")
     digest = hashlib.sha256()
-    for path in (manifest, lockfile, workspace_policy):
+    for path in (manifest, *(package_root / name for name in dependency_files)):
         digest.update(path.name.encode("utf-8"))
         digest.update(b"\0")
         if path.is_file():
@@ -264,7 +265,7 @@ def mark_dependencies_restored(
     isolated_fingerprint = dependency_fingerprint(isolated)
     if source_fingerprint != isolated_fingerprint:
         raise WorkspaceError(
-            "source package.json/pnpm-lock.yaml/pnpm-workspace.yaml changed after isolated restore; rerun preflight/restore before marking"
+            "source package.json/lockfile/package-manager config changed after isolated restore; restore again before marking"
         )
 
     requires_modules = _manifest_requires_node_modules(package_root)
@@ -293,7 +294,7 @@ def main() -> int:
     parser.add_argument(
         "--mark-restored",
         action="store_true",
-        help="Record the current package.json/pnpm-lock.yaml/pnpm-workspace.yaml fingerprint after a successful isolated pnpm restore.",
+        help="Record the current project dependency fingerprint after a successful isolated restore.",
     )
     args = parser.parse_args()
 

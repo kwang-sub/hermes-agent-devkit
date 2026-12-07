@@ -43,6 +43,26 @@ class MigrationTest(unittest.TestCase):
         return {str(p.relative_to(self.root)):hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in self.root.rglob('*') if p.is_file() and not p.is_symlink()}
 
+    def test_normal_configuration_is_readonly_until_boot_and_does_not_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / 'config.yaml'
+            config.write_text('model: custom-model\n', encoding='utf-8')
+            before = config.read_bytes()
+            self.assertTrue(m.configure(root, dry_run=True)['default_config_changed'])
+            self.assertEqual(config.read_bytes(), before)
+            self.assertFalse((root / m.STATE_DIR).exists())
+            m.configure(root)
+            self.assertEqual(m.mapping(config)['model'], 'custom-model')
+            self.assertIn('dev-session', m.mapping(config)['skills']['auto_load'])
+            self.assertFalse(m.configure(root)['default_config_changed'])
+            role = root / 'profiles' / 'coder'
+            role.mkdir(parents=True)
+            (role / 'sentinel').write_text('keep')
+            with self.assertRaises(ValueError):
+                m.configure(root)
+            self.assertEqual((role / 'sentinel').read_text(), 'keep')
+
     def test_plan_is_byte_for_byte_read_only(self):
         before=self.snapshot()
         result=m.apply(self.root,dry_run=True)

@@ -196,8 +196,8 @@ UNKNOWN은 임의 구현하지 않는다. 확인 가능한 기존 규칙은 재�
 ## 구현 단계 실행 순서
 
 ```text
-1. Frontend package root 확인 후 Frontend Environment Gate 실행
-2. Gate PASS 후 stack/package manager/version 확인
+1. Frontend package root와 기존 stack/package manager/version 확인
+2. 필요한 실제 실행 환경이 있는지 확인 (코드 분석/수정에는 설치 Gate 없음)
 3. 외부 SDK/API·version-sensitive config/type 오류가 scope면 dev-official-docs-context Gate
 4. dependency mutation이 실제 scope면 dev-node-dependencies mutation preflight
 5. REFERENCE_DRIVEN | CODE_DRIVEN 결정
@@ -209,48 +209,28 @@ UNKNOWN은 임의 구현하지 않는다. 확인 가능한 기존 규칙은 재�
 11. IMPLEMENTATION_SCOPE_READY 확정
 12. 최소 변경 구현
 13. 의미 있는 stateful/shared UI면 기존 Storybook catalog 갱신 검토
-14. UI 변경이면 dev-ui-ux quality gate
+14. UI 변경이면 dev-ui-ux의 관련 품질 지침 참고
 15. `VERIFICATION_LEVEL_POLICY_V1`로 `STATIC_COMPILE → TARGETED_TEST → PACKAGE_BUILD` 중 필요한 최소 수준을 선택하고 Desktop/Mobile verification matrix 수행. 일반 source 변경에서 build를 기본 final gate로 사용하지 않음
-16. handoff evidence 기록
+16. 실제 결과와 미검증 사항 간단히 기록
 ```
 
-## Frontend Environment Gate
+## Frontend 실행 환경
 
-모든 Node 기반 Frontend Task는 dependency 변경 여부와 무관하게 첫 Node command 전에 다음 Gate를 통과해야 한다.
+대상 프로젝트가 사용하는 package manager와 runtime을 우선한다. npm, pnpm, Yarn, Bun을 기존 프로젝트 설정에 맞게 사용하며 DevKit을 위해 devEngines 또는 pnpm-lock.yaml을 추가하지 않는다. Node 실행이 필요할 때만 도구 가용성과 설정 충돌을 확인한다.
 
-```bash
-python3 /opt/custom-skills/shared/dev-node-dependencies/scripts/node_environment_gate.py \
-  --workspace "<Task Workspace>" \
-  [--cwd "<package root relative to workspace>"]
-```
+필요한 경우 dev-node-dependencies의 진단/격리 도구를 사용한다. Windows bind mount의 host 생성물·node_modules를 변경하지 않도록 Linux 격리를 기본으로 권장한다. 이미 안전한 Linux workspace에서는 프로젝트의 기존 script를 직접 실행할 수 있다. 실제 dependency mutation은 승인된 scope에서 terminal guard를 통과하도록 한다.
 
-정상 계약은 `pnpm + devEngines.runtime + devEngines.packageManager + pnpm-lock.yaml`이다. npm/yarn/bun 선언 또는 legacy lockfile, pnpm 계약 미완성은 구현 오류가 아니라 다음 환경 blocker로 분류한다.
+검증 수준은 /opt/data/shared/references/verification-level-policy.md를 따라 변경 영향에 맞추고 기존 test/lint/typecheck/build script를 사용한다. 사용 불가능한 실행은 NOT_RUN으로 보고하되 관련 없는 작업을 막지 않는다.
 
-```text
-FRONTEND_ENVIRONMENT_GATE=BLOCKED
-BLOCKER_CLASS=PROJECT_TOOLCHAIN_MIGRATION_REQUIRED
-```
+## Skill Selection
 
-이 경우 현재 기능 Task에서 package manager migration을 암묵적으로 수행하지 않고 작업을 BLOCK한다. 특히 에이전트는 검증을 계속하기 위해 Windows/source worktree에서 `npm`, `npx`, `next`, `tsc`, 직접 `pnpm run`을 fallback으로 실행하지 않는다. source worktree의 `.next` 권한 수정·삭제를 반복해 canonical 검증을 우회하지도 않는다.
+- TypeScript / React / Next.js → 실제 대상 stack에 해당하는 guideline
+- API 연동 → dev-api-contract
+- Frontend 테스트 → dev-frontend-test
+- 의존성/환경 진단이 실제 필요할 때 → dev-node-dependencies
+- UI 설계/사용성 변경 → dev-ui-ux 및 필요한 design capability
 
-Gate는 pnpm의 표준 build policy도 함께 확인한다. `dangerouslyAllowAllBuilds=true`, `strictDepBuilds=false`, non-boolean `allowBuilds` placeholder, exact version이 아닌 broad `true` 승인은 BLOCK한다. dependency restore 중 `ERR_PNPM_IGNORED_BUILDS`가 발생하면 `dev-node-dependencies`의 one-time build approval 절차를 사용한다. 이미 `pnpm-workspace.yaml > allowBuilds`에서 결정된 동일 exact package/version은 다시 승인받지 않는다.
-
-Gate PASS 이후 test/lint/typecheck/build는 반드시 `node_runtime.py`를 통해 Linux isolated workspace에서 실행한다. 검증 수준은 `/opt/data/shared/references/verification-level-policy.md`를 따르며 일반 TypeScript/React source 변경의 기본은 project canonical typecheck/check다. affected behavior test가 있으면 `TARGETED_TEST`, dependency/build config/Next.js build-time behavior/deploy artifact 등 실제 근거가 있을 때만 `PACKAGE_BUILD`로 `build`를 실행한다. dependency mutation이 필요한 경우에만 같은 capability의 mutation preflight/Tirith 경로를 추가 적용한다.
-
-## Lazy capability
-
-- 외부 library/framework/SDK/API 공식 version evidence → `dev-official-docs-context`
-- Design Reference 정규화 → `dev-design-reference`
-- Figma provider read → `dev-figma-design`
-- TypeScript type/config/nullability → `dev-typescript-guidelines`
-- React component/state/form/browser behavior → `dev-frontend-guidelines`
-- Next.js router/server-client/cache/metadata → `dev-nextjs-feature`
-- Node dependency add/remove/restore/lockfile → `dev-node-dependencies`
-- frontend unit/component/e2e/visual verification → `dev-frontend-test`
-- backend↔frontend request/response contract → `dev-api-contract`
-- visual/interaction/responsive/accessibility/chart → `dev-ui-ux`
-
-React/Next.js가 존재한다는 이유만으로 모든 Skill을 로드하지 않는다. 다만 Node 기반 Frontend Task의 **환경 Gate는 항상 적용**하며, `dev-node-dependencies`의 dependency mutation/Tirith 절차는 package mutation이 실제 구현 범위일 때만 추가 적용한다.
+React/Next.js가 존재한다는 이유로 모든 Skill을 로드하지 않는다.
 
 ## External Technology Documentation Gate
 
@@ -402,68 +382,19 @@ ChatGPT/디자인 PNG를 곧바로 장기 regression golden으로 사용하지 �
 ## Browser verification integration
 
 UI 작업에서 브라우저 동작 AC가 있으면 `dev-frontend-test/references/browser-verification.md`를
-필요할 때 로드하고, Node Environment Gate 이후 browser capability를 필요한 범위만 확인한다.
+필요할 때 참고하고, 프로젝트의 기존 runner 또는 Hermes 공식 브라우저 도구로 관련 동작만 검증한다.
 Browser 검증은 Node 검증의 대체 수단이 아니며 신규 프로젝트 dependency를 강제하지 않는다.
 Provider 변경은 기존 승인 경계를 따르고, 실패한 필수 AC는 NOT_RUN + 실행 원인으로 분리한다.
 
-## Handoff
+## 결과 보고
 
-```text
-Frontend Mode: REFERENCE_DRIVEN | CODE_DRIVEN
-Design Source: IMAGE | FIGMA | EXISTING_CODE
-Design Status: DRAFT | REFERENCE | APPROVED | N/A
-Design Fidelity: STRUCTURE | VISUAL | HIGH | N/A
-Reference: <repo path | Figma URL | current code>
-Screen Spec: <path | none>
-View Strategy: SHARED | RESPONSIVE | HYBRID | SPLIT_VIEW | N/A
-View Strategy Rationale:
-Platform Scope: DESKTOP | MOBILE | BOTH | N/A
-Section Overrides: <... | NONE>
-Package / View Plan:
-Shared Implementation:
-Split Implementation:
-API Impact: NONE | SHARED_CONTRACT | CONTRACT_CHANGE | N/A
-Responsive / Breakpoint Source:
-Desktop/Mobile Verification Matrix:
-Observed / Inferred / Unknown:
-- ...
-Applied Capability Skills:
-- ...
-Frontend Environment Gate: PASS | BLOCKED
-Frontend Environment Blocker Class: NONE | PROJECT_TOOLCHAIN_MIGRATION_REQUIRED | PNPM_BUILD_POLICY_REVIEW_REQUIRED | PNPM_BUILD_POLICY_UNSAFE | PNPM_BUILD_POLICY_SCOPE_TOO_BROAD | DEVKIT_RUNTIME_CAPABILITY_MISSING | PROJECT_STRUCTURE_INVALID
-pnpm Build Policy: PASS | REVIEW_REQUIRED | BLOCKED
-pnpm Build Policy File: <pnpm-workspace.yaml | NOT_PRESENT>
-Approved Builds: <package@version,... | NONE>
-Denied Builds: <package@version,... | NONE>
-Verification Runtime: linux-isolated-node-runtime | NOT_RUN
-Source Verification Fallback: FORBIDDEN
-Documentation Required: yes | no
-Documentation Ready: pass | partial | blocked | NOT_REQUIRED
-Documentation Version Match: EXACT | COMPATIBLE | LATEST_ONLY | LOCAL_ONLY | UNKNOWN | NOT_REQUIRED
-Official/Local Type Evidence:
-- ...
-Node Dependency Preflight: PASS | BLOCKED | NOT_REQUIRED
-Package Root / Manager / Lockfile: <evidence | NOT_REQUIRED>
-Tirith Package Preflight: allow | approval_required | unavailable | NOT_REQUIRED
-Component/Token Reuse:
-- ...
-Storybook Catalog: UPDATED | NOT_REQUIRED | NOT_AVAILABLE
-Design Conformance: PASS | MANUAL_PASS | NOT_RUN | NOT_REQUIRED
-Visual Regression: PASS | NOT_RUN | NOT_REQUIRED
-Design Conflicts:
-- ...
-Verification:
-- ...
-Residual Risk:
-- ...
-```
+구현 범위, 기존 패턴/디자인과 달라진 부분, 실제 실행한 검증 명령과 결과, 미실행 이유를 간결하게 기록한다. 복잡한 화면에서만 View Strategy, API 영향, 디자인 충돌 등 필요한 항목을 추가한다. 별도 handoff 포맷·환경 Gate·증적 JSON을 강제하지 않는다.
 
 ## 불변식
 
-- Node 기반 Frontend Task는 첫 Node command 전에 Frontend Environment Gate를 통과한다.
-- Gate BLOCKED 상태에서 source worktree 직접 npm/npx/next/tsc/pnpm 검증으로 fallback하지 않는다.
-- test/lint/typecheck/build는 PASS 이후 `node_runtime.py` Linux isolated workspace에서만 실행한다.
-- dependency build-script 승인은 pnpm 표준 `pnpm-workspace.yaml > allowBuilds`만 사용하고 Hermes 전용 allowlist를 만들지 않는다.
+- Node 명령은 프로젝트의 기존 package manager와 scripts를 따른다.
+- Windows bind mount의 권한/산출물 문제가 있는 경우 Linux 격리를 사용하고, 정상 Linux workspace는 직접 검증할 수 있다.
+- 기존 의존성 및 보안 정책을 임의로 변경하지 않는다.
 - `allowBuilds: true` 기본 승인은 `package@exact-version` 단위이며 동일 결정은 반복 승인받지 않는다.
 - DRAFT/REFERENCE를 APPROVED로 임의 승격하지 않는다.
 - 이미지 추정치를 exact design fact로 바꾸지 않는다.

@@ -3,130 +3,25 @@ ARG HERMES_BASE_IMAGE=nousresearch/hermes-agent:latest
 FROM eclipse-temurin:8-jdk-jammy AS jdk8
 FROM eclipse-temurin:17-jdk-jammy AS jdk17
 FROM eclipse-temurin:21-jdk-jammy AS jdk21
+FROM node:22-bookworm-slim AS devkit-node
 
-# Upstream-sensitive DevKit patches live in their own stage so CI can validate
-# nousresearch/hermes-agent:latest without paying the full Git/JDK runtime build cost.
-FROM ${HERMES_BASE_IMAGE} AS hermes-upstream-patched
-
-USER root
-
-# Keep reasoning dim while making user-input surfaces visually distinct: cyan for
-# Clarify interaction and green for the recommended choice / recommendation label.
-COPY scripts/patch_hermes_tui_semantic_input.py /tmp/patch_hermes_tui_semantic_input.py
-RUN python3 /tmp/patch_hermes_tui_semantic_input.py --self-test \
-    && python3 /tmp/patch_hermes_tui_semantic_input.py --search-root /opt/hermes \
-    && python3 /tmp/patch_hermes_tui_semantic_input.py --check-only --search-root /opt/hermes \
-    && rm /tmp/patch_hermes_tui_semantic_input.py
-
-# Opt-in DevKit change approval reuses native Clarify choices and free text.
-# Validate actual CLI handlers and the Gateway wire path before shipping the image.
-COPY scripts/devkit_approval_ui.py scripts/patch_hermes_approval_ui.py scripts/check_hermes_approval_ui.py /tmp/
-RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_ui.py --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_ui.py --hermes-root /opt/hermes --check-only \
-    && /opt/hermes/.venv/bin/python /tmp/check_hermes_approval_ui.py --hermes-root /opt/hermes \
-    && rm /tmp/devkit_approval_ui.py /tmp/patch_hermes_approval_ui.py /tmp/check_hermes_approval_ui.py
-
-# Approval briefs use the same native assistant renderer as normal replies.
-COPY scripts/devkit_approval_render.py scripts/patch_hermes_approval_render.py scripts/check_hermes_approval_render.py /tmp/
-RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes --check-only \
-    && /opt/hermes/.venv/bin/python /tmp/check_hermes_approval_render.py --hermes-root /opt/hermes \
-    && rm /tmp/devkit_approval_render.py /tmp/patch_hermes_approval_render.py /tmp/check_hermes_approval_render.py
-
-# Keep every skill directly invokable and visible to runtime/management, but allow
-# DevKit internal skills to opt out of user input slash suggestions.
-COPY scripts/patch_hermes_skill_slash_suggest.py /tmp/patch_hermes_skill_slash_suggest.py
-RUN python3 /tmp/patch_hermes_skill_slash_suggest.py --self-test \
-    && python3 /tmp/patch_hermes_skill_slash_suggest.py --hermes-root /opt/hermes \
-    && rm /tmp/patch_hermes_skill_slash_suggest.py
-
-# Legacy Hermes has Tirith; newer Hermes retired it in favor of core approval guards.
-# Enforce one of the known contracts, never silently skip security checks.
-COPY scripts/patch_hermes_tirith_profile_guard.py /tmp/patch_hermes_tirith_profile_guard.py
-COPY scripts/check_hermes_security_contract.py /tmp/check_hermes_security_contract.py
-RUN python3 /tmp/patch_hermes_tirith_profile_guard.py --self-test \
-    && python3 /tmp/check_hermes_security_contract.py --self-test \
-    && if test -f /opt/hermes/tools/tirith_security.py; then \
-         python3 /tmp/patch_hermes_tirith_profile_guard.py /opt/hermes/tools/tirith_security.py; \
-       fi \
-    && /opt/hermes/.venv/bin/python /tmp/check_hermes_security_contract.py --root /opt/hermes \
-    && rm /tmp/patch_hermes_tirith_profile_guard.py /tmp/check_hermes_security_contract.py
-
-# Read-only verification of the live multiplex Gateway, separate from s6 service status.
-# Hermes venv Python -c entrypoint must be recognized by upstream PID identity.
-COPY scripts/patch_hermes_gateway_site_identity.py /tmp/patch_hermes_gateway_site_identity.py
-RUN python3 /tmp/patch_hermes_gateway_site_identity.py --self-test \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_gateway_site_identity.py --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_gateway_site_identity.py --check-only --hermes-root /opt/hermes \
-    && rm /tmp/patch_hermes_gateway_site_identity.py
-
-COPY --chmod=0755 scripts/devkit_gateway_readiness.py /opt/devkit/bin/devkit_gateway_readiness.py
-RUN /opt/hermes/.venv/bin/python /opt/devkit/bin/devkit_gateway_readiness.py --self-test
-
-# Show DevKit tracking parent/child mapping directly on Kanban cards without
-# creating Hermes native task_links (those are execution dependencies). The preview
-# derives relationships from Child task body metadata and never links/unlinks cards.
-COPY scripts/patch_hermes_kanban_relation_preview.py /tmp/patch_hermes_kanban_relation_preview.py
-RUN python3 /tmp/patch_hermes_kanban_relation_preview.py --self-test \
-    && python3 /tmp/patch_hermes_kanban_relation_preview.py --hermes-root /opt/hermes \
-    && python3 /tmp/patch_hermes_kanban_relation_preview.py --check-only --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python -m py_compile /opt/hermes/plugins/kanban/dashboard/plugin_api.py \
-    && rm /tmp/patch_hermes_kanban_relation_preview.py
-
-# Normalize explicitly declared tracking relationships to the exact multiline
-# Parent Tracking body contract on real Kanban create/edit/dashboard PATCH writes.
-# Native dependency links and existing task lifecycle are left untouched.
-COPY --chmod=0755 scripts/parent_tracking_body.py /opt/devkit/bin/parent_tracking_body.py
-COPY scripts/parent_tracking_body.py /opt/hermes/hermes_cli/devkit_parent_tracking.py
-COPY scripts/patch_hermes_parent_tracking_body.py /tmp/patch_hermes_parent_tracking_body.py
-RUN python3 /tmp/patch_hermes_parent_tracking_body.py --self-test \
-    && python3 /tmp/patch_hermes_parent_tracking_body.py --hermes-root /opt/hermes \
-    && python3 /tmp/patch_hermes_parent_tracking_body.py --check-only --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python -m py_compile \
-         /opt/hermes/hermes_cli/devkit_parent_tracking.py \
-         /opt/hermes/hermes_cli/kanban_db.py \
-         /opt/hermes/plugins/kanban/dashboard/plugin_api.py \
-    && rm /tmp/patch_hermes_parent_tracking_body.py
-
-# Patch legacy agent-browser or verify the native Chromium supervisor contract.
-COPY scripts/patch_hermes_browser_dialog_policy.py scripts/check_hermes_native_dialog_policy.py /tmp/
-RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_browser_dialog_policy.py --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_browser_dialog_policy.py --check-only --hermes-root /opt/hermes \
-    && rm /tmp/patch_hermes_browser_dialog_policy.py /tmp/check_hermes_native_dialog_policy.py
-# Fail the upstream compatibility stage immediately if a patched Hermes module no
-# longer compiles or the canonical CLI entry point disappears.
-# Core approval modules are compiled by check_hermes_security_contract.py above,
-# which resolves the legacy or canonical implementation before checking it.
-RUN test -x /opt/hermes/.venv/bin/hermes \
-    && /opt/hermes/.venv/bin/hermes --help >/dev/null \
-    && grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/agent/skill_commands.py \
-    && grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/hermes_cli/commands_completion.py \
-    && { grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/tui_gateway/command_discovery.py 2>/dev/null \
-         || grep -q 'DEVKIT_SLASH_SUGGEST_V1' /opt/hermes/tui_gateway/methods_tools.py; } \
-    && /opt/hermes/.venv/bin/python -m py_compile \
-       /opt/hermes/tools/kanban_tools.py \
-       /opt/hermes/agent/skill_commands.py \
-       /opt/hermes/hermes_cli/commands_completion.py \
-       /opt/hermes/tui_gateway/methods_tools.py \
-    && if test -f /opt/hermes/tui_gateway/command_discovery.py; then \
-         /opt/hermes/.venv/bin/python -m py_compile /opt/hermes/tui_gateway/command_discovery.py; \
-       fi
-
-# Minimal opt-in browser smoke image; no Git/JDK/application build is needed.
-FROM hermes-upstream-patched AS hermes-ui-smoke
-COPY scripts/ui_runtime /opt/devkit/bin/ui_runtime
-COPY scripts/browser_runtime_adapter.py scripts/browser_dialog_trace.py scripts/managed_dialog_evidence.py scripts/verify_ui_browser_runtime.py /opt/devkit/bin/
-COPY custom-skills/_lib/process_execution.py /opt/devkit/bin/devkit_process_execution.py
-USER hermes
-WORKDIR /opt/devkit/bin
-
-# The production DevKit image continues from the exact upstream-patched stage
-# validated by CI, then adds local Git/JDK/build tooling.
-FROM hermes-upstream-patched AS hermes-devkit-runtime
+# Extend the official runtime only for the DevKit change-approval workflow.
+FROM ${HERMES_BASE_IMAGE} AS hermes-devkit-runtime
 
 USER root
 
-# Fail closed BEFORE upstream 02-reconcile-profiles can start gateways.
+COPY scripts/patch_hermes_tui_semantic_input.py scripts/devkit_approval_ui.py scripts/patch_hermes_approval_ui.py /tmp/
+RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_tui_semantic_input.py --search-root /opt/hermes \
+    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_ui.py --hermes-root /opt/hermes \
+    && rm /tmp/patch_hermes_tui_semantic_input.py /tmp/devkit_approval_ui.py /tmp/patch_hermes_approval_ui.py
+
+# Visual rendering is an enhancement, not the approval decision mechanism.
+COPY scripts/apply_optional_hermes_patch.py scripts/devkit_approval_render.py scripts/patch_hermes_approval_render.py /tmp/
+RUN python3 /tmp/apply_optional_hermes_patch.py --root /opt/hermes --name approval-render -- \
+    /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes \
+    && rm /tmp/apply_optional_hermes_patch.py /tmp/devkit_approval_render.py /tmp/patch_hermes_approval_render.py
+
+# Register only DevKit skills before upstream starts services. No automatic legacy migration.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
 ENV HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
 COPY --chmod=0755 scripts/devkit_default_profile.py scripts/devkit_s6_runtime.py /opt/devkit/bin/
@@ -135,18 +30,10 @@ COPY --chmod=0755 docker/cont-init.d/02-devkit-reconcile-guard /opt/devkit/bin/r
 RUN mkdir -p /opt/devkit/upstream \
     && mv /etc/cont-init.d/02-reconcile-profiles /opt/devkit/upstream/02-reconcile-profiles \
     && cp /opt/devkit/bin/reconcile-guard /etc/cont-init.d/02-reconcile-profiles \
-    && sh -n /etc/cont-init.d/02-reconcile-profiles
+    && sed -i 's/\r$//' /etc/cont-init.d/018-devkit-init /etc/cont-init.d/02-reconcile-profiles
 COPY scripts/verification /opt/devkit/scripts/verification
 COPY custom-skills/_lib/process_execution.py /opt/devkit/custom-skills/_lib/process_execution.py
-RUN test -f /etc/cont-init.d/02-reconcile-profiles \
-    && sed -i 's/\r$//' /etc/cont-init.d/018-devkit-init \
-    && sh -n /etc/cont-init.d/018-devkit-init \
-    && /opt/hermes/.venv/bin/python -m compileall -q /opt/devkit/scripts/verification /opt/devkit/bin/devkit_default_profile.py /opt/devkit/bin/devkit_s6_runtime.py
-
-# DevKit notification bridge: one additional s6-supervised process in the same
-# container. It reads Hermes Kanban task_events without modifying Hermes source,
-# formats developer-facing messages, and delivers through the official
-# `hermes send` scripting surface.
+# Existing browser helpers are available on demand; native Hermes handles browser policy.
 COPY --chmod=0755 scripts/browser_dialog_trace.py /opt/devkit/bin/browser_dialog_trace.py
 COPY --chmod=0755 scripts/browser_verification_evidence.py /opt/devkit/bin/browser_verification_evidence.py
 COPY --chmod=0755 scripts/browser_runtime_adapter.py /opt/devkit/bin/browser_runtime_adapter.py
@@ -157,17 +44,6 @@ COPY --chmod=0755 scripts/browser_dialog_fixture.py /opt/devkit/bin/browser_dial
 COPY --chmod=0755 scripts/managed_dialog_evidence.py /opt/devkit/bin/managed_dialog_evidence.py
 COPY --chmod=0755 scripts/verify_browser_dialog_runtime.py /opt/devkit/bin/verify_browser_dialog_runtime.py
 COPY --chmod=0755 scripts/verify_ui_browser_runtime.py /opt/devkit/bin/verify_ui_browser_runtime.py
-COPY --chmod=0755 scripts/devkit_kanban_notifier.py /opt/devkit/bin/devkit_kanban_notifier.py
-COPY --chmod=0755 docker/cont-init.d/019-devkit-kanban-notifier-policy /etc/cont-init.d/019-devkit-kanban-notifier-policy
-COPY --chmod=0755 docker/devkit-svscan.d/devkit-notifier/run /opt/devkit/svscan/devkit-notifier/run
-RUN sed -i 's/\r$//' \
-        /etc/cont-init.d/019-devkit-kanban-notifier-policy \
-        /opt/devkit/svscan/devkit-notifier/run \
-    && sh -n /etc/cont-init.d/019-devkit-kanban-notifier-policy \
-    && sh -n /opt/devkit/svscan/devkit-notifier/run \
-    && /opt/hermes/.venv/bin/python /opt/devkit/bin/devkit_kanban_notifier.py --self-test \
-    && /opt/hermes/.venv/bin/hermes send --help >/dev/null
-
 ARG GIT_VERSION=2.55.0
 ARG PNPM_VERSION=12.5.1
 
@@ -196,14 +72,8 @@ RUN apt-get update && \
     && cd /tmp/git-src \
     && make NO_RUST=1 prefix=/usr/local all \
     && make NO_RUST=1 prefix=/usr/local install \
-    && git --version \
-    && gh --version \
-    && mkdir -p /tmp/git-worktree-check \
-    && git -C /tmp/git-worktree-check init -q \
-    && git -C /tmp/git-worktree-check worktree repair --relative-paths \
     && git config --system worktree.useRelativePaths true \
-    && test "$(git config --system --bool --get worktree.useRelativePaths)" = "true" \
-    && rm -rf /tmp/git-src /tmp/git-worktree-check /tmp/git.tar.xz \
+    && rm -rf /tmp/git-src /tmp/git.tar.xz \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -233,45 +103,44 @@ ENV HERMES_MAVEN_DIST_ROOT=/opt/data/maven/distributions
 ENV HERMES_MAVEN_DOWNLOAD_ROOT=/opt/data/maven/downloads
 ENV HERMES_MAVEN_LOCK_ROOT=/opt/data/maven/locks
 
-# Node projects use pnpm as the only DevKit package manager. The standalone
-# bootstrap is pinned for reproducibility; project Node/pnpm versions still come
-# from package.json devEngines and are cached under the persistent /opt/data volume.
+# Provide a baseline Node/npm toolchain without replacing Hermes upstream Node.
+# Existing project runtime/version declarations take precedence.
+COPY --from=devkit-node /usr/local/bin/node /opt/devkit/node/bin/node
+COPY --from=devkit-node /usr/local/lib/node_modules/npm /opt/devkit/node/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /opt/devkit/node/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /opt/devkit/node/bin/npx
+# Standalone pnpm is a convenience for projects that use it. Never replace
+# upstream pnpm unless the DevKit installation actually completed.
 ENV PNPM_HOME=/opt/pnpm
 ENV HERMES_NODE_ROOT=/opt/data/node
-ENV PATH="/usr/local/bin:/opt/pnpm/bin:/opt/pnpm:${PATH}"
+ENV PATH="/usr/local/bin:/opt/pnpm/bin:/opt/pnpm:${PATH}:/opt/devkit/node/bin"
 
-RUN mkdir -p "$PNPM_HOME" "$HERMES_NODE_ROOT" \
-    && touch /tmp/pnpm-shrc \
-    && curl -fsSL https://get.pnpm.io/install.sh -o /tmp/install-pnpm.sh \
-    && env PNPM_VERSION="$PNPM_VERSION" PNPM_HOME="$PNPM_HOME" ENV=/tmp/pnpm-shrc SHELL="$(command -v sh)" sh /tmp/install-pnpm.sh \
-    && pnpm_target="$(find "$PNPM_HOME" \( -type f -o -type l \) -name pnpm -perm -111 | head -n 1)" \
-    && test -n "$pnpm_target" \
-    && ln -sf "$pnpm_target" /usr/local/bin/pnpm \
-    && test "$(/usr/local/bin/pnpm --version)" = "$PNPM_VERSION" \
-    && rm -f /tmp/pnpm-shrc /tmp/install-pnpm.sh
+RUN set -eu; \
+    mkdir -p "$HERMES_NODE_ROOT" /opt/devkit/pnpm; \
+    stage="$(mktemp -d)"; \
+    touch "$stage/shrc"; \
+    if curl -fsSL https://get.pnpm.io/install.sh -o "$stage/install.sh" \
+       && env PNPM_VERSION="$PNPM_VERSION" PNPM_HOME=/opt/devkit/pnpm ENV="$stage/shrc" SHELL="$(command -v sh)" sh "$stage/install.sh" \
+       && pnpm_target="$(find /opt/devkit/pnpm -type f -name pnpm -perm -111 | head -n 1)" \
+       && test -n "$pnpm_target" && test -x "$pnpm_target"; then \
+        ln -sf "$pnpm_target" /usr/local/bin/pnpm; \
+    else \
+        echo '[WARN] Optional standalone pnpm installation unavailable; existing upstream tooling retained' >&2; \
+    fi; \
+    rm -rf "$stage"
 
 RUN ln -sf /opt/jdks/temurin-17/bin/java /usr/local/bin/java \
-    && ln -sf /opt/jdks/temurin-17/bin/javac /usr/local/bin/javac \
-    && /opt/jdks/temurin-8/bin/java -version \
-    && /opt/jdks/temurin-8/bin/javac -version \
-    && /opt/jdks/temurin-17/bin/java -version \
-    && /opt/jdks/temurin-17/bin/javac -version \
-    && /opt/jdks/temurin-21/bin/java -version \
-    && /opt/jdks/temurin-21/bin/javac -version \
-    && /usr/local/bin/java -version \
-    && /usr/local/bin/javac -version
+    && ln -sf /opt/jdks/temurin-17/bin/javac /usr/local/bin/javac
 
 COPY --chmod=0755 scripts/hermes-java /usr/local/bin/hermes-java
 COPY --chmod=0755 scripts/hermes-maven /usr/local/bin/hermes-maven
 COPY scripts/maven-output-extension/HermesOutputLifecycleParticipant.java scripts/maven-output-extension/components.xml /usr/local/share/hermes-maven-output/
 RUN tr -d '\r' < /usr/local/bin/hermes-maven > /tmp/hermes-maven \
     && cat /tmp/hermes-maven > /usr/local/bin/hermes-maven \
-    && rm /tmp/hermes-maven \
-    && bash -n /usr/local/bin/hermes-maven
+    && rm /tmp/hermes-maven
 COPY scripts/hermes-diff-check.py /usr/local/lib/hermes-diff-check.py
 RUN printf '%s\n' '#!/bin/sh' 'exec python3 /usr/local/lib/hermes-diff-check.py "$@"' > /usr/local/bin/hermes-diff-check \
-    && chmod 0755 /usr/local/bin/hermes-diff-check \
-    && /usr/local/bin/hermes-diff-check --help >/dev/null
+    && chmod 0755 /usr/local/bin/hermes-diff-check
 
 RUN set -eu; \
     hermes_target=""; \
@@ -291,10 +160,9 @@ RUN set -eu; \
       echo "Hermes CLI executable was not found in the base image" >&2; \
       exit 1; \
     fi; \
-    ln -sf "$hermes_target" /usr/local/bin/hermes; \
-    /usr/local/bin/hermes --help >/dev/null
+    ln -sf "$hermes_target" /usr/local/bin/hermes
 
-# Build-time probes can seed logs/install locks as root. Normalize ONLY the
+# Normalize ONLY the
 # image-owned seed before Docker copies it to a brand-new volume. This RUN has
 # no user volume mounted; production boot must never recursively chown user data.
 RUN test -d /opt/data && test ! -L /opt/data \

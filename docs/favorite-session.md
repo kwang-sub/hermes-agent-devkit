@@ -77,7 +77,6 @@ python3 "$SKILL/scripts/favorite_session.py" remove --session-id '20261117_10150
 ```bash
 python3 custom-skills/core/dev-favorite-session/tests/test_favorite_session.py
 # DevKit 전체 검증(실제 소스 checkout에서)
-bash scripts/verify.sh
 ```
 
 단위 테스트는 Hermes 저장소를 직접 수정하지 않는다. 하지만 네이티브 CLI 버전/런타임 연동, TUI에서 실제 `clarify` 표시, 등록된 세션 선택, 삭제 재확인, 업데이트 후 보존은 별도 실행 환경 수동 검증 대상이다.

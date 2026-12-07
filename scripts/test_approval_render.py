@@ -47,18 +47,4 @@ class ApprovalRenderContractTests(unittest.TestCase):
         for forbidden in ('#FFFFFF','get_color(',"Panel(",'approve=True','write_text','conversation_history.append'):
             self.assertNotIn(forbidden,source)
 
-    def test_policy_keeps_two_chapters_and_real_choice_ui(self):
-        skill=(ROOT/'custom-skills/core/dev-session/SKILL.md').read_text()
-        for term in ('하나의 일반 assistant Markdown 메시지','기존 Hermes 답변 렌더러','clarify','devkit_approval','approval.approved=true'):
-            self.assertIn(term,skill)
-        self.assertIn('기존 native Clarify UI',skill)
-
-    def test_image_installs_and_verifies_native_renderer(self):
-        docker=(ROOT/'Dockerfile').read_text()
-        for term in ('patch_hermes_approval_render.py --hermes-root /opt/hermes',
-                     'patch_hermes_approval_render.py --hermes-root /opt/hermes --check-only',
-                     'check_hermes_approval_render.py --hermes-root /opt/hermes'):
-            self.assertIn(term,docker)
-
-
 if __name__=='__main__':unittest.main()

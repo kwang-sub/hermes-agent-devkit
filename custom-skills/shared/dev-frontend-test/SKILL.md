@@ -234,7 +234,7 @@ PACKAGE_BUILD
 → dependency/build config/lockfile/bundler/framework build-time behavior/deploy artifact 또는 명시적 AC가 있을 때만 build
 ```
 
-일반 `.ts/.tsx` source 수정에서 `pnpm run build`를 기본 final gate로 실행하지 않는다.
+일반 `.ts/.tsx` source 수정에서 프로젝트의 build script를 기본 final gate로 실행하지 않는다.
 
 - affected spec/story/page부터 확인한다.
 - 여러 test를 runner가 지원하면 한 invocation으로 묶는다.
@@ -242,105 +242,20 @@ PACKAGE_BUILD
 - 전체 suite/build/e2e는 Task/risk/AC에서 필요할 때 implementation stable 이후 실행한다.
 - visual conformance와 visual regression이 목적이 다르다면 결과도 별도로 기록한다.
 
-## Frontend Verification Environment Gate
+## Frontend 실행 환경
 
-test/lint/typecheck/build를 선택하기 전에 반드시 환경 Gate evidence를 확보한다.
+실제 test/lint/typecheck/build를 수행할 때 기존 package.json scripts, package manager 및 Node runtime을 확인한다. npm, pnpm, Yarn, Bun을 프로젝트의 기존 기준에 따라 사용한다. DevKit 전용 devEngines/lockfile 선언이 없어도 실행 가능한 검증을 수행한다.
 
-```bash
-python3 /opt/custom-skills/shared/dev-node-dependencies/scripts/node_environment_gate.py \
-  --workspace "<Task Workspace>" \
-  [--cwd "<package root relative to workspace>"]
-```
+Windows bind mount의 node_modules와 생성물을 보호하기 위해 Linux 격리 경로를 권장한다. 이미 안전한 Linux-native workspace에서는 기존 명령을 직접 실행할 수 있다. 필요한 경우 dev-node-dependencies의 환경 진단, node_workspace.py 및 node_runtime.py를 선택한다. 의존성 복원은 프로젝트의 원래 명령과 보안 정책을 유지한다.
 
-`FRONTEND_ENVIRONMENT_GATE=BLOCKED`이면 `SOURCE_VERIFICATION_POLICY=FORBIDDEN`을 evidence로 남기고 모든 canonical verification을 `NOT_RUN`으로 처리한 뒤 즉시 BLOCK한다. source worktree에서 `npm test`, `npm run build`, `npx`, `next build`, `tsc`, 직접 `pnpm run`을 실행해 우회하지 않는다. host/source `.next` 권한 정비나 stale generated type 삭제를 canonical 해결책으로 사용하지 않는다.
+기존 script 중 변경에 필요한 최소 검증을 선택한다. 예: npm run typecheck, pnpm run test, yarn test, bun run test. 사용할 수 없는 도구 때문에 수행하지 못한 검증은 NOT_RUN과 원인을 보고한다. 실제 실패를 PASS로 처리하지 않는다.
 
-## Hermes Node Runtime Isolation
+## 브라우저 검증
 
-Hermes Agent DevKit의 Node package manager는 pnpm으로 고정한다. Node/pnpm 버전은 별도 Hermes 파일이 아니라 프로젝트 `package.json`의 `devEngines.runtime` / `devEngines.packageManager`를 사용한다.
+관련 사용자 동작이나 시각 검증이 실제 범위일 때만 수행한다. 기존 Playwright/Cypress/Storybook runner 또는 Hermes 공식 브라우저 도구를 선택한다. 필요할 경우 `references/browser-verification.md`와 기존 진단 helper를 참고한다. 새 브라우저 Provider, 별도 공통 fixture, 증적 schema나 전체 dialog 검사를 필수로 요구하지 않는다.
 
-Windows bind-mounted source에서 frontend 검증을 직접 실행하지 않는다. `node_runtime.py`가 package source를 `/opt/data/node/workspaces/.../source`로 동기화한 뒤 Linux 격리 workspace에서 test/lint/typecheck/build를 실행한다. 내부 상태가 root/다른 UID 소유이면 권한을 자동 보정하며 계속하지 않고 환경 blocker로 중단한다.
+브라우저 환경 실패는 해당 검증의 NOT_RUN/실패로 보고하며 다른 가능한 작업을 차단하지 않는다. 기존 사용자 탭이나 입력 데이터를 무단 변경하지 않고 실제 승인/거절과 결과를 확인한다.
 
-```bash
-python3 /opt/custom-skills/shared/dev-node-dependencies/scripts/node_runtime.py \
-  --workspace "<Task Workspace>" \
-  [--cwd "<package root relative to workspace>"] \
-  -- pnpm run <script>
-```
+## 결과 보고
 
-예:
-
-```bash
-python3 /opt/custom-skills/shared/dev-node-dependencies/scripts/node_runtime.py \
-  --workspace "$WORKSPACE" \
-  --cwd "chagok-frontend" \
-  -- pnpm run typecheck
-
-python3 /opt/custom-skills/shared/dev-node-dependencies/scripts/node_runtime.py \
-  --workspace "$WORKSPACE" \
-  --cwd "chagok-frontend" \
-  -- pnpm run build
-```
-
-runtime helper 계약:
-
-```text
-package source             → Linux isolated workspace로 sync
-host node_modules/.next    → sync 제외
-host *.tsbuildinfo         → sync 제외
-isolated node_modules      → dependency fingerprint 동일 시에만 재사용
-package/lock/build-policy fingerprint 변경 → 기존 isolated node_modules 폐기 + frozen restore
-isolated framework output  → 검증 시작마다 초기화
-pnpm home/store            → /opt/data/node
-동일 Task workspace 명령    → workspace lock으로 직렬화
-Node runtime               → package.json devEngines.runtime
-pnpm version               → package.json devEngines.packageManager
-```
-
-따라서 Windows에서 같은 worktree의 `next dev`가 실행 중이어도 host `.next/dev/types`와 Hermes `.next/types`가 하나의 TypeScript program에 섞이지 않는다. Next.js `distDir` 같은 프로젝트 전용 우회 설정은 필요하지 않다.
-
-isolated `node_modules`가 아직 준비되지 않았거나 dependency fingerprint가 바뀌었다면 `dev-node-dependencies` preflight가 반환한 `RESTORE_WORKDIR`에서 exact `pnpm install --frozen-lockfile`을 Tirith actual guard를 거쳐 실행한다. `ERR_PNPM_IGNORED_BUILDS`이면 테스트 실패로 오분류하지 않고 pnpm build-policy review로 전환한다. 사용자 승인 후 `pnpm-workspace.yaml > allowBuilds`에 exact package/version을 기록하고 restore를 다시 수행한다. 성공 후 `RESTORE_MARK_COMMAND`를 실행해 현재 `package.json + pnpm-lock.yaml + pnpm-workspace.yaml` fingerprint를 기록한 뒤 검증한다.
-
-dependency 추가는 source package root에서 exact `pnpm add --lockfile-only ...`를 수행해 `package.json`과 `pnpm-lock.yaml`만 갱신한다. 실제 dependency tree는 isolated workspace의 frozen restore가 소유한다.
-
-## Browser Capability Gate / evidence
-
-Browser-dependent AC가 있으면 `references/browser-verification.md`의 Browser Verification Contract V1을 따른다.
-기존 프로젝트 runner와 승인된 Verification Provider를 우선한다. 필요한 capability만 사전 확인하고,
-환경 차단은 AC `NOT_RUN`과 별도 실행 상태로 기록한다. 동일 provider/capability/signature의 반복 실패는
-새 근거 없이 제품 구현 단계를 반복 실행하지 않는다. A~E 격리 진단 PASS는 제품 화면의 PASS가 아니다.
-실제 browser_exec 응답 경로, 사용자 활성화, beforeunload dismiss 및 데이터 보존을 구분하여 검증한다.
-브라우저 증적 파일은 `scripts/browser_verification_evidence.py`로 검증하며, 필수 AC 미확인 상태로
-자체 검토 단계 인계하거나 기존 TRIAGE를 자동 해제하지 않는다.
-
-## Handoff
-
-```text
-Skill: dev-frontend-test
-Detected test/catalog stack
-Verification Modes
-Verification Level: STATIC_COMPILE | TARGETED_TEST | PACKAGE_BUILD
-Verification Escalation Reason: <NONE | evidence>
-Project Verification Source: TASK_APPROVED | PROJECT_SCRIPT | CI | BUILD_TOOL_DEFAULT
-View Strategy: SHARED | RESPONSIVE | HYBRID | SPLIT_VIEW | N/A
-Desktop/Mobile Verification Matrix
-Affected tests/stories/pages
-Commands / Results
-Frontend Environment Gate: PASS | BLOCKED
-Environment Blocker Class: NONE | PROJECT_TOOLCHAIN_MIGRATION_REQUIRED | PNPM_BUILD_POLICY_REVIEW_REQUIRED | PNPM_BUILD_POLICY_UNSAFE | PNPM_BUILD_POLICY_SCOPE_TOO_BROAD | DEVKIT_RUNTIME_CAPABILITY_MISSING | PROJECT_STRUCTURE_INVALID
-pnpm Build Policy: PASS | REVIEW_REQUIRED | BLOCKED
-pnpm Build Policy File: <pnpm-workspace.yaml | NOT_PRESENT>
-Source Verification Fallback: FORBIDDEN
-Node Runtime Isolation: PASS | NOT_REQUIRED | BLOCKED
-Node Runtime Cache Root: /opt/data/node | NOT_REQUIRED
-Node Workspace Lock: PASS | NOT_REQUIRED | BLOCKED
-Storybook Catalog: UPDATED | NOT_REQUIRED | NOT_AVAILABLE
-Design Conformance: PASS | MANUAL_PASS | FAIL | NOT_RUN | NOT_REQUIRED
-Visual Regression: PASS | FAIL | NOT_RUN | NOT_REQUIRED
-Human Visual Review: PASS | NOT_RUN | NOT_REQUIRED
-Full suite: PASS | NOT_REQUIRED | FAIL_...
-Browser Capability Gate: PASS | BLOCKED | NOT_REQUIRED
-Browser Execution Status: PASS | FAIL | BLOCKED_ENV | UNSUPPORTED | INCONCLUSIVE | NOT_RUN
-Browser Capability Evidence: <validated JSON path | NONE>
-Required AC Outstanding: <AC IDs | NONE>
-Residual risk
-```
+실제 검증한 동작/화면, 명령과 결과, 필요하면 캡처, 미실행 사유를 간단히 남긴다. 결과 확인에 필요하지 않은 별도 handoff 형식이나 반복 검사를 강제하지 않는다.
