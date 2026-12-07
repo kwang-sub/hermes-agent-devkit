@@ -21,6 +21,10 @@ $global:FixtureMounts=@(
     [pscustomobject]@{Type='bind';Source='D:/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'},
     [pscustomobject]@{Type='bind';Source='E:/outside';Destination='/outside';RW=$false;Propagation='rprivate'}
 )
+$global:FixtureDevKitBinds=@(
+    @{Destination='/opt/custom-skills'; Before='D:\workspace\hermes-agent-devkit\custom-skills'; After='/run/desktop/mnt/host/d/workspace/hermes-agent-devkit/custom-skills'},
+    @{Destination='/opt/data/shared'; Before='D:\workspace\hermes-agent-devkit\shared'; After='/run/desktop/mnt/host/d/workspace/hermes-agent-devkit/shared'}
+)
 $global:FixtureRoot=$Root
 function global:Assert-FixtureBeforeEvidence {
     if ($global:FixtureMode -like 'history-unavailable*') { return }
@@ -47,7 +51,13 @@ function global:docker {
             $Mounts=@([pscustomobject]@{Type='volume';Name='wrong-volume';Source='/wrong';Destination='/opt/data';RW=$true;Propagation=''})+$Mounts[1..2]
         }
         if ($global:FixtureMode -eq 'mount-case-mismatch' -and $global:FixtureRecreated) {
-            $Mounts=@($Mounts[0],[pscustomobject]@{Type='bind';Source='d:/workspace';Destination='/workspace';RW=$true;Propagation='rprivate'},$Mounts[2])
+            $Mounts=@($Mounts[0],[pscustomobject]@{Type='bind';Source='/run/desktop/mnt/host/d/Workspace';Destination='/workspace';RW=$true;Propagation='rprivate'},$Mounts[2])
+        }
+        if ($global:FixtureMode -eq 'desktop-bind-aliases') {
+            foreach ($Bind in $global:FixtureDevKitBinds) {
+                $Source=if ($global:FixtureRecreated) { $Bind.After } else { $Bind.Before }
+                $Mounts+=[pscustomobject]@{Type='bind';Source=$Source;Destination=$Bind.Destination;RW=$false;Propagation='rprivate'}
+            }
         }
         $Id=if ($global:FixtureRecreated) {'fixture-after'} else {'fixture-before'}
         $Image=if ($global:FixtureRecreated) {$global:FixtureNewDigest} else {$global:FixtureLegacyDigest}
@@ -152,6 +162,20 @@ try {
         throw 'Obsolete container image was queried despite a usable tagged image'
     }
     if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 2) { throw 'Unexpected container inspection count' }
+    [void](Run-Fixture 'desktop-bind-aliases' $false)
+    $Before=Read-FixtureEvidence 'before'
+    $After=Read-FixtureEvidence 'after'
+    if (-not $After.comparison.matches -or $Before.signature -cne $After.signature -or
+        $After.comparison.before_only.Count -ne 0 -or $After.comparison.after_only.Count -ne 0) {
+        throw 'Docker Desktop bind aliases produced a mount difference'
+    }
+    foreach ($Bind in $global:FixtureDevKitBinds) {
+        $Old=@($Before.mounts | Where-Object { $_.Destination -ceq $Bind.Destination })
+        $New=@($After.mounts | Where-Object { $_.Destination -ceq $Bind.Destination })
+        if ($Old.Count -ne 1 -or $New.Count -ne 1 -or
+            $Old[0].Source -cne $Bind.Before -or $New[0].Source -cne $Bind.After -or
+            $Old[0].RW -or $New[0].RW) { throw "Lost original read-only bind evidence for $($Bind.Destination)" }
+    }
     [void](Run-Fixture 'boot-fail' $true)
     if (@(Get-ChildItem -LiteralPath $FirstHistory -Filter '*.json' -Recurse -File).Count -ne 2) { throw 'Another updater run removed previous history' }
     foreach ($Mode in @('legacy-config','build-fail','dirty','image-missing-after-build')) {
@@ -175,8 +199,9 @@ try {
     $After=Read-FixtureEvidence 'after'
     if ($After.comparison.matches -or
         $After.comparison.before_only -cnotcontains 'bind|D:/workspace|/workspace|True|rprivate' -or
-        $After.comparison.after_only -cnotcontains 'bind|d:/workspace|/workspace|True|rprivate') {
-        throw 'Updater history hid a case-only mismatch'
+        $After.comparison.after_only -cnotcontains 'bind|D:/Workspace|/workspace|True|rprivate' -or
+        $global:FixtureCaughtMessage -notlike 'Mount identity changed after recreation.*') {
+        throw 'Updater did not report a directory case change across bind source formats'
     }
     [void](Run-Fixture 'history-unavailable' $false)
     [void](Run-Fixture 'history-unavailable-mismatch' $true)
