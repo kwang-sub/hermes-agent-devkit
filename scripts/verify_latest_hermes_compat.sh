@@ -9,7 +9,7 @@ BUILT=0
 cleanup() { if [ "$BUILT" = 1 ]; then docker image rm "$IMAGE_NAME" >/dev/null 2>&1 || true; fi; }
 trap cleanup EXIT
 # The full runtime inherits the exact patched upstream stage. Pull latest only once.
-docker build --pull --build-arg "HERMES_BASE_IMAGE=$BASE_IMAGE" --target hermes-devkit-runtime --tag "$IMAGE_NAME" .
+docker build --pull --build-arg "HERMES_BASE_IMAGE=$BASE_IMAGE" --build-arg DEVKIT_STRICT_OPTIONAL_PATCHES=1 --target hermes-devkit-runtime --tag "$IMAGE_NAME" .
 BUILT=1
 docker run --rm --entrypoint /bin/sh \
     --mount "type=bind,source=$REPO_ROOT/custom-skills,target=/opt/custom-skills,readonly" \

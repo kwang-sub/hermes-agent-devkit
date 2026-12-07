@@ -10,6 +10,8 @@ FROM node:22-bookworm-slim AS devkit-node
 FROM ${HERMES_BASE_IMAGE} AS hermes-upstream-patched
 
 USER root
+ARG DEVKIT_STRICT_OPTIONAL_PATCHES=0
+COPY scripts/apply_optional_hermes_patch.py /tmp/apply_optional_hermes_patch.py
 
 # Keep reasoning dim while making user-input surfaces visually distinct: cyan for
 # Clarify interaction and green for the recommended choice / recommendation label.
@@ -28,9 +30,10 @@ RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_ui.py --hermes-root 
 
 # Approval briefs use the same native assistant renderer as normal replies.
 COPY scripts/devkit_approval_render.py scripts/patch_hermes_approval_render.py scripts/check_hermes_approval_render.py /tmp/
-RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes --check-only \
-    && /opt/hermes/.venv/bin/python /tmp/check_hermes_approval_render.py --hermes-root /opt/hermes \
+RUN python3 /tmp/apply_optional_hermes_patch.py --root /opt/hermes --name approval-render --strict "${DEVKIT_STRICT_OPTIONAL_PATCHES}" -- /bin/sh -ec '\
+    /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes && \
+    /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_render.py --hermes-root /opt/hermes --check-only && \
+    /opt/hermes/.venv/bin/python /tmp/check_hermes_approval_render.py --hermes-root /opt/hermes' \
     && rm /tmp/devkit_approval_render.py /tmp/patch_hermes_approval_render.py /tmp/check_hermes_approval_render.py
 
 # Keep every skill directly invokable and visible to runtime/management, but allow
@@ -62,10 +65,11 @@ COPY --chmod=0755 scripts/devkit_gateway_readiness.py /opt/devkit/bin/devkit_gat
 # creating Hermes native task_links (those are execution dependencies). The preview
 # derives relationships from Child task body metadata and never links/unlinks cards.
 COPY scripts/patch_hermes_kanban_relation_preview.py /tmp/patch_hermes_kanban_relation_preview.py
-RUN python3 /tmp/patch_hermes_kanban_relation_preview.py --hermes-root /opt/hermes \
-    && python3 /tmp/patch_hermes_kanban_relation_preview.py --check-only --hermes-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python -m py_compile /opt/hermes/plugins/kanban/dashboard/plugin_api.py \
-    && rm /tmp/patch_hermes_kanban_relation_preview.py
+RUN python3 /tmp/apply_optional_hermes_patch.py --root /opt/hermes --name kanban-preview --strict "${DEVKIT_STRICT_OPTIONAL_PATCHES}" -- /bin/sh -ec '\
+    python3 /tmp/patch_hermes_kanban_relation_preview.py --hermes-root /opt/hermes && \
+    python3 /tmp/patch_hermes_kanban_relation_preview.py --check-only --hermes-root /opt/hermes && \
+    /opt/hermes/.venv/bin/python -c "import ast; ast.parse(open(\"/opt/hermes/plugins/kanban/dashboard/plugin_api.py\").read())"' \
+    && rm /tmp/patch_hermes_kanban_relation_preview.py /tmp/apply_optional_hermes_patch.py
 
 # Normalize explicitly declared tracking relationships to the exact multiline
 # Parent Tracking body contract on real Kanban create/edit/dashboard PATCH writes.

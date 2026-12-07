@@ -162,3 +162,5 @@ CI는 PR 및 dev 기준으로 Linux 회귀와 Windows updater 안전성 검증�
 Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm 및 pnpm을 제공하고 Yarn/Bun은 해당 runtime이 있을 때 사용한다. DevKit을 위한 lockfile migration은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 
 상세 전환 경계는 `docs/devkit-migration.md`, 검증 이동 내역은 `docs/validation-history.md`를 참고한다.
+
+선택적 승인 메시지 렌더링과 Kanban 관계 미리보기 patch는 upstream 호환 실패 시 원본 파일을 복원하고 경고한다. 최신 Hermes 호환 CI는 `DEVKIT_STRICT_OPTIONAL_PATCHES=1`로 이 실패도 감지한다. 실제 승인 처리·보안 guard·Gateway/부팅 안전성 검사는 선택적 patch로 처리하지 않는다.
