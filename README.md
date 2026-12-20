@@ -12,9 +12,9 @@ Windows 11 + Docker Desktop에서 Hermes **default 프로필의 직접 개발**�
 
 ## 유지되는 기능
 
-Java/Kotlin/Spring/JPA, TypeScript/React/Next.js, API·DBML·DB migration·SQL·성능·인프라·화면 검증을 필요한 때에만 로드한다. 기존 프로젝트 패턴·버전·의존성·테스트 프레임워크를 우선한다. 모든 작업에 UI 검증이나 package build를 강제하지 않는다.
+Java/Kotlin/Spring/JPA, TypeScript/React/Next.js, API·DBML·DB 마이그레이션·SQL·성능·인프라·화면 검증을 필요한 때에만 로드한다. 기존 프로젝트 패턴·버전·의존성·테스트 프레임워크를 우선한다. 모든 작업에 UI 검증이나 package 빌드를 강제하지 않는다.
 
-JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐시/산출물 격리, 실행 timeout·자식 프로세스 종료·유효한 PASS 증거 재사용, 영어 코드 로그·Secret 보호 규칙을 유지한다. 자체 검토는 독립 Reviewer 승인과 다르다.
+JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐시/산출물 격리, 실행 제한 시간·자식 프로세스 종료·유효한 PASS 증거 재사용, 영어 코드 로그·비밀 정보 보호 규칙을 유지한다. 자체 검토는 독립 Reviewer 승인과 다르다.
 
 전체 DevKit 스킬은 [작업 분야별 목록](custom-skills/README.md)에서 볼 수 있다. Hermes 대화창에서 `/dev`를 입력하면 다음 DevKit 스킬이 자동완성 후보에 표시된다. 같은 작업을 자연어로 요청해도 된다.
 
@@ -90,7 +90,7 @@ docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-de
 ```text
 Git fast-forward (로컬 수정 보존)
 → 기존 마운트 확인 및 보존 override
-→ Docker 이미지 build --pull
+→ Docker 이미지 빌드(`--pull`)
 → 기존 설정 읽기 전용 확인 (1회)
 → docker compose up --wait (기동 확인)
 → 마운트 동일성 확인
@@ -98,7 +98,7 @@ Git fast-forward (로컬 수정 보존)
 
 빌드나 기존 설정 확인이 실패하면 실행 중인 컨테이너를 교체하지 않는다. 새 이미지가 준비되기 전에는 컨테이너를 정지하지 않는다. `-ForceRebuild`는 이미지 빌드 캐시를 사용하지 않는다. 기존 `-SkipVerify` 등 호환 인수로 데이터 보호를 생략할 수 없다. GitHub 인증, JDK/pnpm 버전 검사, 기능별 검증은 업데이트에서 실행하지 않는다.
 
-`/opt/data`의 named volume/host bind, Windows Workspace/Temp, 외부 read-only mount 및 사용자 마운트는 기존 식별자와 권한을 보존한다. 알 수 없는 mount 유형, 중복 대상 또는 실제 Workspace 불일치는 자동 변경하지 않는다.
+`/opt/data`의 named volume/host bind, Windows Workspace/Temp, 외부 읽기 전용 마운트 및 사용자 마운트는 기존 식별자와 권한을 보존한다. 알 수 없는 마운트 유형, 중복 대상 또는 실제 Workspace 불일치는 자동 변경하지 않는다.
 
 기존 Orchestrator/Coder/Reviewer 프로필과 미완료 이관 기록은 자동으로 이동하지 않는다. 과거 환경에서 처음 전환하는 경우에만 [수동 이관 안내](docs/devkit-migration.md)를 따른다.
 
@@ -114,7 +114,7 @@ Git fast-forward (로컬 수정 보존)
 
 - 모델·OAuth·메모리·세션·Kanban DB·프로젝트 파일·기존 알림 기록은 삭제하지 않는다.
 - 기본 스킬 등록만 기존 설정에 반영한다. 변경 전 설정은 private backup에 보관한다.
-- 이전 역할 프로필 archive와 backup, migration journal은 그대로 유지한다.
+- 이전 역할 프로필 archive와 backup, 마이그레이션 journal은 그대로 유지한다.
 - 오류가 발생해도 반복 재생성하거나 데이터를 삭제하지 않는다. `docker compose logs`와 마운트 이력을 확인한다.
 
 이전 역할을 명시적으로 이관할 때는 `docs/devkit-migration.md`를 사용한다. 일상 업데이트에 이관 명령은 필요하지 않다.
@@ -137,7 +137,7 @@ gh auth login --hostname github.com --git-protocol https --web
 
 ## Hermes 공식 기능
 
-Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 dispatcher 비활성화만 유지한다. DevKit 자동완성 필터는 마운트된 `custom-skills/<카테고리>/` 아래의 DevKit 스킬만 대상으로 한다. 공식 스킬과 다른 경로에 설치한 스킬은 Hermes의 기존 표시·호출 규칙을 따른다. 새 Hermes 버전에서 자동완성 필터를 적용할 수 없으면 이미지 빌드에 경고를 기록하고 Hermes 기본 목록을 사용한다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
+Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 작업 분배기 비활성화만 유지한다. DevKit 자동완성 필터는 마운트된 `custom-skills/<카테고리>/` 아래의 DevKit 스킬만 대상으로 한다. 공식 스킬과 다른 경로에 설치한 스킬은 Hermes의 기존 표시·호출 규칙을 따른다. 새 Hermes 버전에서 자동완성 필터를 적용할 수 없으면 이미지 빌드에 경고를 기록하고 Hermes 기본 목록을 사용한다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
 
 기본 승인 UI는 DevKit의 유지 기능이다. 승인 본문 렌더링은 호환되지 않으면 원본 파일을 보존하고 경고하며, 실제 승인 결과 판단은 변경하지 않는다.
 
@@ -145,7 +145,7 @@ Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용�
 
 CI는 `.github/workflows/verify.yml` 하나다. 스킬을 추가하거나 수정한 PR에서는 이름과 자동완성 표시 설정을 검증한다. 런타임 관련 변경이나 수동 실행에서는 Docker 이미지 빌드, 승인 UI, 실제 Hermes 자동완성·에이전트 스킬 조회, PowerShell 마운트·업데이트도 검증한다. 문서 문구·전체 회귀·일일 최신 Hermes 검사와 개별 기능별 CI는 실행하지 않는다. 보존된 테스트는 실제 관련 기능을 변경할 때 직접 실행한다. CI 통과를 사용자 Windows PC의 정상 업데이트나 실제 모델 응답 확인과 동일하게 보고하지 않는다.
 
-Maven/Gradle canonical 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm을 제공하고 pnpm은 선택적으로 설치한다. Yarn/Bun은 해당 runtime이 있을 때 사용한다. DevKit을 위한 lockfile migration은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
+Maven/Gradle 표준 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm을 제공하고 pnpm은 선택적으로 설치한다. Yarn/Bun은 해당 실행 환경이 있을 때 사용한다. DevKit을 위한 잠금 파일 마이그레이션은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 
 상세 전환 경계는 `docs/devkit-migration.md`, 검증 이동 내역은 `docs/validation-history.md`를 참고한다.
 

@@ -1,6 +1,6 @@
 # Java·Kotlin JUnit 한글 표시명 정책
 
-Canonical policy: `JVM_KOREAN_DISPLAY_NAME_V1`.
+기준 정책: `JVM_KOREAN_DISPLAY_NAME_V1`.
 
 ## 적용 범위와 우선순위
 
@@ -54,7 +54,7 @@ class SettingValueTest {
 
 ## 기존 JUnit 4 / 비Jupiter 환경
 
-JUnit 4에는 Jupiter `@DisplayName` 적용을 강제하지 않는다. 지원하지 않는 annotation·의존성을 추가하거나 JUnit 5/6으로 임의 업그레이드하지 않는다. 기존 runner가 지원하는 한글 테스트명 또는 parameterized 표시명으로 의도를 표현하고 **`@DisplayName 미지원: JUnit 4`와 대체 방식**을 결과에 남긴다. 명시적 `@DisplayName` 적용이 반드시 필요한 요구라면 테스트 엔진 변경은 별도 승인 범위다. Kotest 등 다른 엔진도 현재 DSL의 한글 테스트 설명을 사용하며 JUnit annotation을 억지로 붙이지 않는다.
+JUnit 4에는 Jupiter `@DisplayName` 적용을 강제하지 않는다. 지원하지 않는 애너테이션·의존성을 추가하거나 JUnit 5/6으로 임의 업그레이드하지 않는다. 기존 runner가 지원하는 한글 테스트명 또는 parameterized 표시명으로 의도를 표현하고 **`@DisplayName 미지원: JUnit 4`와 대체 방식**을 결과에 남긴다. 명시적 `@DisplayName` 적용이 반드시 필요한 요구라면 테스트 엔진 변경은 별도 승인 범위다. Kotest 등 다른 엔진도 현재 DSL의 한글 테스트 설명을 사용하며 JUnit 애너테이션을 억지로 붙이지 않는다.
 
 ## 자체 검토와 완료 증거
 

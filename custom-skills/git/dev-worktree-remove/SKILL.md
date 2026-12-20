@@ -1,6 +1,6 @@
 ---
 name: dev-worktree-remove
-description: Hermes DevKit에서 Git worktree를 확인하고 미커밋·미추적 데이터를 보존하며 안전하게 제거한다.
+description: 미커밋·미추적 파일을 점검하고 선택한 워크트리를 제거한다. 브랜치는 보존한다.
 version: 0.1.1
 author: local
 platforms: [linux]
@@ -38,4 +38,4 @@ git -C "$REPO" worktree remove "$TARGET"
 - 제거 성공 여부와 유지된 브랜치를 보고한다.
 
 ## 금지
-Kanban mutation, 임의 branch 삭제, 강제 제거, 수동 재귀 삭제, reset/clean/stash, 다른 worktree에 대한 일괄 정리.
+Kanban 변경, 임의 브랜치 삭제, 강제 제거, 수동 재귀 삭제, reset/clean/stash, 다른 worktree에 대한 일괄 정리.

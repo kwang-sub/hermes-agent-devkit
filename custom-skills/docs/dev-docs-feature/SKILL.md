@@ -1,6 +1,6 @@
 ---
 name: dev-docs-feature
-description: Hermes DevKit에서 사용자 아이디어와 요구사항을 기능 Markdown 문서로 기록하고 현재 코드·검증 근거로 진행 상태를 판단한다.
+description: 기능 요구사항을 Markdown에 기록하고 실제 구현·검증 근거로 진행 상태를 갱신한다.
 version: 0.2.1
 author: local
 platforms: [linux]
@@ -20,7 +20,7 @@ metadata:
 - 결정된 요구사항, 검토 중 제안, 미정 사항 및 이번 포함/제외/향후 범위를 구분한다.
 - 목표, 사용자 동작·조건·기대 결과, Acceptance Criteria를 기술하되 확인되지 않은 일정·기술·KPI를 생성하지 않는다.
 - 기존 문서·사용자 편집을 보존하며 수정 직전 파일을 재조회해 대상 섹션만 부분 변경한다. `docs/features/README.md`는 선택적 링크 목록이며 상태를 중복 저장하지 않는다.
-- UI는 `docs/ui/screens/<screen>/screen-spec.md`, API는 실제 API Specification을 참조하여 중복 계약을 만들지 않는다. 템플릿은 `templates/feature.md`, `templates/index.md`를 참고한다.
+- UI는 `docs/ui/screens/<screen>/screen-spec.md`, API는 실제 API 명세를 참조하여 중복 계약을 만들지 않는다. 템플릿은 `templates/feature.md`, `templates/index.md`를 참고한다.
 
 ## 선택적 탐색
 명시적 파일 경로 → 이미 확인한 관련 문서 → `docs/features/README.md` → 프로젝트 안 개별 문서 순으로 찾는다. 선택적 읽기 전용 검색:

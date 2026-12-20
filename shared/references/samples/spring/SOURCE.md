@@ -28,8 +28,8 @@
 - 도서·대출·토큰 등 업무 이름을 중립적인 예제 이름으로 변경하고 패키지를 `com.example.samples`로 분리.
 - AES와 Argon2 책임 분리, Argon2HashConverter 제외, 예외 경로에서도 CharArray를 finally에서 정리.
 - 암호문 최소 길이·버전·무결성 실패를 안전한 오류로 처리. 암호 키의 기본값/실제 값 없음.
-- 오류 코드 중복과 HTTP 상태 불일치 제거. 명시적인 업무 예외 및 framework 오류 상태 보존.
-- validation/JSON 오류에서 rejected value와 내부 예외 메시지 노출 제거.
+- 오류 코드 중복과 HTTP 상태 불일치 제거. 명시적인 업무 예외 및 프레임워크 오류 상태 보존.
+- validation/JSON 오류에서 rejected 값과 내부 예외 메시지 노출 제거.
 - OpenAPI description/schema 보강, 기존 응답을 교체하지 않는 제한적 병합, 고정 timestamp 및 안정적인 예시 식별자.
 - 별도 컴파일 가능한 검증용 모듈과 실제 persistence/API/OpenAPI 테스트 추가.
 

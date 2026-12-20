@@ -1,6 +1,6 @@
 ---
 name: dev-spring-refactor
-description: Spring 구현 완료 후 변경 범위에서 드러난 책임 혼재, orchestration/detail 결합, 문서화 부족을 점검하고 기존 프로젝트 패턴 안에서 behavior-preserving task-coupled refactoring을 수행한다.
+description: 변경한 Spring 코드의 기존 동작을 유지하면서 뒤섞인 책임을 분리한다.
 version: 0.1.2
 author: local
 platforms: [linux]
@@ -14,11 +14,11 @@ metadata:
 
 # dev-spring-refactor
 
-Spring/Spring Boot 작업의 **Post-Implementation Structural Quality Gate**다. 기능을 새로 설계하는 스킬이 아니라, 이미 구현한 Task 범위에서 드러난 구조적 복잡성과 설명 부족을 기존 프로젝트 convention 안에서 정리한다.
+Spring/Spring Boot 작업의 **구현 후 구조 점검 단계**다. 기능을 새로 설계하는 스킬이 아니라, 이미 구현한 작업 범위에서 드러난 구조적 복잡성과 설명 부족을 기존 프로젝트 관례 안에서 정리한다.
 
 ## 목표
 
-상위 Service/Application 코드는 가능한 한 업무 흐름을 읽을 수 있는 orchestration 형태를 유지하고, parsing/validation/mapping/query/file/network/persistence 세부 책임은 프로젝트의 기존 패턴에 맞는 타입이나 컴포넌트로 분리한다.
+상위 Service/Application 코드는 가능한 한 업무 흐름을 읽을 수 있는 흐름 제어 형태를 유지하고, parsing/validation/mapping/query/file/network/persistence 세부 책임은 프로젝트의 기존 패턴에 맞는 타입이나 컴포넌트로 분리한다.
 
 ```text
 Use-case / Service
@@ -30,20 +30,20 @@ Use-case / Service
 
 ## 적용 시점
 
-구현 단계가 Task의 기능 구현을 끝낸 뒤 최종 verification 전에 수행한다.
+구현 단계가 작업의 기능 구현을 끝낸 뒤 최종 검증 전에 수행한다.
 
-- 합의된 직접 개발의 Spring source 변경: Structural Quality Check를 항상 수행한다.
-- 작은 범위의 직접 개발: 변경이 작고 국소적이면 check만 수행하고, trigger가 확인될 때만 승인된 REFACTOR 범위에서 refactor한다.
+- 합의된 직접 개발의 Spring 소스 변경: Structural Quality Check를 항상 수행한다.
+- 작은 범위의 직접 개발: 변경이 작고 국소적이면 check만 수행하고, trigger가 확인될 때만 승인된 REFACTOR 범위에서 리팩토링한다.
 - `CHANGES_REQUESTED` 재작업: 자체 검토 단계가 구조 finding을 준 경우 해당 finding 범위에서 수행한다.
 
-## Refactor Trigger
+## 리팩토링이 필요한 경우
 
-다음 중 하나 이상이 **이번 Task 변경으로 새로 생겼거나 명확히 드러난 경우** refactor 후보로 본다.
+다음 중 하나 이상이 **이번 작업 변경으로 새로 생겼거나 명확히 드러난 경우** 리팩토링 후보로 본다.
 
-- 한 Service 메서드가 validation + mapping + persistence + external/file I/O 중 3개 이상을 직접 수행한다.
-- raw `Map<String, Object>` 또는 generic payload parsing이 핵심 use-case orchestration과 섞여 있다.
-- 동일 클래스의 private method들이 parsing, lookup, gateway/file I/O, persistence/state update처럼 서로 다른 책임 cluster로 명확히 나뉜다.
-- 반복되는 config id/key/type mapping 또는 변환 규칙이 use-case 코드에 흩어져 있다.
+- 한 Service 메서드가 검증 + 매핑 + 영속성 + external/file I/O 중 3개 이상을 직접 수행한다.
+- raw `Map<String, Object>` 또는 generic payload parsing이 핵심 use-case 흐름 제어와 섞여 있다.
+- 동일 클래스의 private 메서드들이 parsing, lookup, gateway/file I/O, persistence/state update처럼 서로 다른 책임 cluster로 명확히 나뉜다.
+- 반복되는 config id/key/type 매핑 또는 변환 규칙이 use-case 코드에 흩어져 있다.
 - Repository/Gateway/File I/O와 상태 저장이 하나의 긴 제어 흐름에 결합되어 있다.
 - 동일한 DTO/result builder 조립이나 null/error 처리 패턴이 반복된다.
 - 새 기능을 이해하려면 구현 세부를 끝까지 따라가야 하고 상위 메서드만으로 업무 단계가 읽히지 않는다.
@@ -64,10 +64,10 @@ DTO / Value Object
 Resolver
 Mapper / Converter
 Parser / Validator
-Index / Context / Result object
-Gateway adapter
+Index / Context / Result 객체
+게이트웨이 어댑터
 Focused helper/component
-private orchestration method
+private 흐름 제어 메서드
 ```
 
 상위 Service는 가능하면 다음처럼 단계가 드러나도록 만든다.
@@ -84,7 +84,7 @@ public SaveResult save(Request request) {
 
 하지만 대상 프로젝트가 다른 구조를 명확히 사용하면 그 패턴을 유지한다.
 
-## Javadoc / Comment Quality Gate
+## Javadoc과 주석 품질 기준
 
 구조 리팩터링 후 코드는 **왜 존재하고 어떤 계약을 가지는지** 읽을 수 있어야 한다. 프로젝트의 기존 주석/Javadoc 스타일을 먼저 확인하고 동일한 톤과 밀도로 맞춘다.
 
@@ -94,9 +94,9 @@ public SaveResult save(Request request) {
 
 - public/protected API
 - package-visible 메서드 중 테스트 또는 협업 계약으로 사용되는 메서드
-- 주요 orchestration 메서드
+- 주요 흐름 제어 메서드
 - 복잡한 Resolver/Mapper/Context/Result 타입
-- retry/idempotency/transaction/file migration처럼 운영 의미가 중요한 처리
+- retry/idempotency/transaction/file 마이그레이션처럼 운영 의미가 중요한 처리
 
 Javadoc에는 필요한 경우 다음을 포함한다.
 
@@ -106,7 +106,7 @@ Javadoc에는 필요한 경우 다음을 포함한다.
 실패 또는 retry 의미
 @param의 업무 의미
 @return의 의미
-@throws가 실제 contract인 경우
+@throws가 실제 계약인 경우
 ```
 
 구현 코드를 그대로 한국어로 번역하는 주석은 만들지 않는다.
@@ -149,7 +149,7 @@ private void migrateImages(...) { ... }
 
 - 2~5개의 의미 있는 단계에만 사용한다.
 - `if 확인`, `리스트 생성`, `repository 호출`처럼 코드 자체가 설명하는 내용에는 붙이지 않는다.
-- 번호는 실제 처리 순서가 중요한 orchestration에만 사용한다.
+- 번호는 실제 처리 순서가 중요한 흐름 제어에만 사용한다.
 - 추출 메서드 이름만으로 충분히 읽히면 단계 주석을 줄인다.
 - 주석이 코드 변경과 쉽게 불일치할 구조라면 메서드 추출/이름 개선을 우선한다.
 
@@ -166,15 +166,15 @@ private void migrateImages(...) { ... }
 
 ## 자동 적용 범위
 
-다음 조건을 모두 만족하면 구현 단계가 같은 Task 안에서 자동 refactor한다.
+다음 조건을 모두 만족하면 구현 단계가 같은 작업 안에서 자동 리팩토링한다.
 
-- 현재 Task 변경과 직접 연관된다.
+- 현재 작업 변경과 직접 연관된다.
 - behavior/API/schema를 바꾸지 않는다.
 - 새 dependency/framework가 필요 없다.
 - 기존 프로젝트 패턴으로 근거를 제시할 수 있다.
-- targeted test로 기존 behavior를 증명할 수 있다.
+- targeted test로 기존 동작을 증명할 수 있다.
 
-이 조건에서 수행한 정리는 `unrelated refactor`가 아니라 **task-coupled refactoring**이다.
+이 조건에서 수행한 정리는 `unrelated refactor`가 아니라 **task-coupled 리팩토링**이다.
 
 ## 자동 적용 금지 / Escalation
 
@@ -183,22 +183,22 @@ private void migrateImages(...) { ... }
 - public API/schema 변경
 - DB schema/entity relation 변경
 - 새 dependency/framework/library 도입
-- transaction boundary 의미 변경
+- 트랜잭션 경계 의미 변경
 - security/concurrency 정책 변경
 - package/module architecture 재설계
 - 대규모 공통 abstraction 신설
 - 사용자의 기존 코드 스타일과 다른 새로운 표준 강제
 
-합의된 직접 개발에서는 자체 검토 단계에게 구조 대안을 evidence로 넘긴다. 작은 범위의 직접 개발에서 범위가 커지면 `DIRECT_SCOPE_EXCEEDED`로 차단하고 합의된 직접 개발 재계획을 요구한다.
+합의된 직접 개발에서는 자체 검토 단계에게 구조 대안을 근거로 넘긴다. 작은 범위의 직접 개발에서 범위가 커지면 `DIRECT_SCOPE_EXCEEDED`로 차단하고 합의된 직접 개발 재계획을 요구한다.
 
 ## Structural Quality Check 결과
 
-구현 단계는 최종 evidence에 다음을 남긴다.
+구현 단계는 최종 근거에 다음을 남긴다.
 
 ```text
 Structural Quality Check: PASS | REFACTORED | ESCALATED
 Refactor Triggers: none | <observed triggers>
-Refactor Scope: <changed classes/types>
+Refactor 범위: <changed classes/types>
 Javadoc/Comment Review: PASS | UPDATED
 Behavior Preserved By: <tests/verification>
 Intentional Non-Refactors: <reason>
@@ -206,9 +206,9 @@ Intentional Non-Refactors: <reason>
 
 ## 불변식
 
-- behavior-preserving이 아닌 변경을 refactor라는 이름으로 섞지 않는다.
+- behavior-preserving이 아닌 변경을 리팩토링라는 이름으로 섞지 않는다.
 - 사용자가 합의하지 않은 architecture 개선을 임의 적용하지 않는다.
 - 기존 프로젝트와 다른 naming/package/layer 규칙을 새로 만들지 않는다.
-- 테스트를 통과시키기 위해 production behavior를 약화하지 않는다.
+- 테스트를 통과시키기 위해 운영 환경 동작을 약화하지 않는다.
 - 주석/Javadoc을 줄 수 맞추기 용도로 추가하지 않는다.
 - 자명한 코드에 설명 주석을 반복하지 않는다.

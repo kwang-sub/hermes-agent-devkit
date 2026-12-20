@@ -18,11 +18,11 @@ PPT 렌더러는 HTML 시안을 만들기 위한 필수 조건이 아니다. HTM
 | mock-review | 1.2.0 | `4ec3b90d63ef82efa2c91c6e62845e1f16f66d88` | 로컬 시안 비교·의견 저장·조회 |
 | hardlight-ui | 0.2.0 | `2254efe3ba6df2fa5962cd8ed352b5fad80306d4` | 웹 디자인 지침과 제한된 소스·대비·탐색 검사 |
 
-`shared/design-plugins/hermes-pack.yaml`이 공급원과 기본 설정의 기준입니다. 기본 설치 함수는 이 선언을 읽어 Hermes의 `plugins install --ref ... --no-enable`, `plugins validate`, `config set`, `plugins enable`을 사용합니다. 직접 Git clone/소스 덮어쓰기/강제 설치/스캐너 비활성화를 하지 않습니다. `repo + ref` 형식을 쓰므로 Hermes에는 custom source로 표시될 수 있지만 커밋 자체는 위 카탈로그에서 확인한 값입니다. 카탈로그 이동에 따라 자동 갱신하지 않습니다.
+`shared/design-plugins/hermes-pack.yaml`이 공급원과 기본 설정의 기준입니다. 기본 설치 함수는 이 선언을 읽어 Hermes의 `plugins install --ref ... --no-enable`, `plugins validate`, `config set`, `plugins enable`을 사용합니다. 직접 Git clone/소스 덮어쓰기/강제 설치/스캐너 비활성화를 하지 않습니다. `repo + ref` 형식을 쓰므로 Hermes에는 custom 소스로 표시될 수 있지만 커밋 자체는 위 카탈로그에서 확인한 값입니다. 카탈로그 이동에 따라 자동 갱신하지 않습니다.
 
 ## 실행 환경과 보존 범위
 
-Windows PowerShell 5.1 이상 + 기존 `hermes-dev` Docker 환경에서 실행합니다. `-Container`로 다른 컨테이너 이름을 지정할 수 있습니다. 스크립트는 `docker inspect`에서 실제 bind mount를 읽어 호스트 경로를 변환합니다. `/workspace`나 `D:\workspace`를 경로 변환의 고정값으로 쓰지 않으며 Docker Desktop의 `/run/desktop/mnt/host/<drive>` 표기도 처리합니다.
+Windows PowerShell 5.1 이상 + 기존 `hermes-dev` Docker 환경에서 실행합니다. `-Container`로 다른 컨테이너 이름을 지정할 수 있습니다. 스크립트는 `docker inspect`에서 실제 bind 마운트를 읽어 호스트 경로를 변환합니다. `/workspace`나 `D:\workspace`를 경로 변환의 고정값으로 쓰지 않으며 Docker Desktop의 `/run/desktop/mnt/host/<drive>` 표기도 처리합니다.
 
 Hermes의 최소 버전은 0.22.0입니다. 설치된 CLI가 `--ref`, `--no-enable`, Agent Plugins v1, 해당 플러그인 등록 기능을 지원하는지도 실제 설치/검증 단계에서 확인합니다. 버전 숫자만으로 전체 호환성을 보장하지 않습니다.
 
@@ -42,7 +42,7 @@ Hermes의 최소 버전은 0.22.0입니다. 설치된 CLI가 `--ref`, `--no-enab
 # updater는 깨끗한 checkout을 요구하므로, 패치 검토/게시 절차와 런타임 적용을 구분하세요.
 ```
 
-`compose.yml`에 추가되는 포트는 `127.0.0.1:8790:8790`입니다. 기존 볼륨, bind mount, Gateway 명령, Dashboard/API 공개 범위는 바꾸지 않습니다. 8790 포트를 이미 사용하는 프로그램이 있으면 임의 종료하거나 다른 포트로 자동 전환하지 않고 충돌을 먼저 해결합니다.
+`compose.yml`에 추가되는 포트는 `127.0.0.1:8790:8790`입니다. 기존 볼륨, bind 마운트, Gateway 명령, Dashboard/API 공개 범위는 바꾸지 않습니다. 8790 포트를 이미 사용하는 프로그램이 있으면 임의 종료하거나 다른 포트로 자동 전환하지 않고 충돌을 먼저 해결합니다.
 
 저장소 루트에서 다음 명령을 실행합니다.
 
@@ -101,7 +101,7 @@ Hermes의 최소 버전은 0.22.0입니다. 설치된 CLI가 `--ref`, `--no-enab
 
 컨테이너 내부 서버는 Docker 포트 연결을 위해 `0.0.0.0:8790`으로 수신하지만 **Windows 호스트의 게시 주소는 127.0.0.1로 고정**합니다. 같은 Docker 네트워크에 접근 가능한 다른 컨테이너까지 격리하는 인증 수단은 아닙니다. 검토 보드는 로그인이 없으므로 신뢰하지 않는 컨테이너와 네트워크를 공유하지 마세요.
 
-Windows 래퍼는 실제 게시 포트를 조회하여 누락, `0.0.0.0`, IPv6 전체 주소, 중복 게시, 다른 포트를 거부합니다. Dashboard의 `HERMES_PORT_BIND_ADDRESS`를 넓혀도 이 포트에는 적용되지 않습니다. 원격 Docker context의 localhost는 사용자 Windows가 아닐 수 있으므로, 실제 context/DOCKER_HOST가 로컬 Windows named pipe인 경우에만 진행합니다. TCP·SSH·다른 호스트의 named pipe 등 원격 또는 미확인 endpoint는 거부합니다.
+Windows 래퍼는 실제 게시 포트를 조회하여 누락, `0.0.0.0`, IPv6 전체 주소, 중복 게시, 다른 포트를 거부합니다. Dashboard의 `HERMES_PORT_BIND_ADDRESS`를 넓혀도 이 포트에는 적용되지 않습니다. 원격 Docker 문맥의 localhost는 사용자 Windows가 아닐 수 있으므로, 실제 context/DOCKER_HOST가 로컬 Windows named pipe인 경우에만 진행합니다. TCP·SSH·다른 호스트의 named pipe 등 원격 또는 미확인 엔드포인트는 거부합니다.
 
 각 신규 검토는 `--mode local --no-wake --no-allow-live-demo --footer-button send`로 만듭니다. 다음 기본값도 저장합니다.
 

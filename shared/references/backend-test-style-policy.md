@@ -1,12 +1,12 @@
 # 백엔드 테스트 작성 스타일
 
-Canonical policy: `BACKEND_TEST_STYLE_POLICY_V1`.
+기준 정책: `BACKEND_TEST_STYLE_POLICY_V1`.
 
 백엔드 테스트를 작성하거나 수정할 때만 읽는다. 비즈니스 규칙은 시나리오형, 일반 기술 기능·입출력 계약은 단일 Given–When–Then 형태를 기본으로 한다. BehaviorSpec도 Given–When–Then을 사용하는 표현 방식이므로 서로 다른 검증 방법으로 취급하지 않는다.
 
 ## 적용 순서와 기존 코드 보존
 
-현재 작업의 명시적 사용자 지시를 먼저 확인한다. 기존 테스트 파일에 케이스를 추가하거나 수정할 때는 기존 스타일을 유지한다. 스타일을 맞추려고 파일을 다시 쓰거나, 같은 파일에 다른 Spec 구조를 섞거나, 관계없는 테스트를 일괄 전환하지 않는다.
+현재 작업의 명시적 사용자 지시를 먼저 확인한다. 기존 테스트 파일에 케이스를 추가하거나 수정할 때는 기존 스타일을 유지한다. 스타일을 맞추려고 파일을 다시 쓰거나, 같은 파일에 다른 명세 구조를 섞거나, 관계없는 테스트를 일괄 전환하지 않는다.
 
 새 테스트 클래스는 프로젝트의 언어·설치된 테스트 도구·지원 버전과 명시적 테스트 규격을 확인한 뒤 아래 기본값을 적용한다. 기존 규격이 특정 스타일을 요구하면 그 규격을 유지한다. 새 파일을 만들어 기존 스타일 보존 원칙을 우회하지 않는다. 패키지·파일명·fixture·assertion 관례도 유지한다.
 
@@ -14,7 +14,7 @@ Canonical policy: `BACKEND_TEST_STYLE_POLICY_V1`.
 
 ## 검증 대상에 따른 선택
 
-클래스 이름이나 계층이 아니라 **테스트가 확인하려는 규칙과 기대 결과**로 분류한다. Service라고 모두 비즈니스 테스트가 되는 것은 아니며, Controller·Repository라도 업무 규칙을 검증할 수 있다.
+클래스 이름이나 계층이 아니라 **테스트가 확인하려는 규칙과 기대 결과**로 분류한다. Service라고 모두 비즈니스 테스트가 되는 것은 아니며, Controller·저장소라도 업무 규칙을 검증할 수 있다.
 
 - 비즈니스 규칙: 업무 조건에 따른 허용·거절, 상태 전환, 계산 규칙, 사용자 시나리오의 결과를 확인한다.
 - 일반 기술 기능·입출력 계약: 변환, 직렬화, 매핑, 프로토콜 형식, 데이터 접근 동작 등 기술적 결과를 확인한다.
@@ -24,7 +24,7 @@ Canonical policy: `BACKEND_TEST_STYLE_POLICY_V1`.
 |---|---|---|
 | 비즈니스 규칙·사용자 시나리오 | Kotlin + Kotest에서 지원 확인 | BehaviorSpec |
 | 비즈니스 규칙·사용자 시나리오 | Java·Kotlin + JUnit Jupiter | JUnit @Nested + Given–When–Then |
-| 일반 기술 기능·입출력 계약 | Kotlin + Kotest에서 지원 확인 | FunSpec 등 기존 단순 Spec + Given–When–Then |
+| 일반 기술 기능·입출력 계약 | Kotlin + Kotest에서 지원 확인 | FunSpec 등 기존 단순 명세 + Given–When–Then |
 | 일반 기술 기능·입출력 계약 | Java·Kotlin + JUnit Jupiter | 일반 @Test + Given–When–Then |
 | 어느 대상이든 | JUnit 4·기타 엔진 또는 명시적 프로젝트 규격 | 지원하는 기존 스타일에서 조건·행위·기대 결과 표현 |
 
@@ -38,7 +38,7 @@ JUnit의 시나리오형을 BehaviorSpec이라고 부르지 않는다. 중첩은
 
 작성 스타일과 단위·통합 테스트 선택은 별개다. 시나리오형이라는 이유로 @SpringBootTest를 강제하지 않으며, 실제 DB 쿼리·매핑 동작을 Mock만으로 검증했다고 보고하지 않는다. 실행 범위·명령·격리는 기존 `verification-level-policy.md`와 관련 기술 스킬을 따른다.
 
-Java·Kotlin의 한글 표시명은 기존 `jvm-test-display-name-policy.md`를 그대로 적용한다. Kotest에는 DSL의 한글 설명을 사용하고 JUnit annotation을 억지로 붙이지 않는다. 스타일 선택이 한글 표시명이나 실제 동작 검증을 대신하지 않는다.
+Java·Kotlin의 한글 표시명은 기존 `jvm-test-display-name-policy.md`를 그대로 적용한다. Kotest에는 DSL의 한글 설명을 사용하고 JUnit 애너테이션을 억지로 붙이지 않는다. 스타일 선택이 한글 표시명이나 실제 동작 검증을 대신하지 않는다.
 
 ## 사용자에게 알리는 범위
 

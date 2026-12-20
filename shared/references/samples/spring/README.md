@@ -16,10 +16,10 @@
 | 영역 | 코드 | 담당 스킬 |
 |---|---|---|
 | crypto | `AesGcmEncryptor`, `EncryptedStringConverter`, `Argon2Hasher` | `dev-spring-data`, `dev-spring-test` |
-| error | `ErrorCode`, `BusinessException`, `ApiErrorResponse`, `FieldViolation`, `GlobalExceptionHandler` | `dev-spring-feature` |
+| 오류 | `ErrorCode`, `BusinessException`, `ApiErrorResponse`, `FieldViolation`, `GlobalExceptionHandler` | `dev-spring-feature` |
 | security | `ApiAuthenticationEntryPoint`, `ApiAccessDeniedHandler` | 기존 인증/인가 구성이 관련될 때만 |
 | openapi | `ApiErrorExamples`, `ErrorCodeOperationCustomizer` | `dev-api-docs` |
-| example | `SampleConfiguration`, `SampleResourceController` | 연결 방법 확인용; 실제 업무에 복사 금지 |
+| 예시 | `SampleConfiguration`, `SampleResourceController` | 연결 방법 확인용; 실제 업무에 복사 금지 |
 
 Kotlin은 한 구현 예시다. Java에는 기존 Java/Spring 구조로, Python에는 기존 웹 프레임워크·ORM·모델 규칙으로 같은 책임과 동작을 재구현한다. Python에 JPA/Spring 계층을 강제하지 않는다. 별도 Java/Python 실행 샘플은 아직 없으며 검증됐다고 표시하지 않는다.
 
@@ -33,7 +33,7 @@ mvn --batch-mode -f shared/references/samples/spring/kotlin/pom.xml \
   -Dsample.build.directory=/tmp/devkit-sample-target verify
 ```
 
-샘플 CI는 실제 Kotlin 컴파일, AES/Argon2, H2/Hibernate 저장·재조회, MockMvc 오류 응답, 생성된 `/v3/api-docs` 파싱과 응답 예시 검증을 수행한다. 보고서는 `reference-sample-evidence` artifact다. 경로/지침 정합성은 별도 Python 정적 테스트로 확인하며 둘을 혼동하지 않는다. 운영 DB·실제 키·사용자 설정을 읽지 않는다.
+샘플 CI는 실제 Kotlin 컴파일, AES/Argon2, H2/Hibernate 저장·재조회, MockMvc 오류 응답, 생성된 `/v3/api-docs` 파싱과 응답 예시 검증을 수행한다. 보고서는 `reference-sample-evidence` 산출물다. 경로/지침 정합성은 별도 Python 정적 테스트로 확인하며 둘을 혼동하지 않는다. 운영 DB·실제 키·사용자 설정을 읽지 않는다.
 
 ## 적용 전 기록
 

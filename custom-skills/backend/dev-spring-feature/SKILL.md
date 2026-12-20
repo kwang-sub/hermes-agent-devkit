@@ -1,6 +1,6 @@
 ---
 name: dev-spring-feature
-description: Spring 기능 단위 구현에서 기존 프로젝트 패턴을 유지하며 Controller, Service, DTO, Validation, Exception을 함께 변경하고 version-aware MVC validation/error contract를 적용한다.
+description: Spring 기능을 구현할 때 컨트롤러·서비스·DTO와 입력 검증·예외 처리를 함께 다룬다. Spring 버전별 설정과 의존성 주입 및 트랜잭션 규칙을 확인한다.
 version: 0.2.2
 author: local
 platforms: [linux]
@@ -16,20 +16,20 @@ metadata:
 
 Spring 구현이나 테스트를 변경할 때 [해당 지침](references/spring-guidelines.md)을 먼저 확인한다.
 
-Spring/Spring Boot에서 하나의 API/use case 기능을 구현하거나 수정할 때 사용하는 capability Skill이다.
+Spring/Spring Boot에서 하나의 API 또는 사용 사례 기능을 구현하거나 수정할 때 사용하는 스킬이다.
 
-먼저 `references/spring-guidelines.md`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다. Spring version별 상세 근거가 필요하면 `references/official-spring-practices.md`를 읽는다.
+먼저 `references/spring-guidelines.md`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다. Spring 버전별 상세 근거가 필요하면 `references/official-spring-practices.md`를 읽는다.
 
 ## 적용 대상
 
 ```text
-Controller/API endpoint
-Service/Application use case
+Controller/API 엔드포인트
+Service/Application 사용 사례
 Request/Response DTO
-Bean Validation / method validation
+Bean Validation / 메서드 검증
 Exception / ErrorCode 연계
-공통 Response wrapper 적용
-ProblemDetail / ErrorResponse (기존 contract 또는 명시적 요구가 있을 때)
+공통 Response 래퍼 적용
+ProblemDetail / ErrorResponse (기존 계약 또는 명시적 요구가 있을 때)
 ```
 
 JPA/Repository/QueryDSL이 포함되면 `dev-spring-data`도 적용한다. 테스트가 포함되면 `dev-spring-test`, API 문서가 포함되면 `dev-api-docs`를 적용한다.
@@ -40,80 +40,80 @@ JPA/Repository/QueryDSL이 포함되면 `dev-spring-data`도 적용한다. 테�
 
 1. 요청과 가장 유사한 기존 기능을 찾는다.
 2. Controller → Service → Data/Domain → Response의 실제 호출 흐름을 확인한다.
-3. Spring Boot/Framework version과 MVC/WebFlux 여부를 확인한다.
-4. 외부 SDK/API가 scope면 실제 dependency resolved version → 공식 문서 → local API signature evidence를 확보한다.
-5. 기존 DTO naming/type, validation, exception, response wrapper를 확인한다.
+3. Spring Boot/Framework 버전과 MVC/WebFlux 여부를 확인한다.
+4. 외부 SDK/API가 범위면 실제 의존성 resolved 버전 → 공식 문서 → 로컬 API signature 근거를 확보한다.
+5. 기존 DTO naming/type, 검증, 예외, 응답 래퍼를 확인한다.
 6. 요구사항을 만족하는 최소 변경을 구현한다.
 7. 기존 공통 응답/error 규격을 유지한다.
-8. validation 실패와 domain/business 오류가 기존 error contract로 표현되는지 확인한다.
-9. public API contract가 변경되면 Task/AC에 명시된 범위인지 확인한다.
+8. 검증 실패와 domain/business 오류가 기존 오류 계약으로 표현되는지 확인한다.
+9. 공개 API 계약이 변경되면 Task/AC에 명시된 범위인지 확인한다.
 10. targeted test 및 compile을 실행한다.
 
-## External SDK / API Documentation Gate
+## 외부 SDK와 API 문서 확인
 
-외부 기술은 기억이나 latest sample을 기준으로 구현하지 않는다.
+외부 기술은 기억이나 최신 sample을 기준으로 구현하지 않는다.
 
 ```text
-actual Gradle/Maven resolved dependency version
+actual Gradle/Maven resolved 의존성 버전
 → Context7 version-matched official docs
-→ vendor official docs/repository/Javadoc
-→ 실제 dependency class/method signature
+→ 공급자 official docs/repository/Javadoc
+→ 실제 의존성 class/method signature
 → compile/test
 ```
 
-Context7가 exact version을 제공하지 않으면 `LATEST_ONLY`를 기록하고 신규 signature를 현재 dependency에 그대로 적용하지 않는다. local JAR/source/Javadoc signature와 compiler가 현재 설치 버전의 최종 compatibility evidence다.
+Context7가 exact 버전을 제공하지 않으면 `LATEST_ONLY`를 기록하고 신규 signature를 현재 의존성에 그대로 적용하지 않는다. 로컬 JAR/source/Javadoc signature와 컴파일러가 현재 설치 버전의 최종 호환성 근거다.
 
-외부 dependency API 호환 문제를 해결하려고 unrelated dependency/JDK/Spring version을 임의 변경하지 않는다. 버전 변경이 필요하면 기존 dependency/Requirement Delta 정책을 따른다.
+외부 의존성 API 호환 문제를 해결하려고 관련 없는 dependency/JDK/Spring 버전을 임의 변경하지 않는다. 버전 변경이 필요하면 기존 dependency/Requirement Delta 정책을 따른다.
 
-## Controller
+## 컨트롤러
 
-- URL/versioning/HTTP method/status code convention은 기존 API를 따른다.
-- Controller에서 새 business logic을 만들지 않는다. 단 기존 architecture가 의도적으로 다른 구조면 유지한다.
-- Request binding과 validation annotation은 대상 Spring version과 기존 방식(`@Valid`, `@Validated` 등)을 따른다.
+- URL/versioning/HTTP method/status 코드 관례는 기존 API를 따른다.
+- Controller에서 새 업무 로직을 만들지 않는다. 단 기존 architecture가 의도적으로 다른 구조면 유지한다.
+- Request binding과 검증 애너테이션은 대상 Spring 버전과 기존 방식(`@Valid`, `@Validated` 등)을 따른다.
 - 응답은 기존 공통 Response 규격을 사용한다.
-- Spring Framework 6+ `ProblemDetail` 지원만을 이유로 기존 error body를 바꾸지 않는다.
+- Spring 프레임워크 6+ `ProblemDetail` 지원만을 이유로 기존 오류 body를 바꾸지 않는다.
 
-## Validation
+## 유효성 검사
 
-표준 Bean Validation annotation으로 해결 가능하면 기존 annotation을 우선한다.
+표준 Bean Validation 애너테이션으로 해결 가능하면 기존 애너테이션을 우선한다.
 
 ```text
-@RequestBody / @ModelAttribute / @RequestPart object + @Valid
-→ object validation 후보
+@RequestBody / @ModelAttribute / @RequestPart 객체 + @Valid
+→ 객체 검증 후보
 
-method parameter / return value 직접 constraint
-→ 해당 Spring version의 method validation semantics 확인
+메서드 parameter / return 값 직접 constraint
+→ 해당 Spring 버전의 메서드 검증 semantics 확인
 ```
 
-Framework 6.1+ MVC에서는 built-in method validation이 `HandlerMethodValidationException`을 만들 수 있고 object validation은 `MethodArgumentNotValidException` 경로를 사용할 수 있다.
+프레임워크 6.1+ MVC에서는 built-in 메서드 검증이 `HandlerMethodValidationException`을 만들 수 있고 객체 검증은 `MethodArgumentNotValidException` 경로를 사용할 수 있다.
 
 - GlobalExceptionHandler/ControllerAdvice가 두 경로를 이미 처리하는지 확인한다.
-- class-level `@Validated`가 기존 AOP method validation을 위해 쓰이는지 확인하고, Framework 6.1+ built-in validation으로 임의 migration하지 않는다.
-- validation group은 기존 convention이 있을 때 재사용하고 단순 케이스에 불필요한 group/custom annotation을 추가하지 않는다.
-- `@Valid` 자체는 nested validation marker이며 모든 method validation 요구를 대신한다고 가정하지 않는다.
+- class-level `@Validated`가 기존 AOP 메서드 검증을 위해 쓰이는지 확인하고, 프레임워크 6.1+ built-in 검증으로 임의 마이그레이션하지 않는다.
+- 검증 group은 기존 관례가 있을 때 재사용하고 단순 케이스에 불필요한 group/custom 애너테이션을 추가하지 않는다.
+- `@Valid` 자체는 nested 검증 marker이며 모든 메서드 검증 요구를 대신한다고 가정하지 않는다.
 
-## Service / Application
+## 서비스와 애플리케이션 계층
 
-- use case orchestration과 transaction boundary는 기존 pattern을 따른다.
-- `@Transactional` method 간 self-invocation으로 새로운 transaction metadata가 적용된다고 가정하지 않는다.
-- checked exception도 자동 rollback된다고 가정하지 않는다.
-- 단순 pass-through layer를 새로 추가하지 않는다.
-- Entity/Domain object에 이미 있는 behavior는 중복 구현하지 않는다.
+- 사용 사례 흐름 제어와 트랜잭션 경계는 기존 패턴을 따른다.
+- `@Transactional` 메서드 간 self-invocation으로 새로운 트랜잭션 metadata가 적용된다고 가정하지 않는다.
+- checked 예외도 자동 rollback된다고 가정하지 않는다.
+- 단순 pass-through 계층을 새로 추가하지 않는다.
+- Entity/Domain 객체에 이미 있는 동작은 중복 구현하지 않는다.
 - 다른 Service를 호출하는 패턴, mapper 사용 방식도 기존 프로젝트를 우선한다.
 
 ## DTO
 
-- `Request`, `Response`, `Command`, `Condition`, `Query` 등 naming은 프로젝트 기존 naming을 따른다.
-- Java record/Kotlin data class/class 선택은 각 language guideline과 기존 convention을 따른다.
-- Entity를 API response로 직접 노출하지 않는 기존 convention이 있다면 유지한다.
-- nullable/required field 의미는 Java/Kotlin type, validation annotation, OpenAPI/schema contract가 서로 모순되지 않는지 확인한다.
+- `Request`, `Response`, `Command`, `Condition`, `Query` 등 명명은 프로젝트 기존 명명을 따른다.
+- Java record/Kotlin `data class`/class 선택은 각 언어별 지침과 기존 관례를 따른다.
+- Entity를 API 응답으로 직접 노출하지 않는 기존 관례가 있다면 유지한다.
+- nullable/required 필드 의미는 Java/Kotlin 타입, 검증 애너테이션, OpenAPI/schema 계약이 서로 모순되지 않는지 확인한다.
 
-## Exception / Error Response
+## 예외와 오류 응답
 
 - ErrorCode/BusinessException/GlobalExceptionHandler가 있으면 기존 체계를 사용한다.
-- Spring `ProblemDetail`, `ErrorResponse`, `ResponseEntityExceptionHandler`는 기존 contract와 호환되거나 명시적 migration 범위일 때만 사용한다.
-- ProblemDetail 도입 시 status/body/content-type/extension field가 기존 client contract에 미치는 영향을 확인한다.
-- framework exception을 그대로 노출해 내부 메시지/stack/구현 정보가 API contract가 되지 않게 한다.
+- Spring `ProblemDetail`, `ErrorResponse`, `ResponseEntityExceptionHandler`는 기존 계약과 호환되거나 명시적 마이그레이션 범위일 때만 사용한다.
+- ProblemDetail 도입 시 status/body/content-type/extension 필드가 기존 클라이언트 계약에 미치는 영향을 확인한다.
+- 프레임워크 예외를 그대로 노출해 내부 메시지/stack/구현 정보가 API 계약이 되지 않게 한다.
 
 ## 오류 처리 샘플의 선택적 적용
 
@@ -128,31 +128,31 @@ Framework 6.1+ MVC에서는 built-in method validation이 `HandlerMethodValidati
 요구사항에 없는 다음 변경을 함께 하지 않는다.
 
 ```text
-공통 response wrapper 재설계
-기존 error contract → ProblemDetail migration
-exception hierarchy 전면 변경
-validation AOP → built-in method validation 일괄 migration
+공통 응답 래퍼 재설계
+기존 오류 계약 → ProblemDetail 마이그레이션
+예외 hierarchy 전면 변경
+검증 AOP → built-in 메서드 검증 일괄 마이그레이션
 새 mapper/library 도입
-package/layer migration
-unrelated endpoint refactor
+package/layer 마이그레이션
+관련 없는 엔드포인트 리팩토링
 ```
 
-## Verification / Evidence
+## 검증 및 근거
 
 ```text
-Skill: dev-spring-feature
-Detected Spring Boot / Framework version
-Pattern References
-Affected API / Use Case
+스킬: dev-spring-feature
+Detected Spring Boot / 프레임워크 버전
+관례를 확인한 자료
+Affected API / 사용 사례
 Documentation Required: yes | no
-Documentation Version Match: EXACT | COMPATIBLE | LATEST_ONLY | LOCAL_ONLY | UNKNOWN | NOT_REQUIRED
-External SDK/API Version Evidence: ... | NOT_REQUIRED
+Documentation 버전 Match: EXACT | COMPATIBLE | LATEST_ONLY | LOCAL_ONLY | UNKNOWN | NOT_REQUIRED
+External SDK/API 버전 Evidence: ... | NOT_REQUIRED
 Official/Local Signature Evidence: ... | NOT_REQUIRED
-Response Contract Used
-Validation Mode: OBJECT | METHOD | BOTH | NONE
-Validation Exception Contract
-Error Contract Used
-Automated Tests
-Compile Evidence
-Residual Risk
+적용한 응답 계약
+Validation 방식: OBJECT | METHOD | BOTH | NONE
+검증 예외 계약
+적용한 오류 계약
+자동화 테스트
+컴파일 근거
+남은 위험
 ```
