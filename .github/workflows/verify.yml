@@ -8,7 +8,6 @@ on:
       - update-devkit.ps1
       - 'docker/**'
       - 'scripts/*approval*.py'
-      - 'scripts/patch_hermes_tui_semantic_input.py'
       - 'scripts/patch_hermes_skill_suggestions.py'
       - 'scripts/test_devkit_slash_suggest.py'
       - 'scripts/apply_optional_hermes_patch.py'
@@ -85,6 +84,8 @@ jobs:
             -m unittest \
             test_devkit_default_profile.MigrationTest.test_normal_configuration_is_readonly_until_boot_and_does_not_archive \
             test_devkit_naming_migration.NamingMigrationTests.test_boot_migrates_existing_skill_settings_and_keeps_personal_entries \
+            test_approval_render \
+            test_optional_hermes_patch \
             test_devkit_integrations \
             test_devkit_slash_suggest
   mounts:

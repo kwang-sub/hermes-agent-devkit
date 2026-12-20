@@ -31,6 +31,24 @@ class ApprovalRenderContractTests(unittest.TestCase):
         with self.assertRaises(AttributeError):view.final_response_markdown='render'
         self.assertTrue(cli._stream_started);self.assertEqual(cli.final_response_markdown,'raw')
 
+    def test_streamed_brief_is_suppressed_only_if_visible_here(self):
+        class Viewer:
+            def __init__(self, shown):
+                self._streamed_text_this_turn = shown
+                self.events = []
+
+            def _flush_stream(self):
+                self.events.append('flush')
+
+            def _chat_print_response_panel(self, turn, text):
+                self.events.append(text)
+
+        for shown in ('', '다른 진행 메시지', BRIEF):
+            with self.subTest(shown=shown):
+                cli = Viewer(shown)
+                render.make_callback(cli)(BRIEF, already_streamed=True)
+                self.assertEqual(cli.events, [] if shown == BRIEF else ['flush', BRIEF])
+
     def test_patcher_idempotence(self):
         source='"""Fixture."""\nfrom __future__ import annotations\n\ndef setup(self, single_query_mode):\n    agent=Agent(\n'+patcher.ANCHOR+'    )\n'
         result=patcher.transform(source)
