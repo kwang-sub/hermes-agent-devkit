@@ -22,7 +22,7 @@
 - `/opt/data`·OAuth·메모리·세션·기존 Kanban 기록·Docker named volume 및 마운트는 보존한다. Standard 역할 프로필 데이터는 삭제하지 않고 보존한다.
 - Kanban은 사용자가 요청한 경우에만 진행상황/결정/검증을 기록하는 선택적 수단이며 개발 Gate가 아니다.
 - Git commit/push/PR/merge, Worktree 또는 브랜치 삭제는 사용자 명시 요청과 대상·범위 확인 후 수행한다. 기존 사용자 파일을 reset/restore/clean/stash/강제 덮어쓰기로 없애지 않는다.
-- Windows 호스트 Workspace와 Linux 컨테이너의 유효 경로는 Docker bind 매핑을 따른다. Windows Temp는 별도 읽기 전용 bind다.
+- Windows 경로는 도구의 경로 인자에 전달한다. 셸은 `workdir`과 상대 경로를 사용한다. Windows 임시 폴더는 읽기 전용이다.
 - 사용자 가시 계획·결과는 한국어, 실제 코드의 운영 로그는 영어로 작성한다. Secrets/비밀번호/token/PII를 소스·로그·문서·Kanban에 기록하지 않는다.
 
 ## 공통 코드 품질과 실행 기준

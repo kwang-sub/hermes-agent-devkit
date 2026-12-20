@@ -61,8 +61,9 @@ services:
       HERMES_CONTAINER_CUSTOM_SKILLS_PATH: ${HERMES_CONTAINER_CUSTOM_SKILLS_PATH:-/opt/custom-skills}
       HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
 
-      # Host/Container workspace bind mapping. Agent/skill path resolution must
-      # use this mapping before applying any /mnt/<drive> Temp-path convention.
+      # devkit-paths uses the same sources and destinations as the bind mounts.
+      HERMES_HOST_TEMP_PATH: ${LOCALAPPDATA}/Temp
+      HERMES_WINDOWS_TEMP_CONTAINER_PATH: ${HERMES_WINDOWS_TEMP_CONTAINER_PATH:-/mnt/c/Users/${USERNAME}/AppData/Local/Temp}
       HERMES_HOST_WORKSPACE_PATH: ${HERMES_HOST_WORKSPACE_PATH:-D:/workspace}
       HERMES_CONTAINER_WORKSPACE_PATH: ${HERMES_CONTAINER_WORKSPACE_PATH:-/workspace}
 
