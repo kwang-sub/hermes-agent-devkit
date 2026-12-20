@@ -47,7 +47,7 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
 
     def test_version_and_public_entry_stay_compatible(self):
         self.assertIn("name: dev-docs-author\n", self.skill)
-        self.assertIn("version: 0.3.0\n", self.skill)
+        self.assertIn("version: 0.4.0\n", self.skill)
         self.assertIn("requires_tools: [terminal, skill_view]", self.skill)
         self.assertIn("사람이 실제 업무에서 사용하는 말", self.skill)
         self.assertIn("사실과 의미는 바꾸지 않는다", self.skill)
