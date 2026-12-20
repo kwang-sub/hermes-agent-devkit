@@ -16,7 +16,9 @@ metadata:
 
 Spring/Spring Data JPA 작업의 테스트 생성·수정·검증에 적용한다.
 
-먼저 프로젝트의 기존 테스트 framework/style을 확인하고 `/opt/data/shared/references/project-pattern-rules.md`를 따른다.
+프로젝트의 기존 테스트 도구와 작성 방식을 확인하고 `/opt/data/shared/references/project-pattern-rules.md`를 따른다.
+
+사용자가 테스트 주도 개발을 요청했거나 프로젝트가 TDD를 채택했다면 `test-driven-development`의 절차를 적용한다. 의도한 이유로 테스트가 실패하는지 확인하고 최소 구현으로 통과시킨 뒤 구조를 정리해 다시 검사한다. 환경 오류는 기능 실패의 증거로 쓰지 않는다. 기존 테스트 실행만 요청받았다면 이 절차를 추가하지 않는다.
 
 ## 작업 전 확인
 

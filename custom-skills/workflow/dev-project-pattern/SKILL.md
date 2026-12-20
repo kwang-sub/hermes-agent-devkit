@@ -20,7 +20,7 @@ metadata:
 
 ## 읽기 전용 조사
 1. 사용자가 지정한 현재 프로젝트 경로와 `AGENTS.md`, package/build manifest, 실제 대상 framework/JDK/DBMS 버전을 확인한다. 데이터나 프로젝트 메타데이터를 쓰지 않는다.
-2. affected 코드와 가장 가까운 기존 implementation/test/config/DTO/repository 등을 제한적으로 확인한다. 대형 저장소 전체 scan 대신 좁은 경로와 manifest를 우선한다.
+2. 변경할 코드와 가까운 구현·테스트·설정부터 확인한다. 이름 검색으로 구분하기 어려운 호출 구조를 찾을 때만 `ast-grep` 스킬의 구조 검색을 사용한다. 조사 단계에서는 자동 치환하지 않는다. 도구가 없으면 텍스트 검색 결과를 실제 선언과 대조한다.
 3. 기존 명명, package, 검증, error/response, 데이터 access, 트랜잭션, test, 빌드 관례를 근거 파일과 함께 정리한다.
 4. 프론트엔드는 현재 화면 구조와 디자인 시스템, 승인 이미지/Figma, component/state/style/breakpoint, Storybook/Playwright 도입 현황을 확인한다.
 5. DB는 기존 DBML/ERD/migration, PK/FK/index 명명 및 실제 DB vendor/version 근거를 구분한다.
