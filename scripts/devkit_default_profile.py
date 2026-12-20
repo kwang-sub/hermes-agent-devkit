@@ -209,6 +209,33 @@ def migrate_disabled(value):
     return migrated_names([name.strip() for name in names])
 
 
+CONTEXT7_URL = 'https://mcp.context7.com/mcp'
+
+
+def configure_context7(config: dict) -> None:
+    """Only reconcile our exact defaults. Respect aliases and manual/disabled servers."""
+    servers = config.setdefault('mcp_servers', {})
+    if not isinstance(servers, dict):
+        return
+    for name, server in servers.items():
+        if name == 'context7':
+            continue
+        if str(name).casefold() == 'context7' or (
+            isinstance(server, dict) and
+            (str(server.get('url', '')).rstrip('/') == CONTEXT7_URL or
+             '@upstash/context7-mcp' in str(server.get('args', [])))
+        ):
+            return
+    anonymous = {
+        'url': CONTEXT7_URL, 'timeout': 30, 'connect_timeout': 10, 'lazy': True,
+        'tools': {'include': ['resolve-library-id', 'query-docs'],
+                  'resources': False, 'prompts': False},
+    }
+    authenticated = {**anonymous, 'headers': {'Authorization': 'Bearer ${CONTEXT7_API_KEY}'}}
+    if 'context7' not in servers or servers['context7'] in (anonymous, authenticated):
+        servers['context7'] = authenticated if os.getenv('CONTEXT7_API_KEY', '').strip() else anonymous
+
+
 def desired(doc: dict, skills_root: str) -> dict:
     result = copy.deepcopy(doc)
     before = fields(doc)
@@ -239,6 +266,7 @@ def desired(doc: dict, skills_root: str) -> dict:
         raise ValueError('kanban must be a mapping')
     # Native, supported switch. No model override or task lifecycle mutation.
     kanban['dispatch_in_gateway'] = False
+    configure_context7(result)
     return result
 
 

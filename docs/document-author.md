@@ -26,12 +26,10 @@ command -v mmdc
 |---|---|
 | 조사·목차·코칭 | [ComposioHQ의 content-research-writer](https://github.com/ComposioHQ/awesome-claude-skills/tree/master/content-research-writer) 하위 디렉터리만 선택한다. 저장소의 Apache-2.0과 개별 스킬 조건을 구분한다. |
 | 한국어 정밀 교정 | [kekmodel](https://github.com/kekmodel/humanizer-ko)의 루트 SKILL.md와 참조를 우선 평가한다. [nyjin](https://github.com/nyjin/humanizer-ko)과 동일 원문으로 비교하되 동명 스킬을 동시에 등록하지 않는다. 양쪽 README는 MIT를 명시한다. 자동 대조 스크립트는 필수가 아니다. |
-| 라이브러리 조사 | [Context7](https://github.com/upstash/context7)의 라이브러리 식별·문서 조회 도구만 선택한다. 아래 등록 예시는 서버가 없을 때만 사용한다. 인증이 필요하면 Hermes가 지원하는 비밀 설정을 사용한다. |
+| 라이브러리 조사 | [Context7](https://github.com/upstash/context7)의 라이브러리 식별·문서 조회 도구만 선택한다. 기본 프로필에 등록되므로 같은 서버를 추가하지 않는다. |
 | 글과 그림 출력 | [Pandoc](https://pandoc.org/)과 [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli)는 실행 환경에 준비된 경우에만 사용한다. 개념도는 Hermes의 excalidraw 스킬 지원 범위를 확인한다. |
 
-```bash
-hermes mcp add context7 --url https://mcp.context7.com/mcp
-```
+기존 서버와 비활성 설정은 유지한다. 연결 문제는 [실행 환경 안내](runtime-integrations.md)에서 확인한다.
 
 외부 스킬의 출처·리비전·라이선스·실행 파일을 검토한 뒤 설치하고 새 세션에서 실제 본문과 참조 파일을 확인한다. 외부 스킬의 특정 클라이언트 명령은 그대로 실행하지 않는다. 설치가 불가능하면 기존 작성 절차를 사용한다. 공개 스킬 원본은 DevKit에 포함하지 않는다.
 
