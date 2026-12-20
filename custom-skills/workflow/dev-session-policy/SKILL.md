@@ -1,6 +1,6 @@
 ---
 name: dev-session-policy
-description: Hermes DevKit 기본 대화형 개발 정책. 논의는 자유롭게 진행하고 실제 변경 직전에 구현 계획·사용 스킬을 공개해 한 번 승인받은 뒤 직접 구현·검증한다.
+description: 현재 요청을 논의·조사·구현으로 구분하고, 변경 전에 계획과 사용할 스킬을 제시한다.
 version: 0.5.0
 author: local
 platforms: [linux]
@@ -60,7 +60,7 @@ Hermes DevKit에서 새 대화 세션을 시작할 때 자동으로 읽는 기�
 ```
 
 - 승인용 질문은 하나, 일반 선택지는 두 개만 보낸다. DevKit CLI가 내장 자유입력 항목을 **3. 추가 요구사항**으로 표시한다. choices에 세 번째 항목을 추가하지 않는다. 사용자는 숫자 또는 방향키·Enter로 선택하며 3번은 별도 에이전트 응답 없이 즉시 입력 모드로 바뀐다.
-- `outcome=submitted`, 해당 response의 `status=answered`, `approval.action=proceed` 및 `approval.approved=true`를 모두 확인한 경우만 **1. 작업 진행** 승인이다. `user_response`의 문장·숫자·키워드를 분석해 이 결과를 대신하지 않는다.
+- `outcome=submitted`, 해당 응답의 `status=answered`, `approval.action=proceed` 및 `approval.approved=true`를 모두 확인한 경우만 **1. 작업 진행** 승인이다. `user_response`의 문장·숫자·키워드를 분석해 이 결과를 대신하지 않는다.
 - **2. 작업 보류**(`approval.action=hold`)면 변경하지 않고 대화로 돌아간다. 자동 재시도·카드 생성·기존 변경 원복을 하지 않는다.
 - **3. 추가 요구사항**(`approval.action=requirements`)의 `approval.requirements`를 수정 요청으로 읽고 변경은 시작하지 않는다. 입력란에 "작업 진행"이라고 적어도 승인이 아니다. 필요한 논의를 일반 대화로 이어가고, 실제 착수 시 수정된 계획·스킬을 공개한 뒤 같은 UI로 다시 승인받는다.
 - 빈 추가 입력은 제출하지 않고 입력 상태를 유지한다. Esc·취소·시간 초과·미응답·전달 실패·도구 미지원·`approval` 결과 누락은 모두 미승인이다. UI 오류는 알리고 변경을 중단하며 텍스트 승인으로 조용히 우회하지 않는다.
@@ -68,7 +68,7 @@ Hermes DevKit에서 새 대화 세션을 시작할 때 자동으로 읽는 기�
 
 ### 사용 스킬의 실제 확인
 - 작업에 필요한 최소 스킬을 선정하고 `skill_view` 또는 파일 읽기 도구로 본문을 실제 읽은 뒤 이름·선정 이유·확인 상태를 공개한다. 카탈로그에 보이거나 `related_skills`에 있다는 것만으로 로드 완료라고 표시하지 않는다.
-- 사용자가 지정한 스킬과 실제 업무에 필요한 전문 스킬을 빠뜨리지 않는다. 예를 들어 논리 DBML 작성은 `dev-project-pattern`와 `dev-data-modeling`을 먼저 확인한다. 기존 프로젝트 관례가 필요한 경우에만 `dev-project-pattern`을 추가한다. 모든 스킬을 일괄 로드하지 않는다.
+- 사용자가 지정한 스킬과 실제 업무에 필요한 전문 스킬을 빠뜨리지 않는다. 예를 들어 논리 DBML을 작성할 때는 `dev-data-modeling`을 확인하고 작업 범위나 기존 관례를 조사할 때 `dev-project-pattern`의 데이터 지침을 참고한다. 모든 스킬을 일괄 로드하지 않는다.
 - 현재 세션에서 이미 읽었고 내용 변경이 없다면 그 근거를 재사용한다. 사용자 지정 또는 안전·계약상 필수 스킬이 없거나 읽기 실패하면 `미확인`과 이유를 공개하고 그 스킬이 필요한 변경은 시작하지 않는다. 일반 지식으로 몰래 대체하거나 스킬을 적용했다고 주장하지 않는다. 범위를 줄이거나 대안을 쓰려면 변경된 계획으로 승인받는다. 그 외 선택 스킬이 없으면 기존 프로젝트 규칙과 확인 가능한 근거로 작업을 진행하고 미사용 이유만 보고한다.
 - 적합한 추가 전문 스킬이 없는 단순 수정은 `dev-session-policy`만 적용하고 그 이유를 명시할 수 있다. 필요한 전문 스킬을 생략하는 구실로 쓰지 않는다.
 
@@ -92,7 +92,7 @@ Hermes DevKit에서 새 대화 세션을 시작할 때 자동으로 읽는 기�
 - 사용자의 구현 중 추가 지시와 완료 후 수정 요청은 위 승인 범위 규칙에 따라 같은 세션에서 반영한다.
 
 ## 선택적 Kanban
-- 중요한 작업·미완료 항목은 사용자가 요청했을 때 기록하고, 자동으로 새 카드를 생성하거나 dispatch하지 않는다.
+- 중요한 작업·미완료 항목은 사용자가 요청했을 때 기록하고, 자동으로 새 카드를 생성하거나 작업 분배하지 않는다.
 - 기존 카드/메모리를 읽고 참고할 수 있으나 Standard Flow worker가 점유 중인 카드의 소유권·진행 상태를 임의 변경하지 않는다.
 - Kanban 기능 장애 때문에 일반 코드 개발을 중단하지 않는다. 사용자가 요청한 기록이 실패하면 실패를 명시한다.
 
@@ -100,7 +100,7 @@ Hermes DevKit에서 새 대화 세션을 시작할 때 자동으로 읽는 기�
 - 대상 프로젝트에 이미 존재하는 AGENTS.md/관례/빌드 설정이 소스 변경의 기준이다. 역할 기반 승인·인계 계약은 적용하지 않는다.
 - Java/Spring/Kotlin/Frontend/DB 관련 스킬을 필요한 경우에만 불러온다. 모든 스킬 본문을 한꺼번에 읽지 않는다.
 - 백엔드 테스트 작성·수정이 포함되면 `/opt/data/shared/references/backend-test-style-policy.md`를 읽고 기존 구현 계획의 검증 항목에 선택한 테스트 스타일만 한 줄로 안내한다. 테스트 단순 실행이나 무관한 작업에는 강제하지 않는다. 별도 선택창·새 챕터·추가 승인을 만들거나 동일 실행·재시도마다 반복하지 않는다. 기존 승인과 최종 실행 결과 보고는 유지한다.
-- 프로젝트의 기존 JDK·Maven·Gradle·Node·package manager를 우선한다. Windows bind mount 보호를 위해 DevKit의 격리 방식을 우선하고, 안전한 Linux-native workspace에서는 기존 도구를 직접 사용할 수 있다. 선택 도구의 부재만으로 코드 분석·수정을 차단하지 않는다.
+- 프로젝트의 기존 JDK·Maven·Gradle·Node·패키지 관리자를 우선한다. Windows bind 마운트 보호를 위해 DevKit의 격리 방식을 우선하고, 안전한 Linux-native 작업 공간에서는 기존 도구를 직접 사용할 수 있다. 선택 도구의 부재만으로 코드 분석·수정을 차단하지 않는다.
 - 실질적 테스트를 실행하고 통과/실패/미실행 이유를 보고한다. `dev-change-review`는 선택적 자체 검토이므로 독립 Reviewer와 동일하게 표현하지 않는다.
 - 변경 내용은 최소화하고 기존 코드·파일 및 미커밋 변경을 보존한다. Git commit/push/PR/merge는 사용자가 요청할 때만 수행한다.
 
@@ -124,7 +124,7 @@ Hermes DevKit에서 새 대화 세션을 시작할 때 자동으로 읽는 기�
 - 보고서·안내문·연동 가이드와 기존 문장 수정에는 `dev-docs-author`를 필요할 때만 읽는다. 자연스러운 한국어 정책을 적용하고 실제 파일 작업은 설치된 공식 스킬에 맡긴다. 기능 문서와 API 문서는 기존 담당 스킬의 범위·상태·계약을 유지한다. 일반 코드 작업이나 문서 단순 조회에는 강제하지 않는다.
 
 ## 공통 검증 헬퍼
-- Java/Spring의 Maven·Gradle을 검증할 때 프로젝트 버전/기존 명령과 `/opt/data` 실행·캐시 격리 정책을 유지하고 `/opt/devkit/scripts/verification/`의 역할 독립 helper를 필요 시 사용한다. Coder Worker나 Kanban Task ID를 필수로 요구하지 않는다.
+- Java/Spring의 Maven·Gradle을 검증할 때 프로젝트 버전/기존 명령과 `/opt/data` 실행·캐시 격리 정책을 유지하고 `/opt/devkit/scripts/verification/`의 역할 독립 보조 도구를 필요 시 사용한다. Coder Worker나 Kanban 작업 ID를 필수로 요구하지 않는다.
 
 ## PR 병합 후 Worktree·브랜치 정리
-- merged PR과 브랜치 ref를 증명한 뒤 Worktree·local/remote branch를 선택 정리하는 요청에는 `dev-git-cleanup`을 필요 시 호출한다. 일반 Worktree 삭제는 `dev-worktree-remove`를 우선 사용한다. 원격 ref 삭제는 별도 확인한다.
+- merged PR과 브랜치 ref를 증명한 뒤 Worktree·local/remote 브랜치를 선택 정리하는 요청에는 `dev-git-cleanup`을 필요 시 호출한다. 일반 Worktree 삭제는 `dev-worktree-remove`를 우선 사용한다. 원격 ref 삭제는 별도 확인한다.

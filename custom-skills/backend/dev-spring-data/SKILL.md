@@ -1,6 +1,6 @@
 ---
 name: dev-spring-data
-description: Spring Data JPA/JPA 구현에서 단순 조회는 Data JPA 메서드 쿼리를 우선하고 복잡·동적 조회는 QueryDSL로 해결하며 Native Query는 최후 수단으로 제한한다.
+description: Spring Data JPA의 단순 조회는 메서드 쿼리, 복잡한 동적 조회는 QueryDSL로 구현한다.
 version: 0.2.0
 author: local
 platforms: [linux]
@@ -14,20 +14,20 @@ metadata:
 
 # dev-spring-data
 
-JPA/Spring Data JPA/QueryDSL 관련 persistence 작업에 적용하는 capability Skill이다.
+JPA/Spring Data JPA/QueryDSL 관련 영속성 작업에 적용하는 스킬이다.
 
 먼저 `dev-spring-feature`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다.
 
 ## 적용 대상
 
 ```text
-Entity / Embeddable / Value Object mapping
-Spring Data Repository
-Derived Method Query
+Entity / Embeddable / Value Object 매핑
+Spring Data 저장소
+메서드 이름 기반 쿼리
 JPQL/QueryDSL
 Projection / Paging / Fetch Join
 AttributeConverter
-N+1 / persistence performance
+N+1 / 영속성 성능
 ```
 
 ## Query 선택 정책
@@ -67,10 +67,10 @@ countByStatus
 Projection
 복잡한 Paging/Sorting
 Fetch Join
-하나의 derived method로 읽기 어려운 조회
+하나의 derived 메서드로 읽기 어려운 조회
 ```
 
-프로젝트에 기존 QueryDSL support/custom repository 패턴이 있으면 그 구조를 그대로 재사용한다.
+프로젝트에 기존 QueryDSL support/custom 저장소 패턴이 있으면 그 구조를 그대로 재사용한다.
 
 ### 3) Native Query 제한
 
@@ -79,28 +79,28 @@ Fetch Join
 Native Query는 다음과 같이 Data JPA/QueryDSL로 현실적으로 해결하기 어려운 근거가 있을 때만 사용한다.
 
 ```text
-DB vendor 전용 기능
+DB 공급자 전용 기능
 QueryDSL/JPQL 표현 불가 또는 비현실적 구현
 명확한 성능 근거가 있는 DB-specific query
-반드시 보존해야 하는 legacy query contract
+반드시 보존해야 하는 legacy query 계약
 ```
 
 사용 전 handoff/plan에 다음을 기록한다.
 
 ```text
-Why Method Query is insufficient
-Why QueryDSL is insufficient
-Why Native Query is required
-DB compatibility / migration impact
+메서드 쿼리만으로 부족한 이유
+QueryDSL만으로 부족한 이유
+네이티브 쿼리가 필요한 이유
+DB 호환성 / 마이그레이션 impact
 Verification
 ```
 
-## Entity / Mapping
+## 엔티티와 매핑
 
-- Entity naming, constructor/setter policy, association ownership, fetch/cascade, enum/value persistence는 기존 프로젝트를 따른다.
-- 새 association은 N+1, cascade/orphanRemoval, lifecycle 영향을 확인한다.
+- Entity 명명, constructor/setter policy, association 관리 책임, fetch/cascade, enum/value 영속성은 기존 프로젝트를 따른다.
+- 새 association은 N+1, cascade/orphanRemoval, 생명주기 영향을 확인한다.
 - `EAGER` 또는 광범위한 cascade를 편의상 추가하지 않는다.
-- Converter가 이미 있으면 재사용하고 null/legacy persisted value를 확인한다.
+- Converter가 이미 있으면 재사용하고 null/legacy persisted 값을 확인한다.
 
 ## Converter / 암호화 샘플의 선택적 적용
 
@@ -110,27 +110,27 @@ Converter 신규 작성·변경 또는 저장값 암복호화/해싱이 실제 �
 
 명시적 `@Convert`, null/빈 값, 기존 암호문, 저장·조회 round-trip과 재저장을 확인한다. Argon2 해싱은 암복호화와 구분하고 해시를 재저장할 때 재해시하는 Converter 패턴을 자동 채택하지 않는다. 필요한 샘플만 읽고 실제 읽은 경로·재사용 대상·차이·검증을 기존 계획에 기록한다. 전체 샘플 복사·새 의존성 자동 설치·운영 데이터 변경은 하지 않는다.
 
-## Repository / QueryDSL
+## 저장소와 QueryDSL
 
-- existing repository split/custom interface/implementation naming을 따른다.
+- existing 저장소 split/custom interface/implementation 명명을 따른다.
 - query에서 API/DB/File 호출을 하지 않는다.
 - paging query는 count query 비용과 ordering 안정성을 확인한다.
-- collection fetch join + paging 등 JPA 제약을 무시하지 않는다.
-- loop/collection pipeline 내 repository 반복 호출은 N+1 가능성을 확인한다.
+- 컬렉션 fetch join + paging 등 JPA 제약을 무시하지 않는다.
+- loop/collection pipeline 내 저장소 반복 호출은 N+1 가능성을 확인한다.
 
 ## Dependency 정책
 
-프로젝트에 QueryDSL이 없는데 복잡 쿼리가 필요한 경우 자동으로 dependency를 추가하지 않는다. dependency 추가는 합의된 직접 개발 결정사항으로 올린다.
+프로젝트에 QueryDSL이 없는데 복잡 쿼리가 필요한 경우 자동으로 의존성을 추가하지 않는다. 의존성 추가는 합의된 직접 개발 결정사항으로 올린다.
 
-## Verification / Evidence
+## 검증 및 근거
 
 ```text
-Skill: dev-spring-data
+스킬: dev-spring-data
 Detected JPA / QueryDSL versions
-Pattern References
+관례를 확인한 자료
 Query Strategy: METHOD_QUERY | QUERYDSL | NATIVE
-Reason for Strategy
+전략 선택 이유
 SQL/N+1 considerations
 Repository/Integration Tests
-Residual Risk
+남은 위험
 ```

@@ -1,6 +1,6 @@
 ---
 name: dev-data-modeling
-description: Use Case에서 주제영역·데이터 책임·소유권·lifecycle·cardinality·Current/History/Snapshot/Derived를 정의하고 canonical logical DBML로 표현하는 DBMS 중립 DBA capability.
+description: 업무 개념 사이의 관계, 소유권과 이력을 논리 모델로 설계하고 DBML로 표현한다.
 version: 0.4.1
 author: local
 platforms: [linux]
@@ -14,7 +14,7 @@ metadata:
 
 # dev-data-modeling
 
-Design-Time DBA의 **논리 모델링** capability다. Use Case와 업무 의미를 기준으로 Subject Area와 logical relational model을 확정한다. 특정 DBMS DDL, 물리 table 이름, migration framework, ORM annotation을 먼저 선택하지 않는다.
+Design-Time DBA의 **논리 모델링** 기능이다. 사용 사례와 업무 의미를 기준으로 주제 영역과 논리 relational 모델을 확정한다. 특정 DBMS DDL, 물리 테이블 이름, 마이그레이션 프레임워크, ORM 애너테이션을 먼저 선택하지 않는다.
 
 `/opt/data/shared/references/development-contract.md`를 적용한다. Data DESIGN_FIRST는 논리 설계를 의미하며, 설계 요청만으로 물리화 권한을 추정하지 않는다. 구현까지 합의된 경우 같은 세션에서 다음 단계로 이어갈 수 있다.
 
@@ -23,69 +23,69 @@ Design-Time DBA의 **논리 모델링** capability다. Use Case와 업무 의미
 DBA가 결정한다.
 
 ```text
-Subject Area
+주제 영역
 Logical Entity / Logical Table
-책임 / ownership / lifecycle
+책임 / 관리 책임 / 생명주기
 Current / History / Snapshot / Derived
 cardinality / relationship
-logical key intent / nullable 의미
-업무 불변식과 Use Case 검증
-canonical logical DBML
+논리 key intent / nullable 의미
+업무 불변식과 사용 사례 검증
+표준 논리 DBML
 ```
 
 DBA가 결정하지 않는다.
 
 ```text
-tbl_<subject_area>_<entity> 물리 table 이름
-PostgreSQL/MSSQL/Oracle/MySQL/MariaDB 전용 type
+tbl_<subject_area>_<entity> 물리 테이블 이름
+PostgreSQL/MSSQL/Oracle/MySQL/MariaDB 전용 타입
 IDENTITY / SEQUENCE / AUTO_INCREMENT 같은 물리 생성 방식
-vendor-specific index option
+DBMS별 인덱스 옵션
 CREATE / ALTER / DROP TABLE SQL
-Flyway / Liquibase changelog 또는 migration file
-JPA @Table / @Column annotation
-실제 DB migration 실행
+Flyway / Liquibase changelog 또는 마이그레이션 file
+JPA @Table / @Column 애너테이션
+실제 DB 마이그레이션 실행
 ```
 
-위 물리화는 승인된 logical model을 입력으로 **별도 승인된 마이그레이션 단계**에서 구현 단계의 `dev-db-migration`이 담당한다.
+위 물리화는 승인된 논리 모델을 입력으로 **별도 승인된 마이그레이션 단계**에서 구현 단계의 `dev-db-migration`이 담당한다.
 
 ## 단계별 산출물
-현재 논리 설계에서는 합의한 DBML·업무 불변식·미확정 사항과 물리화 필요 여부를 기록한다. 물리화가 필요해도 카드 생성/분리나 자동 구현을 요구하지 않는다. 실제 migration 파일·JPA mapping은 합의된 다음 단계에서 `dev-db-migration`으로 처리한다.
+현재 논리 설계에서는 합의한 DBML·업무 불변식·미확정 사항과 물리화 필요 여부를 기록한다. 물리화가 필요해도 카드 생성/분리나 자동 구현을 요구하지 않는다. 실제 마이그레이션 파일·JPA 매핑은 합의된 다음 단계에서 `dev-db-migration`으로 처리한다.
 
 ## 실행 순서
 
 ```text
-1. Use Case와 business rule 확인
-2. 기존 domain/data model reference 확인
-3. Subject Area 정의 또는 기존 승인 정의 재사용
+1. 사용 사례와 업무 규칙 확인
+2. 기존 domain/data 모델 참조 확인
+3. 주제 영역 정의 또는 기존 승인 정의 재사용
 4. 책임/ownership/lifecycle 분류
 5. Current / History / Snapshot / Derived 구분
-6. cardinality와 관계 lifecycle 검증
-7. logical table/association 결정
-8. canonical DBML + TableGroup Subject Area 반영
-9. Use Case로 재검증
+6. cardinality와 관계 생명주기 검증
+7. 논리 table/association 결정
+8. 표준 DBML + TableGroup 주제 영역 반영
+9. 사용 사례로 재검증
 10. Logical Model Handoff 생성
-11. 승인된 DBML materialization 후 DESIGN Task 종료
+11. 승인된 DBML materialization 후 DESIGN 작업 종료
 ```
 
-## Subject Area 규칙
+## 주제 영역 규칙
 
-Subject Area는 화면 메뉴나 임시 기능명이 아니라 데이터 책임의 안정적인 업무 경계다.
+주제 영역은 화면 메뉴나 임시 기능명이 아니라 데이터 책임의 안정적인 업무 경계다.
 
 ```text
 좋음: household, investment, market, budget
-주의: common, misc, etc, management, data
+주의: common, misc, etc, management, 데이터
 ```
 
 원칙:
 
-- Subject Area는 lowercase snake_case를 사용한다.
-- 동일 의미의 유사 Subject Area를 임의로 추가하지 않는다.
-- 기존 승인 Subject Area가 있으면 우선 재사용한다.
-- 새로운 Subject Area가 필요하면 책임·소유권·lifecycle 근거를 남긴다.
-- `common`, `misc`, `etc`, `system` 같은 포괄 영역은 실제 독립 책임 근거 없이 fallback으로 사용하지 않는다.
-- 하나의 logical table은 기본적으로 하나의 canonical Subject Area에 속한다. 교차 영역 관계는 Ref로 표현하지 중복 소속으로 해결하지 않는다.
+- 주제 영역은 lowercase snake_case를 사용한다.
+- 동일 의미의 유사 주제 영역을 임의로 추가하지 않는다.
+- 기존 승인 주제 영역이 있으면 우선 재사용한다.
+- 새로운 주제 영역이 필요하면 책임·소유권·생명주기 근거를 남긴다.
+- `common`, `misc`, `etc`, `system` 같은 포괄 영역은 실제 독립 책임 근거 없이 대체 처리로 사용하지 않는다.
+- 하나의 논리 테이블은 기본적으로 하나의 표준 주제 영역에 속한다. 교차 영역 관계는 Ref로 표현하지 중복 소속으로 해결하지 않는다.
 
-Canonical DBML에서는 `TableGroup`을 Subject Area의 machine-readable 표현으로 사용한다.
+Canonical DBML에서는 `TableGroup`을 주제 영역의 machine-readable 표현으로 사용한다.
 
 ```dbml
 Table account {
@@ -106,10 +106,10 @@ TableGroup investment {
 Ref: holding.account_id > account.id
 ```
 
-새 canonical logical model에서는 Subject Area 안의 logical table을 가능한 한 local entity 이름으로 표현한다.
+새 표준 논리 모델에서는 주제 영역 안의 논리 테이블을 가능한 한 로컬 entity 이름으로 표현한다.
 
 ```text
-Subject Area: investment
+주제 영역: investment
 Logical Table: account
 
 권장: account
@@ -117,7 +117,7 @@ Logical Table: account
 금지: tbl_investment_account   # 물리 이름
 ```
 
-기존 프로젝트의 승인된 logical naming을 대규모 rename하지 않는다. `investment_account` 같은 기존 logical name은 유지할 수 있으며 구현 단계 physicalization이 Subject Area prefix 중복을 방지한다.
+기존 프로젝트의 승인된 논리 명명을 대규모 rename하지 않는다. `investment_account` 같은 기존 논리 name은 유지할 수 있으며 구현 단계 physicalization이 주제 영역 prefix 중복을 방지한다.
 
 ## 분리 기준
 
@@ -128,7 +128,7 @@ Logical Table: account
 소유권
 생명주기
 cardinality
-transaction/concurrency boundary
+transaction/concurrency 경계
 history/snapshot 요구
 조회/쓰기 패턴
 독립 확장 가능성
@@ -138,17 +138,17 @@ history/snapshot 요구
 
 ## DBML
 
-기존 프로젝트 표준이 없으면 `docs/data/schema.dbml`을 canonical relational model로 사용한다.
+기존 프로젝트 표준이 없으면 `docs/data/schema.dbml`을 표준 relational 모델로 사용한다.
 
 ```text
-Data Model Mode: LOGICAL_RELATIONAL
+Data Model 방식: LOGICAL_RELATIONAL
 ```
 
-Canonical DESIGN_FIRST 모델에서는 vendor-specific physical option을 넣지 않고 Subject Area를 `TableGroup`으로 기록한다.
+Canonical DESIGN_FIRST 모델에서는 vendor-specific 물리 옵션을 넣지 않고 주제 영역을 `TableGroup`으로 기록한다.
 
 ### 논리명/설명 Note 규격
 
-새로 작성하거나 의미 있게 변경하는 canonical logical DBML은 DBML 표준 `Note` 문법으로 한글 논리명을 함께 기록한다. 별도 `logical_name` custom property를 canonical 규격으로 만들지 않는다.
+새로 작성하거나 의미 있게 변경하는 표준 논리 DBML은 DBML 표준 `Note` 문법으로 한글 논리명을 함께 기록한다. 별도 `logical_name` custom 속성을 표준 규격으로 만들지 않는다.
 
 - Table 물리/식별 이름은 기존 규칙대로 영문 lowercase snake_case를 유지한다.
 - Table `Note`의 **첫 줄은 한글 논리 테이블명**으로 작성한다.
@@ -175,7 +175,7 @@ Table investment_funding_plan {
 }
 ```
 
-이 Note는 canonical logical DBML의 사람이 읽는 논리명/설명 계약이며, 특정 IDE plugin이나 외부 시각화 도구의 전용 metadata에 의존하지 않는다.
+이 Note는 표준 논리 DBML의 사람이 읽는 논리명/설명 계약이며, 특정 IDE 플러그인이나 외부 시각화 도구의 전용 metadata에 의존하지 않는다.
 
 DBML 변경 후 lightweight guard:
 
@@ -186,11 +186,11 @@ python3 /opt/custom-skills/data/dev-data-modeling/scripts/dbml_guard.py \
   --require-subject-area
 ```
 
-`--require-subject-area`는 canonical DBA model에 사용한다. 기존 프로젝트가 별도 DBML convention을 갖는 SOURCE_SYNC 작업은 해당 프로젝트 convention을 우선하고 자동으로 전체 DBML을 재구성하지 않는다.
+`--require-subject-area`는 표준 DBA 모델에 사용한다. 기존 프로젝트가 별도 DBML 관례를 갖는 SOURCE_SYNC 작업은 해당 프로젝트 관례를 우선하고 자동으로 전체 DBML을 재구성하지 않는다.
 
-이 guard는 full DBML parser가 아니다. duplicate Table, top-level Ref target, Subject Area membership, logical/physical naming drift, vendor-specific token 위험만 빠르게 점검한다. 실제 syntax/rendering은 프로젝트의 DBML parser/CI 또는 DBML Canvas 같은 Human View로 확인한다.
+이 guard는 full DBML parser가 아니다. duplicate Table, top-level Ref 대상, 주제 영역 membership, logical/physical 명명 drift, vendor-specific token 위험만 빠르게 점검한다. 실제 syntax/rendering은 프로젝트의 DBML parser/CI 또는 DBML Canvas 같은 Human View로 확인한다.
 
-## Use Case Validation
+## 사용 사례 검증
 
 관련되는 경우 최소 다음을 검토한다.
 
@@ -201,31 +201,31 @@ child add/remove
 partial/full delete 또는 종료
 중복 입력
 history 보존
-snapshot 생성
+스냅샷 생성
 동시 수정
 대량 조회/paging
-migration/backfill에 필요한 logical intent
+migration/backfill에 필요한 논리 intent
 ```
 
-물리 migration 전략 자체는 구현 단계 책임이며 DBA는 그 전략에 필요한 업무 의미와 불변식만 handoff한다.
+물리 마이그레이션 전략 자체는 구현 단계 책임이며 DBA는 그 전략에 필요한 업무 의미와 불변식만 handoff한다.
 
-## Logical Model Gate
+## 논리 모델 검토 기준
 
-새 table 또는 의미 있는 관계 변경은 다음 상태를 사용한다.
+새 테이블 또는 의미 있는 관계 변경은 다음 상태를 사용한다.
 
 ```text
 Data Model Status: DRAFT | APPROVED
 ```
 
-`DRAFT`를 Agent가 임의로 `APPROVED`로 승격하지 않는다. 구현 단계 physicalization은 `APPROVED` logical model만 입력으로 사용한다.
+`DRAFT`를 Agent가 임의로 `APPROVED`로 승격하지 않는다. 구현 단계 physicalization은 `APPROVED` 논리 모델만 입력으로 사용한다.
 
-## Handoff
+## 작업 인계
 
 ```text
 Data Modeling:
 - Subject Areas:
-- Subject Area Rationale:
-- Logical Tables by Subject Area:
+- 주제 영역 Rationale:
+- Logical Tables by 주제 영역:
 - Responsibilities:
 - Ownership/Lifecycle:
 - Cardinality:
@@ -240,7 +240,7 @@ Data Modeling:
 - Work Unit Boundary: SINGLE_UNIT | SPLIT_REQUIRED
 - Follow-up Required: YES | NO
 - Follow-up Work Unit: MIGRATION | NONE
-- Follow-up Input: approved/materialized logical DBML | NONE
-- Excluded Follow-up Scope:
+- Follow-up Input: approved/materialized 논리 DBML | NONE
+- Excluded Follow-up 범위:
 - Open Model Questions:
 ```

@@ -5,10 +5,10 @@
 <!-- HERMES-PROJECT:START -->
 
 ## Hermes DevKit 프로젝트
-- Repository: `/workspace/hermes-agent-devkit`
-- Default base branch: `dev`
-- Worktree root: `/workspace/.worktrees/hermes-agent-devkit`
-- Active Hermes profile: `default`
+- 저장소: `/workspace/hermes-agent-devkit`
+- 기본 브랜치: `dev`
+- 워크트리 루트: `/workspace/.worktrees/hermes-agent-devkit`
+- 사용 프로필: `default`
 - Kanban: 선택적 기록
 
 DevKit 설치·업데이트·승인 UI를 변경할 때 관련 최소 검증만 수행한다. 스킬 문서의 단순 변경은 전체 CI나 컨테이너 재생성을 강제하지 않는다.

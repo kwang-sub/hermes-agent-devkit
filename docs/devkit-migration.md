@@ -18,8 +18,8 @@ docker stop --time 30 hermes-dev
 .\update-devkit.ps1
 ```
 
-`plan`은 읽기 전용이다. `migrate`는 서비스가 정지된 경우만 실행되며 기존 transaction lock, 충돌·활성 카드 확인, private backup, journal 및 실패 원복을 유지한다. 단순히 이전 역할을 사용하지 않는다는 이유로 카드 상태를 바꾸거나 OAuth·메모리·세션을 병합하지 않는다. 과거 역할 홈은 `/opt/data/devkit-state/legacy-profiles/`에 보관하며 이전 archive/backup은 기존 위치에 남긴다.
+`plan`은 읽기 전용이다. `migrate`는 서비스가 정지된 경우만 실행되며 기존 트랜잭션 lock, 충돌·활성 카드 확인, private backup, journal 및 실패 원복을 유지한다. 단순히 이전 역할을 사용하지 않는다는 이유로 카드 상태를 바꾸거나 OAuth·메모리·세션을 병합하지 않는다. 과거 역할 홈은 `/opt/data/devkit-state/legacy-profiles/`에 보관하며 이전 archive/backup은 기존 위치에 남긴다.
 
-중단된 journal, 알 수 없는 schema, 기존 archive 충돌, symlink 또는 실제 작업이 있는 경우 자동 복구하지 않는다. 기존 파일과 기록을 검토한다. 볼륨 삭제 또는 `docker compose down -v`로 우회하지 않는다.
+중단된 journal, 알 수 없는 스키마, 기존 archive 충돌, symlink 또는 실제 작업이 있는 경우 자동 복구하지 않는다. 기존 파일과 기록을 검토한다. 볼륨 삭제 또는 `docker compose down -v`로 우회하지 않는다.
 
 일상 업데이트 또는 신규 설치에는 이관 명령을 실행하지 않는다.

@@ -1,14 +1,14 @@
 # dev-work-intake v0.1.3
 
-Jira Cloud Issue를 Read-only로 조회해 Source-independent Work Item으로 정규화하는 Orchestrator Skill입니다.
+Jira Cloud 이슈를 읽기 전용으로 조회해 Source-independent Work Item으로 정규화하는 Orchestrator 스킬입니다.
 
 ## 현재 지원
 
 ```text
 Jira Cloud ✅
 Text        → 현재 DevKit 세션에서 직접 처리
-Notion      미래 Adapter
-Slack       미래 Adapter
+Notion      미래 어댑터
+Slack       미래 어댑터
 ```
 
 ## 설정 우선순위
@@ -16,7 +16,7 @@ Slack       미래 Adapter
 ```text
 Docker Compose .env
 → Container Environment
-→ optional /opt/data/profiles/orchestrator/.env fallback
+→ optional /opt/data/profiles/orchestrator/.env 대체 처리
 ```
 
 ## 연결 확인
@@ -25,12 +25,12 @@ Docker Compose .env
 python3 "${HERMES_SKILL_DIR}/scripts/jira_intake.py" --check
 ```
 
-## Issue 정규화
+## 이슈 정규화
 
 ```bash
 python3 "${HERMES_SKILL_DIR}/scripts/jira_intake.py" --issue DSB-39
 ```
 
-Jira Project Key는 Repository 결정값이 아니라 Project Hint입니다. 실제 Project는 `대상 프로젝트 확인`가 Managed Metadata에서 후보를 찾고, 사용자가 승인합니다.
+Jira Project Key는 저장소 결정값이 아니라 Project Hint입니다. 실제 Project는 `대상 프로젝트 확인`가 Managed Metadata에서 후보를 찾고, 사용자가 승인합니다.
 
 이번 버전은 문서/Workflow 계약 한글화이며 Jira 조회 Script의 핵심 로직은 변경하지 않았습니다.

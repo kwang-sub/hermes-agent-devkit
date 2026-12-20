@@ -4,8 +4,8 @@
 
 ```text
 Parent Tracking:
-- Parent Task ID: <existing-id>
+- Parent 작업 ID: <existing-id>
 - Relation: CHILD_WORK_UNIT
 ```
 
-native task_links 생성·dispatch·자동 완료 전이는 하지 않는다. 자식 카드 완료가 기능 전체 구현 완료를 보장하지 않는다. 기존 parent/child 카드를 자동 재분류하거나 과거 알림을 재발송하지 않는다.
+native task_links 생성·작업 분배·자동 완료 전이는 하지 않는다. 자식 카드 완료가 기능 전체 구현 완료를 보장하지 않는다. 기존 parent/child 카드를 자동 재분류하거나 과거 알림을 재발송하지 않는다.
