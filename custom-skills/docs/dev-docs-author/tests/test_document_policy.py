@@ -41,6 +41,29 @@ class DocumentPolicyTests(unittest.TestCase):
         self.assertIn("자체 검토", self.review)
         self.assertIn("자동 게시하지 않는다", self.routing)
 
+    def test_blog_intent_examples(self):
+        guide = read("references/blog-writing.md")
+        self.assertIn("references/blog-writing.md", self.skill)
+        cases = [line.strip("|").split("|") for line in guide.splitlines()
+                 if line.startswith("| ") and "요청" not in line]
+        routes = {q.strip(): (action.strip(), source.strip())
+                  for q, action, source in cases}
+        for query, expected in [
+            ("코드도 문제가 없다면 티스토리 기재 가능한 html 형태로 문서화 해주세요",
+             ("블로그 재작성", "완성 원고")),
+            ("티스토리용이지만 원문 그대로 HTML로 변환해줘", ("단순 변환", "원본")),
+            ("이미 확정한 블로그 원고를 HTML로 변환해줘", ("단순 변환", "확정 원고")),
+            ("Markdown을 HTML로 변환해줘", ("단순 변환", "원본")),
+        ]:
+            with self.subTest(query=query):
+                self.assertEqual(routes[query], expected)
+
+    def test_editorial_and_conversion_reviews_have_different_inputs(self):
+        self.assertIn("원본 → 완성 원고", self.review)
+        self.assertIn("완성 원고 → HTML", self.review)
+        self.assertIn("재작성 시 원본을 직접 변환하지 않는다", self.routing)
+        self.assertIn("공개 스킬이 없어도", self.skill)
+
     @unittest.skipUnless(shutil.which("pandoc"), "Pandoc 미설치")
     def test_article_fragment(self):
         command = next(line for line in self.routing.splitlines()
