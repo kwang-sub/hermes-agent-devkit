@@ -2,6 +2,45 @@
 
 `dev-docs-author`는 문서의 내용·문체·검토와 시안 선택 흐름을 담당한다. v0.2.0부터 신규·재디자인 PPT는 HTML 시안을 먼저 제시하고 선택 후 PPTX를 제작한다. 실제 파일 작업은 설치·검증된 `microsoft-office`, `pdf` 또는 지원 기능을 확인한 `tabella`를 사용한다. 설치된 스킬과 실행 도구를 확인한 뒤 해당 기능만 사용하며, `humanizer`는 선택 사항이다.
 
+## 전문 작성과 코칭 (v0.3.0)
+
+기존 명령 하나로 작업한다. 짧은 교정은 외부 조회 없이 처리한다.
+
+- `/dev-docs-author 현재 프로젝트의 JWT 인증 흐름을 초급 개발자용 블로그로 써줘. 사용 버전의 공식 문서와 비교하고 독립 검토도 해줘.`
+- `/dev-docs-author 이 학습 노트를 내 예문과 같은 말투로 다듬고 대표 수정 전후와 이유를 코칭해줘.`
+- `/dev-docs-author 이 글을 티스토리 본문 HTML로 변환하고 인증 흐름 PNG도 만들어줘. 게시는 하지 마.`
+
+### 선택 도구 준비
+
+기존 default 프로필에서 먼저 설치 목록을 확인한다. 문서 작성 중 자동 설치하거나 설정을 덮어쓰지 않는다. 공개 스킬은 [Hermes 설치 안내](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)에 따라 출처가 명시된 식별자로 설치한다. 사용 중인 CLI가 저장소 경로를 지원하는지 먼저 확인한다.
+
+```bash
+hermes skills list
+hermes skills install --help
+hermes mcp list
+command -v pandoc
+command -v mmdc
+```
+
+| 목적 | 선택할 도구와 확인 수준 |
+|---|---|
+| 조사·목차·코칭 | [ComposioHQ의 content-research-writer](https://github.com/ComposioHQ/awesome-claude-skills/tree/master/content-research-writer) 하위 디렉터리만 선택한다. 저장소의 Apache-2.0과 개별 스킬 조건을 구분한다. |
+| 한국어 정밀 교정 | [kekmodel](https://github.com/kekmodel/humanizer-ko)의 루트 SKILL.md와 참조를 우선 평가한다. [nyjin](https://github.com/nyjin/humanizer-ko)과 동일 원문으로 비교하되 동명 스킬을 동시에 등록하지 않는다. 양쪽 README는 MIT를 명시한다. 자동 대조 스크립트는 필수가 아니다. |
+| 라이브러리 조사 | [Context7](https://github.com/upstash/context7)의 라이브러리 식별·문서 조회 도구만 선택한다. 아래 등록 예시는 서버가 없을 때만 사용한다. 인증이 필요하면 Hermes가 지원하는 비밀 설정을 사용한다. |
+| 글과 그림 출력 | [Pandoc](https://pandoc.org/)과 [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli)는 실행 환경에 준비된 경우에만 사용한다. 개념도는 Hermes의 excalidraw 스킬 지원 범위를 확인한다. |
+
+```bash
+hermes mcp add context7 --url https://mcp.context7.com/mcp
+```
+
+외부 스킬의 출처·리비전·라이선스·실행 파일을 검토한 뒤 설치하고 새 세션에서 실제 본문과 참조 파일을 확인한다. 외부 스킬의 특정 클라이언트 명령은 그대로 실행하지 않는다. 설치가 불가능하면 기존 작성 절차를 사용한다. 공개 스킬 원본은 DevKit에 포함하지 않는다.
+
+### 실제 환경 인수 확인
+
+- 설치 전후 같은 기술 글·고객 안내문·학습 노트로 근거 오류, 수치·부정·예외 변경, 문체와 코칭 품질을 비교한다. 측정 가능한 경우만 응답 시간과 토큰을 기록한다.
+- Context7 정상·조회 실패, 웹 검색 미설정, 위임 가능·불가를 구분한다. 외부 입력에 사내 식별자가 없고 미실행 검증이 완료로 표시되지 않아야 한다.
+- 한글 PNG·SVG와 HTML 본문을 열고 티스토리 미리보기에서 코드·표와 이미지 교체를 확인한다. 실제 게시하지 않는다. 업데이트 후 사용자 설치와 설정이 유지되는지도 따로 확인한다.
+
 ## 가장 중요한 기준
 
 독자가 실제 업무에서 사용하는 말로 자연스럽게 쓴다. 불필요한 수식어·번역투·추상적인 칭찬을 줄이되 수치·조건·부정·예외·전문 용어는 보존한다. 이미 자연스러운 문장은 그대로 둔다. `최적화` 같은 단어를 무조건 금지하거나 단어 수로 평가하지 않는다.

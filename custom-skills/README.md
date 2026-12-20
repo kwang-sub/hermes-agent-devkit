@@ -30,7 +30,7 @@
 | 스킬 | 호출 방식 | 용도 |
 |---|---|---|
 | [dev-docs-feature](docs/dev-docs-feature/SKILL.md) | 직접 호출 | 기능 요구사항을 Markdown에 기록하고 실제 구현·검증 근거로 진행 상태를 갱신한다. |
-| [dev-docs-author](docs/dev-docs-author/SKILL.md) | 직접 호출 | 업무 문서를 한국어로 작성·편집한다. 새 PPT는 HTML 시안을 선택한 뒤 편집 가능한 PPTX로 만든다. |
+| [dev-docs-author](docs/dev-docs-author/SKILL.md) | 직접 호출 | 업무 문서와 기술 블로그를 작성하고 코칭·티스토리 HTML 출력을 지원한다. 새 PPT는 HTML 시안을 선택한 뒤 편집 가능한 PPTX로 만든다. |
 | [dev-docs-reference](docs/dev-docs-reference/SKILL.md) | 세션 선택 | 실제 설치 버전과 공식 문서·소스·타입 정의를 대조해 외부 API 사용법을 확인한다. |
 
 ## API 설계와 계약 · `api`
