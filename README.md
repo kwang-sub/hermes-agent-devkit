@@ -25,7 +25,7 @@ JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐�
 | Git 커밋·푸시·PR 게시 | `/dev-git-publish` |
 | 병합 후 Worktree·브랜치 정리 | `/dev-git-cleanup` |
 | 기능 논의·문서화·진행 상태 확인 | `/dev-docs-feature` |
-| 자연스러운 문서 작성·수정 및 여러 포맷 출력 | `/dev-docs-author` |
+| 한국어 문서·기술 블로그 작성, 코칭 및 티스토리 HTML 출력 | `/dev-docs-author` |
 | Markdown API 명세 작성·검토 | `/dev-api-spec` |
 | OpenAPI·Postman 문서 생성·갱신 | `/dev-api-docs` |
 | Jira 요구사항 읽기 | `/dev-work-intake` |
@@ -148,4 +148,3 @@ CI는 `.github/workflows/verify.yml` 하나다. 스킬을 추가하거나 수정
 Maven/Gradle 표준 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm을 제공하고 pnpm은 선택적으로 설치한다. Yarn/Bun은 해당 실행 환경이 있을 때 사용한다. DevKit을 위한 잠금 파일 마이그레이션은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
 
 상세 전환 경계는 `docs/devkit-migration.md`, 검증 이동 내역은 `docs/validation-history.md`를 참고한다.
-

@@ -6,6 +6,10 @@ import ast
 import json
 import re
 import unittest
+import shlex
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +30,46 @@ class DocumentPolicyTests(unittest.TestCase):
         cls.review = read("references/review-checklist.md")
         cls.fixture = json.loads(read("tests/fixtures/cases.json"))
         cls.cases = cls.fixture["cases"]
+
+    def test_optional_writing_routes(self):
+        for name in ("content-research-writer", "humanizer-ko"):
+            self.assertIn(name, self.skill)
+        sources = read("references/sources.md")
+        for tool in ("Context7", "web_search", "web_extract"):
+            self.assertIn(tool, sources)
+        self.assertIn("delegate_task", self.review)
+        self.assertIn("자체 검토", self.review)
+        self.assertIn("자동 게시하지 않는다", self.routing)
+
+    @unittest.skipUnless(shutil.which("pandoc"), "Pandoc 미설치")
+    def test_article_fragment(self):
+        command = next(line for line in self.routing.splitlines()
+                       if line.startswith("pandoc article.md "))
+        args = shlex.split(command)
+        self.assertEqual(args, ["pandoc", "article.md", "--from=markdown-raw_html-raw_tex-raw_attribute",
+                                "--to=html5", "--wrap=none", "--output=article.html"])
+        with tempfile.TemporaryDirectory() as tmp:
+            article = Path(tmp) / "article.md"
+            article.write_text("""# 인증
+
+|상태|값|
+|---|---|
+|완료|1|
+
+```java
+a < b
+```
+
+![그림](images/flow.png)
+
+<script>alert(1)</script>
+""", encoding="utf-8")
+            subprocess.run(args, cwd=tmp, check=True, timeout=15)
+            html = article.with_suffix(".html").read_text(encoding="utf-8")
+        for token in ("인증", "<table", "완료", "&lt;", "images/flow.png"):
+            self.assertIn(token, html)
+        for tag in ("<html", "<script"):
+            self.assertNotIn(tag, html.lower())
 
     def test_skill_frontmatter(self):
         self.assertTrue(self.skill.startswith("---\n"))
