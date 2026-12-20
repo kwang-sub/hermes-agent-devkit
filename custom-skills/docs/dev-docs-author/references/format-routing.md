@@ -54,7 +54,7 @@ HWP/HWPX, 구형 DOC/PPT/XLS, 기타 목록에 없는 형식은 지원을 가정
 2. 티스토리는 게시할 본문만 Markdown으로 준비하고 그림을 상대 경로로 연결한다. 코칭과 검토 기록은 제외한다. 신뢰할 수 없는 원시 HTML은 해석하지 않는다. 로컬에서 다음처럼 HTML 조각을 만든다.
 
 ```bash
-pandoc article.md --from=gfm-raw_html --to=html5 --wrap=none --output=article.html
+pandoc article.md --from=markdown-raw_html-raw_tex-raw_attribute --to=html5 --wrap=none --output=article.html
 ```
 
 3. 제목 계층, 표, 코드 문자, 인용, 링크와 이미지 경로를 원본과 대조한다. 스크립트·이벤트 속성·위험한 URL을 검사하고 제거한다. 변환 자체를 보안 검증으로 간주하지 않는다. Pandoc이 없으면 Markdown을 제공하고 HTML 변환 미실행을 알린다.
