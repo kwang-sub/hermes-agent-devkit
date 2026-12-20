@@ -372,7 +372,7 @@ PERFORMANCE   → logical 의미가 실제로 바뀔 때만 DBA model 반영
 
 ```text
 DBA Common Logical Rules
-→ dev-data-feature / dev-data-modeling
+→ dev-project-pattern / dev-data-modeling
 → APPROVED handoff
 → 구현 단계 dev-db-migration + dev-db-schema
 → detected DBMS vendor reference

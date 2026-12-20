@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, frontend, ui, ux, accessibility, responsive, design-reference, design-system, chart]
-    related_skills: [dev-frontend-feature, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-api-contract]
+    related_skills: [dev-frontend-feature, dev-nextjs-feature, dev-frontend-test, dev-api-spec]
     requires_tools: [terminal]
 ---
 

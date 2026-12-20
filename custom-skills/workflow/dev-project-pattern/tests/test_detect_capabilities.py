@@ -25,7 +25,7 @@ def test_spring_only() -> None:
         result = MODULE.detect(repo)
         assert result["stacks"] == ["java", "spring"]
         assert result["backend_entries"] == ["dev-spring-feature"]
-        assert result["backend_hints"] == ["dev-java-guidelines", "dev-spring-guidelines"]
+        assert result["backend_hints"] == ["dev-java-guidelines"]
         assert result["backend_skills"] == result["backend_hints"]
         assert result["frontend_entry"] == ""
         assert result["frontend_hints"] == []
@@ -60,7 +60,7 @@ plugins {
         result = MODULE.detect(repo)
         assert result["stacks"] == ["kotlin", "spring"]
         assert result["backend_entries"] == ["dev-spring-feature"]
-        assert result["backend_hints"] == ["dev-kotlin-guidelines", "dev-spring-guidelines"]
+        assert result["backend_hints"] == ["dev-kotlin-guidelines"]
         assert result["backend_skills"] == result["backend_hints"]
 
 
@@ -81,9 +81,9 @@ dependencies {
         result = MODULE.detect(repo)
         assert result["stacks"] == ["kotlin", "spring"]
         assert result["backend_entries"] == ["dev-spring-feature"]
-        assert result["backend_hints"] == ["dev-kotlin-guidelines", "dev-spring-guidelines"]
+        assert result["backend_hints"] == ["dev-kotlin-guidelines"]
         assert result["backend_skills"] == result["backend_hints"]
-        assert result["data_entry_candidate"] == "dev-data-feature"
+        assert result["data_entry_candidate"] == "dev-project-pattern"
 
 
 def test_java_kotlin_mixed() -> None:
@@ -100,7 +100,7 @@ plugins {
         assert result["stacks"] == ["java", "kotlin", "spring"]
         assert result["backend_entries"] == ["dev-spring-feature"]
         assert result["backend_hints"] == [
-            "dev-java-guidelines", "dev-kotlin-guidelines", "dev-spring-guidelines"
+            "dev-java-guidelines", "dev-kotlin-guidelines"
         ]
         assert result["backend_skills"] == result["backend_hints"]
 
@@ -117,7 +117,7 @@ def test_maven_kotlin() -> None:
         result = MODULE.detect(repo)
         assert result["stacks"] == ["kotlin", "spring"]
         assert result["backend_entries"] == ["dev-spring-feature"]
-        assert result["backend_hints"] == ["dev-kotlin-guidelines", "dev-spring-guidelines"]
+        assert result["backend_hints"] == ["dev-kotlin-guidelines"]
         assert result["backend_skills"] == result["backend_hints"]
 
 
@@ -133,7 +133,7 @@ def test_next_typescript_with_tests() -> None:
         assert result["stacks"] == ["typescript", "react", "nextjs"]
         assert result["frontend_entry"] == "dev-frontend-feature"
         assert result["frontend_hints"] == [
-            "dev-typescript-guidelines", "dev-frontend-guidelines", "dev-nextjs-feature", "dev-frontend-test"
+            "dev-typescript-guidelines", "dev-nextjs-feature", "dev-frontend-test"
         ]
         assert result["ui_candidate"] == "dev-ui-ux"
         assert result["backend_entries"] == []
@@ -152,9 +152,9 @@ def test_fullstack_contract_candidate() -> None:
         }))
         result = MODULE.detect(repo)
         assert result["frontend_entry"] == "dev-frontend-feature"
-        assert result["cross_stack_candidate"] == "dev-api-contract"
+        assert result["cross_stack_candidate"] == "dev-api-spec"
         assert result["backend_entries"] == ["dev-spring-feature"]
-        assert result["backend_hints"] == ["dev-java-guidelines", "dev-spring-guidelines"]
+        assert result["backend_hints"] == ["dev-java-guidelines"]
         assert result["backend_skills"] == result["backend_hints"]
 
 
@@ -175,9 +175,9 @@ plugins {
         result = MODULE.detect(repo)
         assert result["stacks"] == ["kotlin", "spring", "typescript", "react", "nextjs"]
         assert result["backend_entries"] == ["dev-spring-feature"]
-        assert result["backend_hints"] == ["dev-kotlin-guidelines", "dev-spring-guidelines"]
+        assert result["backend_hints"] == ["dev-kotlin-guidelines"]
         assert result["backend_skills"] == result["backend_hints"]
-        assert result["cross_stack_candidate"] == "dev-api-contract"
+        assert result["cross_stack_candidate"] == "dev-api-spec"
 
 
 def test_mssql_driver_detects_data_entry() -> None:
@@ -192,7 +192,7 @@ dependencies {
 ''')
         result = MODULE.detect(repo)
         assert result["database_vendors"] == ["mssql"]
-        assert result["data_entry_candidate"] == "dev-data-feature"
+        assert result["data_entry_candidate"] == "dev-project-pattern"
         assert "mssql" not in result["stacks"]
 
 
@@ -204,7 +204,7 @@ def test_node_postgresql_driver_detects_data_entry() -> None:
         }))
         result = MODULE.detect(repo)
         assert result["database_vendors"] == ["postgresql"]
-        assert result["data_entry_candidate"] == "dev-data-feature"
+        assert result["data_entry_candidate"] == "dev-project-pattern"
 
 
 def test_prisma_schema_is_manifest_and_vendor_evidence() -> None:
@@ -219,7 +219,7 @@ datasource db {
 ''')
         result = MODULE.detect(repo)
         assert result["database_vendors"] == ["mssql"]
-        assert result["data_entry_candidate"] == "dev-data-feature"
+        assert result["data_entry_candidate"] == "dev-project-pattern"
         assert "prisma/schema.prisma" in result["inputs"]
 
 
@@ -236,7 +236,7 @@ def test_multiple_database_vendors_remain_candidates() -> None:
 ''')
         result = MODULE.detect(repo)
         assert result["database_vendors"] == ["mariadb", "postgresql"]
-        assert result["data_entry_candidate"] == "dev-data-feature"
+        assert result["data_entry_candidate"] == "dev-project-pattern"
 
 
 def test_monorepo_detection_is_manifest_bounded() -> None:
@@ -253,7 +253,7 @@ def test_monorepo_detection_is_manifest_bounded() -> None:
 
         result = MODULE.detect(repo)
         assert result["stacks"] == ["java", "spring", "typescript", "react", "nextjs"]
-        assert result["cross_stack_candidate"] == "dev-api-contract"
+        assert result["cross_stack_candidate"] == "dev-api-spec"
         assert "frontend/package.json" in result["inputs"]
         assert "frontend/tsconfig.app.json" in result["inputs"]
         assert not any("node_modules" in path for path in result["inputs"])

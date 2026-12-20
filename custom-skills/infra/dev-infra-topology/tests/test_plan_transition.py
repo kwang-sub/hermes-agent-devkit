@@ -52,7 +52,7 @@ def test_postgres_to_mysql_requires_data_migration() -> None:
     )
     assert result["transition_class"] == "VENDOR_CHANGE"
     assert result["data_migration"] == "REQUIRED"
-    assert result["required_capabilities"] == ["dev-data-feature", "dev-db-migration"]
+    assert result["required_capabilities"] == ["dev-project-pattern", "dev-db-migration"]
 
 
 def test_native_postgres_to_supabase_cloud_is_not_vendor_change() -> None:

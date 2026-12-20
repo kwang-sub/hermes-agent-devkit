@@ -60,8 +60,14 @@ RENAMED_SKILLS = {
 
 # Frozen locations of the skills shipped before the category layout. Discovery of
 # current and future skills is native to Hermes; this table is only for old configs.
+MERGED_SKILLS = {
+    'dev-api-contract': ('api', 'api/dev-api-spec'),
+    'dev-data-feature': ('data', 'workflow/dev-project-pattern'),
+    'dev-spring-guidelines': ('backend', 'backend/dev-spring-feature'),
+    'dev-frontend-guidelines': ('frontend', 'frontend/dev-frontend-feature'),
+}
 LEGACY_SKILL_PATHS = {
-    (old_group, name): f'{category}/{name}'
+    (old_group, name): MERGED_SKILLS[name][1] if name in MERGED_SKILLS else f'{category}/{name}'
     for old_group, category, names in (
         ('core', 'workflow', ('dev-session-policy', 'dev-change-review', 'dev-project-pattern', 'dev-work-intake')),
         ('core', 'git', ('dev-git-init', 'dev-git-publish', 'dev-git-cleanup', 'dev-worktree-create', 'dev-worktree-remove')),
@@ -127,6 +133,11 @@ def fields(doc: dict) -> dict:
 
 def migrated_skill_name(name: str) -> str | None:
     """Accept bare IDs or known qualified old locations; leave unrelated namespaces alone."""
+    for old, (category, target) in MERGED_SKILLS.items():
+        if name == old:
+            return target.split('/')[-1]
+        if name in (category + '/' + old, category + ':' + old):
+            return target
     for separator in ('/', ':'):
         group, found, skill = name.partition(separator)
         if found and group in ('lite', 'core', 'shared'):
@@ -148,6 +159,10 @@ def migrated_skill_dir(path: str, skills_root: str) -> str | None:
         if not parts:
             return str(target)
         group, *children = parts
+        if children and children[0] in MERGED_SKILLS:
+            category, destination = MERGED_SKILLS[children[0]]
+            if group == category:
+                return str(target.joinpath(destination, *children[1:]))
         if group in ROLES:
             return None
         if group not in ('lite', 'core', 'shared'):
@@ -181,6 +196,14 @@ def migrate_disabled(value):
                 return value
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         return value
+    # A disabled companion must not disable the entire entry skill.
+    obsolete = set(MERGED_SKILLS) | {
+        group + sep + old for old, (category, _) in MERGED_SKILLS.items()
+        for group in ('shared', category) for sep in (':', '/')
+    }
+    if any(name.strip() in obsolete for name in names):
+        names = [name for name in names if name.strip() not in obsolete]
+        return migrated_names([name.strip() for name in names])
     if all(migrated_skill_name(name.strip()) == name.strip() for name in names):
         return value
     return migrated_names([name.strip() for name in names])

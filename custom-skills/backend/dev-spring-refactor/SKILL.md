@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, coder, spring, refactor, structural-quality, orchestration, javadoc, comments]
-    related_skills: [dev-change-review, dev-spring-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test]
+    related_skills: [dev-change-review, dev-spring-feature, dev-spring-data, dev-spring-test]
     requires_tools: [terminal]
 ---
 

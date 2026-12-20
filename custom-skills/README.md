@@ -1,6 +1,6 @@
 # DevKit 스킬
 
-8개 주제의 스킬 36개를 용도와 호출 방식으로 정리했다. 스킬 이름을 누르면 해당 지시문을 열 수 있다.
+8개 주제의 스킬 32개를 용도와 호출 방식으로 정리했다. 스킬 이름을 누르면 해당 지시문을 열 수 있다.
 
 - **직접 호출 · 11개**는 `/` 자동완성에 표시된다. 예를 들어 `/dev-git-publish`를 선택하거나 “변경분으로 PR을 만들어줘”라고 요청한다.
 - **세션 선택 · 24개**는 요청 내용과 프로젝트의 기술 스택에 맞춰 세션이 필요한 때 읽는다.
@@ -38,7 +38,6 @@
 | 스킬 | 호출 방식 | 용도 |
 |---|---|---|
 | [dev-api-spec](api/dev-api-spec/SKILL.md) | 직접 호출 | 새 API의 Markdown 규격을 작성하거나 기존 구현에서 누락된 규격을 복원한다. |
-| [dev-api-contract](api/dev-api-contract/SKILL.md) | 세션 선택 | 서버 DTO와 클라이언트 호출 코드의 메서드·경로·필드·오류·null 허용 여부를 대조한다. |
 | [dev-api-docs](api/dev-api-docs/SKILL.md) | 직접 호출 | 합의된 규격과 실제 코드를 기준으로 OpenAPI/Swagger 문서와 Postman 컬렉션을 갱신한다. |
 
 ## Java·Kotlin·Spring · `backend`
@@ -48,7 +47,6 @@
 | [dev-java-guidelines](backend/dev-java-guidelines/SKILL.md) | 세션 선택 | 프로젝트의 Java 버전에 맞춰 언어 기능, 컬렉션, Optional과 동시성 사용을 검토한다. |
 | [dev-kotlin-guidelines](backend/dev-kotlin-guidelines/SKILL.md) | 세션 선택 | Kotlin/JVM의 null 안전성, 불변 모델, 코루틴과 Spring/JPA 연동 규칙을 적용한다. |
 | [dev-spring-feature](backend/dev-spring-feature/SKILL.md) | 세션 선택 | Spring 기능을 구현할 때 컨트롤러·서비스·DTO와 입력 검증·예외 처리를 함께 다룬다. |
-| [dev-spring-guidelines](backend/dev-spring-guidelines/SKILL.md) | 세션 선택 | Spring 버전과 기존 코드에 맞춰 의존성 주입, 설정, 트랜잭션 등 공통 규칙을 적용한다. |
 | [dev-spring-data](backend/dev-spring-data/SKILL.md) | 세션 선택 | Spring Data JPA의 단순 조회는 메서드 쿼리, 복잡한 동적 조회는 QueryDSL로 구현한다. |
 | [dev-spring-refactor](backend/dev-spring-refactor/SKILL.md) | 세션 선택 | 변경한 Spring 코드의 기존 동작을 유지하면서 뒤섞인 책임을 분리한다. |
 | [dev-spring-test](backend/dev-spring-test/SKILL.md) | 세션 선택 | Spring·JPA 변경 위험에 맞춰 프로젝트의 기존 도구와 작성 방식으로 테스트한다. |
@@ -58,7 +56,6 @@
 | 스킬 | 호출 방식 | 용도 |
 |---|---|---|
 | [dev-frontend-feature](frontend/dev-frontend-feature/SKILL.md) | 세션 선택 | 시안이나 기존 화면을 기준으로 화면 기능을 구현하고 필요한 기술·검증 스킬을 선택한다. |
-| [dev-frontend-guidelines](frontend/dev-frontend-guidelines/SKILL.md) | 세션 선택 | React 컴포넌트의 상태 관리, Hooks, Effect와 렌더링 성능을 점검한다. |
 | [dev-nextjs-feature](frontend/dev-nextjs-feature/SKILL.md) | 세션 선택 | Next.js 버전과 라우터에 맞춰 서버·클라이언트 경계, 탐색, 캐시와 빌드를 다룬다. |
 | [dev-typescript-guidelines](frontend/dev-typescript-guidelines/SKILL.md) | 세션 선택 | 프로젝트의 TypeScript 버전과 tsconfig에 맞춰 타입 설계, 모듈 해석과 컴파일 설정을 검토한다. |
 | [dev-node-dependencies](frontend/dev-node-dependencies/SKILL.md) | 세션 선택 | 기존 Node 런타임·패키지 관리자·잠금 파일을 기준으로 의존성을 복원하거나 변경한다. |
@@ -69,7 +66,6 @@
 
 | 스킬 | 호출 방식 | 용도 |
 |---|---|---|
-| [dev-data-feature](data/dev-data-feature/SKILL.md) | 세션 선택 | 데이터 요청의 범위를 파악하고 모델링·스키마·SQL·성능 분석 중 필요한 스킬을 조합한다. |
 | [dev-data-modeling](data/dev-data-modeling/SKILL.md) | 세션 선택 | 업무 개념 사이의 관계, 소유권과 이력을 논리 모델로 설계하고 DBML로 표현한다. |
 | [dev-db-schema](data/dev-db-schema/SKILL.md) | 세션 선택 | 합의된 논리 모델을 테이블·컬럼·타입·키·제약·인덱스로 구체화한다. |
 | [dev-db-migration](data/dev-db-migration/SKILL.md) | 세션 선택 | 스키마 변경을 기존 Flyway·Liquibase 관례에 맞는 마이그레이션 파일로 작성하고 검증한다. |
@@ -84,6 +80,6 @@
 
 ## 새 스킬 추가
 
-새 스킬은 해당 주제 폴더에 `dev-구분-스킬명/SKILL.md`로 추가한다. 사용자가 직접 요청할 작업이나 산출물을 제공하면 `metadata.hermes.slash_suggest`를 `true`로, 세션이 필요에 따라 사용하는 지침이나 기본 정책이면 `false`로 지정한다. 예를 들어 `dev-api-spec`은 API 명세 작성 명령으로 표시하고, `dev-api-contract`는 구현 중 계약 검증에 사용한다.
+새 스킬은 해당 주제 폴더에 `dev-구분-스킬명/SKILL.md`로 추가한다. 사용자가 직접 요청할 작업이나 산출물을 제공하면 `metadata.hermes.slash_suggest`를 `true`로, 세션이 필요에 따라 사용하는 지침이나 기본 정책이면 `false`로 지정한다. 예를 들어 `dev-api-spec`은 API 명세 작성 명령으로 표시하고, `dev-api-spec`는 구현 중 계약 검증에 사용한다.
 
 [capability-lifecycle.json](capability-lifecycle.json)은 작업별 시작 스킬과 고위험 변경의 승인 요건을 담는다. 공통 Python 도우미는 `_lib/`, 스킬이 참고하는 공통 자료는 `references/`에 둔다.

@@ -8,15 +8,17 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, coder, spring, feature, controller, service, dto, validation, exception, problem-detail]
-    related_skills: [dev-docs-reference, dev-spring-guidelines, dev-spring-data, dev-spring-test, dev-api-docs]
+    related_skills: [dev-docs-reference, dev-spring-data, dev-spring-test, dev-api-docs]
     requires_tools: [terminal, skill_view]
 ---
 
 # dev-spring-feature
 
+Spring 구현이나 테스트를 변경할 때 [해당 지침](references/spring-guidelines.md)을 먼저 확인한다.
+
 Spring/Spring Boot에서 하나의 API/use case 기능을 구현하거나 수정할 때 사용하는 capability Skill이다.
 
-먼저 `dev-spring-guidelines`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다. Spring version별 상세 근거가 필요하면 `../dev-spring-guidelines/references/official-spring-practices.md`를 읽는다.
+먼저 `references/spring-guidelines.md`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다. Spring version별 상세 근거가 필요하면 `references/official-spring-practices.md`를 읽는다.
 
 ## 적용 대상
 

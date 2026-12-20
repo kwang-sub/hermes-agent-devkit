@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, infrastructure, runtime, host, port, docker, compose, database, supabase, transition, reconciliation]
-    related_skills: [dev-project-pattern, dev-data-feature, dev-db-migration, dev-spring-feature, dev-frontend-feature]
+    related_skills: [dev-project-pattern, dev-db-migration, dev-spring-feature, dev-frontend-feature]
     requires_tools: [terminal, skill_view]
 ---
 
@@ -205,14 +205,14 @@ dev-infra-topology
 - container / compose
 - platform/provider
 
-dev-data-feature / dev-db-migration
+dev-project-pattern / dev-db-migration
 - table / column / PK / FK / index
 - DBML
 - Flyway / Liquibase
 - SQL / backfill / vendor migration
 ```
 
-`VENDOR_CHANGE`이면 Infrastructure 단독으로 완료하지 않고 `dev-data-feature`와 `dev-db-migration`을 요구한다.
+`VENDOR_CHANGE`이면 Infrastructure 단독으로 완료하지 않고 `dev-project-pattern`와 `dev-db-migration`을 요구한다.
 
 ## 기존 보안 상태와 신규 위반 구분
 

@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, workflow, direct, interactive, kanban-optional]
-    related_skills: [dev-git-init, dev-change-review, dev-project-pattern, dev-docs-feature, dev-docs-author, dev-git-publish, dev-data-feature, dev-data-modeling, dev-java-guidelines, dev-spring-guidelines, dev-spring-test, dev-docs-reference]
+    related_skills: [dev-git-init, dev-change-review, dev-project-pattern, dev-docs-feature, dev-docs-author, dev-git-publish, dev-data-modeling, dev-java-guidelines, dev-spring-feature, dev-spring-test, dev-docs-reference]
     requires_tools: [terminal, clarify]
 ---
 
@@ -68,7 +68,7 @@ Hermes DevKit에서 새 대화 세션을 시작할 때 자동으로 읽는 기�
 
 ### 사용 스킬의 실제 확인
 - 작업에 필요한 최소 스킬을 선정하고 `skill_view` 또는 파일 읽기 도구로 본문을 실제 읽은 뒤 이름·선정 이유·확인 상태를 공개한다. 카탈로그에 보이거나 `related_skills`에 있다는 것만으로 로드 완료라고 표시하지 않는다.
-- 사용자가 지정한 스킬과 실제 업무에 필요한 전문 스킬을 빠뜨리지 않는다. 예를 들어 논리 DBML 작성은 `dev-data-feature`와 `dev-data-modeling`을 먼저 확인한다. 기존 프로젝트 관례가 필요한 경우에만 `dev-project-pattern`을 추가한다. 모든 스킬을 일괄 로드하지 않는다.
+- 사용자가 지정한 스킬과 실제 업무에 필요한 전문 스킬을 빠뜨리지 않는다. 예를 들어 논리 DBML 작성은 `dev-project-pattern`와 `dev-data-modeling`을 먼저 확인한다. 기존 프로젝트 관례가 필요한 경우에만 `dev-project-pattern`을 추가한다. 모든 스킬을 일괄 로드하지 않는다.
 - 현재 세션에서 이미 읽었고 내용 변경이 없다면 그 근거를 재사용한다. 사용자 지정 또는 안전·계약상 필수 스킬이 없거나 읽기 실패하면 `미확인`과 이유를 공개하고 그 스킬이 필요한 변경은 시작하지 않는다. 일반 지식으로 몰래 대체하거나 스킬을 적용했다고 주장하지 않는다. 범위를 줄이거나 대안을 쓰려면 변경된 계획으로 승인받는다. 그 외 선택 스킬이 없으면 기존 프로젝트 규칙과 확인 가능한 근거로 작업을 진행하고 미사용 이유만 보고한다.
 - 적합한 추가 전문 스킬이 없는 단순 수정은 `dev-session-policy`만 적용하고 그 이유를 명시할 수 있다. 필요한 전문 스킬을 생략하는 구실로 쓰지 않는다.
 

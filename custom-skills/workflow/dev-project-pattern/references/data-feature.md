@@ -1,18 +1,4 @@
----
-name: dev-data-feature
-description: 데이터 작업의 canonical entry로 DBA logical modeling과 SQL·성능 분석을 task evidence에 따라 조합하고, 승인된 논리 모델의 물리화는 명시적으로 합의한 마이그레이션 단계에서 구현하는 DBMS 중립 데이터 스킬.
-version: 0.4.1
-author: local
-platforms: [linux]
-metadata:
-  hermes:
-    slash_suggest: false
-    tags: [dev, data, database, dba, dbml, logical-model, subject-area, sql, performance, work-unit]
-    related_skills: [dev-data-modeling, dev-db-schema, dev-db-query, dev-db-migration, dev-db-performance, dev-spring-data, dev-api-contract]
-    requires_tools: [terminal, skill_view]
----
-
-# dev-data-feature
+# 데이터 작업 선택 기준
 
 데이터 affected area의 canonical runtime entry다. 논리 설계와 물리화의 책임·승인 범위를 구분하되 같은 DevKit 세션에서 이어서 진행할 수 있다. 별도 Task·프로필을 요구하지 않는다.
 
@@ -117,11 +103,11 @@ JPA/Repository/QueryDSL/Converter/Paging → dev-spring-data
 DBA logical modeling은 vendor-neutral을 유지한다. Query/performance 분석 또는 구현 단계 physicalization에서 DBMS 차이가 실제로 필요할 때만 다음 reference를 읽는다.
 
 ```text
-/opt/custom-skills/data/dev-data-feature/references/vendors/mssql.md
-/opt/custom-skills/data/dev-data-feature/references/vendors/mysql.md
-/opt/custom-skills/data/dev-data-feature/references/vendors/mariadb.md
-/opt/custom-skills/data/dev-data-feature/references/vendors/postgresql.md
-/opt/custom-skills/data/dev-data-feature/references/vendors/oracle.md
+/opt/custom-skills/workflow/dev-project-pattern/references/vendors/mssql.md
+/opt/custom-skills/workflow/dev-project-pattern/references/vendors/mysql.md
+/opt/custom-skills/workflow/dev-project-pattern/references/vendors/mariadb.md
+/opt/custom-skills/workflow/dev-project-pattern/references/vendors/postgresql.md
+/opt/custom-skills/workflow/dev-project-pattern/references/vendors/oracle.md
 ```
 
 Vendor detection 기준은 `references/vendor-detection.md`를 따른다.

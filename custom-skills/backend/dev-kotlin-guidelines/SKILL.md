@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, kotlin, jvm, guidelines, convention, null-safety, coroutine, spring, jpa, ksp]
-    related_skills: [dev-project-pattern, dev-spring-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test]
+    related_skills: [dev-project-pattern, dev-spring-feature, dev-spring-data, dev-spring-test]
     requires_tools: [terminal]
 ---
 
@@ -261,7 +261,7 @@ Kotlin 공식 convention과 프로젝트 기존 스타일을 따른다.
 dev-kotlin-guidelines
   → Kotlin version / idiom / null-safety / interop / compiler plugin / coroutine
 
-dev-spring-guidelines
+dev-spring-feature
   → Spring layer / response / transaction / component convention
 
 dev-spring-data

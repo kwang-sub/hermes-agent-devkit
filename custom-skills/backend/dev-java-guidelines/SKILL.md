@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, java, guidelines, convention, official-docs, record, sealed, pattern-matching, optional, collections, virtual-thread, lombok, javadoc]
-    related_skills: [dev-project-pattern, dev-kotlin-guidelines, dev-spring-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test]
+    related_skills: [dev-project-pattern, dev-kotlin-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test]
     requires_tools: [terminal]
 ---
 
@@ -194,7 +194,7 @@ dev-java-guidelines
 dev-kotlin-guidelines
 → Kotlin language / idiom / interop
 
-dev-spring-guidelines
+dev-spring-feature
 → Spring common convention / response / layer / transaction
 
 dev-spring-data

@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, database, performance, execution-plan, index, locking]
-    related_skills: [dev-data-feature, dev-db-query, dev-db-schema]
+    related_skills: [dev-project-pattern, dev-db-query, dev-db-schema]
     requires_tools: [terminal]
 ---
 
@@ -47,7 +47,7 @@ metadata:
 
 ## Evidence
 
-Vendor별 plan 도구/용어는 `../dev-data-feature/references/vendors/<vendor>.md`를 필요할 때만 읽는다.
+Vendor별 plan 도구/용어는 `../../workflow/dev-project-pattern/references/vendors/<vendor>.md`를 필요할 때만 읽는다.
 
 ```text
 Performance Baseline:

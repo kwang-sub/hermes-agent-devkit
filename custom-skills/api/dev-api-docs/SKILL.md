@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: true
     tags: [dev, coder, api, docs, openapi, swagger, postman, springdoc, spec]
-    related_skills: [dev-api-spec, dev-api-contract, dev-spring-guidelines, dev-spring-feature]
+    related_skills: [dev-api-spec, dev-spring-feature]
     requires_tools: [terminal, skill_view]
 ---
 

@@ -137,6 +137,16 @@ class NamingMigrationTests(unittest.TestCase):
             'discord': ['dev-docs-author', 'mine'], 'custom': 'unrelated'})
         self.assertEqual(m.configure(self.root, skills_root='/skills')['status'], 'unchanged')
 
+    def test_merged_skills_keep_personal_settings_and_entry_availability(self):
+        for old, (category, target) in m.MERGED_SKILLS.items():
+            with self.subTest(old=old):
+                self.assertEqual(m.migrated_skill_name('shared/' + old), target)
+                self.assertEqual(m.migrated_skill_name(category + ':' + old), target)
+                self.assertEqual(m.migrated_skill_name('personal/' + old), 'personal/' + old)
+                self.assertEqual(m.migrate_disabled([old, 'personal']), ['personal'])
+                self.assertEqual(m.migrated_names([old, target.split('/')[-1]]), [target.split('/')[-1]])
+                self.assertEqual(m.migrated_skill_dir('/skills/' + category + '/' + old, '/skills'), '/skills/' + target)
+
     def test_migrated_names_resolve_to_packaged_skills(self):
         root = Path(__file__).resolve().parents[1] / 'custom-skills'
         names = set()

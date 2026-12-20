@@ -340,7 +340,7 @@ Server Action:
 - safe error response
 
 Route Handler/API:
-- `dev-api-contract` 적용 여부 확인
+- `dev-api-spec` 적용 여부 확인
 - existing backend business logic 중복 금지
 - HTTP cache와 Next application cache를 동일하게 취급하지 않음
 

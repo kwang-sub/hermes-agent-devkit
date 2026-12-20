@@ -8,13 +8,13 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, frontend, nextjs, performance, bundle, navigation, cache, image, font, script, turbopack, server-component]
-    related_skills: [dev-typescript-guidelines, dev-frontend-guidelines, dev-frontend-test, dev-api-contract, dev-ui-ux]
+    related_skills: [dev-typescript-guidelines, dev-frontend-feature, dev-frontend-test, dev-api-spec, dev-ui-ux]
     requires_tools: [terminal]
 ---
 
 # dev-nextjs-feature
 
-Next.js 전용 구현/성능 capability다. React 렌더링 최적화는 `dev-frontend-guidelines`, TypeScript compiler 최적화는 `dev-typescript-guidelines`가 담당한다. 최신 Next.js 기능을 기계적으로 도입하지 않고 실제 version/router/config/배포 환경과 측정 근거를 우선한다.
+Next.js 전용 구현/성능 capability다. React 렌더링 최적화는 `dev-frontend-feature`, TypeScript compiler 최적화는 `dev-typescript-guidelines`가 담당한다. 최신 Next.js 기능을 기계적으로 도입하지 않고 실제 version/router/config/배포 환경과 측정 근거를 우선한다.
 
 상세 공식 근거는 필요할 때 `references/official-nextjs-practices.md`를 읽는다.
 
@@ -211,7 +211,7 @@ Server Action은 기본 API 대체재로 강제하지 않는다.
 - narrow revalidation/redirect/error handling
 - secret/internal error 비노출
 
-Route Handler/API contract가 생기면 `dev-api-contract` 적용 여부를 확인한다.
+Route Handler/API contract가 생기면 `dev-api-spec` 적용 여부를 확인한다.
 
 기존 backend가 소유한 business logic을 Next server layer에 중복 구현하지 않는다.
 
@@ -259,7 +259,7 @@ critical interaction 전 필요
 
 ## React Compiler Integration
 
-React Compiler 성능 정책은 `dev-frontend-guidelines`를 따른다.
+React Compiler 성능 정책은 `dev-frontend-feature`를 따른다.
 
 Next.js 측에서는:
 - `reactCompiler` 설정 및 Next/framework 지원 확인

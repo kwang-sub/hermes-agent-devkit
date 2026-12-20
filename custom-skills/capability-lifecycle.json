@@ -24,7 +24,7 @@
       "approval_required": false
     },
     {
-      "name": "dev-data-feature",
+      "name": "dev-project-pattern",
       "domain": "data",
       "kind": "canonical_entry",
       "approval_required": false
@@ -45,12 +45,6 @@
       "name": "dev-api-spec",
       "domain": "api-specification",
       "kind": "contract_entry",
-      "approval_required": false
-    },
-    {
-      "name": "dev-api-contract",
-      "domain": "api-contract",
-      "kind": "cross_stack_companion",
       "approval_required": false
     }
   ]

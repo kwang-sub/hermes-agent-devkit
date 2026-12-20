@@ -8,11 +8,13 @@ metadata:
   hermes:
     slash_suggest: true
     tags: [dev, api, spec, markdown, design-first, source-sync, audit, legacy, contract]
-    related_skills: [dev-api-contract, dev-api-docs, dev-project-pattern, dev-spring-feature, dev-frontend-feature]
+    related_skills: [dev-api-docs, dev-project-pattern, dev-spring-feature, dev-frontend-feature]
     requires_tools: [terminal, skill_view]
 ---
 
 # dev-api-spec
+
+서버와 클라이언트의 계약을 대조할 때 [해당 지침](references/api-contract.md)을 먼저 확인한다.
 
 API 구현 전후의 **사람이 읽고 Git diff로 검토할 수 있는 Markdown 계약**을 관리한다. Framework에 종속되지 않으며 OpenAPI를 자동으로 source of truth로 승격하지 않는다.
 
@@ -39,7 +41,7 @@ Requirement / Use Case
 → APPROVED snapshot
 → 구현 단계가 repository Markdown으로 materialize/update
 → Backend / Frontend 구현
-→ dev-api-contract 검증
+→ dev-api-spec 검증
 → dev-api-docs OpenAPI/Postman 정렬
 ```
 
@@ -222,9 +224,9 @@ SOURCE_SYNC DRAFT       → Application Source 우선
 승인 상태 불명확         → CONTRACT_MISMATCH로 보고
 ```
 
-## dev-api-contract 연결
+## 서버와 클라이언트의 계약 검증
 
-Backend/Frontend가 함께 바뀌거나 contract 검증이 필요한 경우 `dev-api-contract`를 함께 적용한다.
+서버와 클라이언트가 함께 바뀌면 `references/api-contract.md`에 따라 계약을 검증한다.
 
 DESIGN_FIRST 우선순위:
 
