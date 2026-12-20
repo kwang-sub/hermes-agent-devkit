@@ -90,7 +90,7 @@ DB constraint가 실제 업무 불변식을 안전하게 표현할 수 있으면
 
 DBA 논리 모델은 constraint의 **업무 의미**를 확정하고, 대상 DBMS의 실제 DDL 표현은 구현 단계 physicalization이 결정한다.
 
-## 5. 기존 Convention 우선과 신규 프로젝트 Fallback
+## 5. 기존 관례와 신규 프로젝트 기본값
 
 식별자·table/column 명명·audit·soft delete 규칙은 기존 프로젝트 근거를 최우선으로 한다. `schema.dbml`이 없다는 이유만으로 신규 프로젝트라고 단정하지 않는다.
 
@@ -366,7 +366,7 @@ PERFORMANCE   → 논리 의미가 실제로 바뀔 때만 DBA 모델 반영
 
 현재 작업과 관계없는 전체 데이터 dictionary 재작성이나 ERD formatting을 섞지 않는다.
 
-## 16. DBMS Vendor 분리
+## 16. DBMS별 차이 분리
 
 공통 데이터 판단과 vendor-specific 물리 지식을 분리한다.
 

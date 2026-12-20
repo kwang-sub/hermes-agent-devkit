@@ -47,7 +47,7 @@ metadata:
 
 ## 확인 근거
 
-Vendor별 plan 도구/용어는 `../../workflow/dev-project-pattern/references/vendors/<vendor>.md`를 필요할 때만 읽는다.
+DBMS별 실행 계획 도구와 용어는 `../../workflow/dev-project-pattern/references/vendors/<vendor>.md`를 필요할 때만 읽는다.
 
 ```text
 Performance Baseline:

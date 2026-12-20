@@ -14,7 +14,7 @@ metadata:
 
 # dev-ui-ux
 
-보이는 UI/interaction을 설계·구현·리뷰할 때만 사용하는 quality 기능이다. UI/UX Pro Max 전체 실행 환경을 복제하지 않고 upstream의 안정적인 원칙을 프로젝트 우선 adapter로 사용한다.
+화면과 상호작용을 설계·구현·검토할 때만 사용한다. UI/UX Pro Max 전체 실행 환경을 복제하지 않고 upstream의 안정적인 원칙을 프로젝트 우선 adapter로 사용한다.
 
 제공된 이미지나 Figma 시안이 있으면 확인 가능한 요소를 기준으로 구현을 검토한다. 시안이 없는 화면은 기존 디자인 시스템과 같은 기능의 UI 패턴을 따른다.
 

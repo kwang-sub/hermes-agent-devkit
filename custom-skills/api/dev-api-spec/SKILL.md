@@ -45,7 +45,7 @@ Requirement / 사용 사례
 → dev-api-docs OpenAPI/Postman 정렬
 ```
 
-`DESIGN_FIRST`에서 승인 전 명세는 구현 기준이 아니다. 승인된 Markdown 명세만 normative 계약다.
+`DESIGN_FIRST`에서 승인 전 명세는 구현 기준이 아니다. 승인된 Markdown 명세만 구현 기준으로 삼는다.
 
 ### SOURCE_SYNC
 

@@ -239,7 +239,7 @@ New Security Violations Introduced By 작업:
 - `Detach != Destroy`를 유지한다.
 - `UNKNOWN` observed 상태를 임의로 LOCAL_HOST/NETWORK_HOST/CONTAINER로 추측하지 않는다.
 - NATIVE ↔ SUPABASE와 DB Vendor 변경을 별도로 판정한다.
-- Vendor 변경은 반드시 Data Migration Gate를 연다.
+- DBMS 변경은 데이터 이전 승인을 별도로 받는다.
 - 전환 완료 후 실제 connection/health 근거를 남긴다.
 - 실제 Secret/credential은 Infrastructure Desired metadata에 저장하지 않는다.
 - `.env.example`에는 실제 값이 아니라 환경변수 이름/placeholder만 둔다.

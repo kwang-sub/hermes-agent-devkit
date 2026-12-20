@@ -34,7 +34,7 @@ dev-work-intake
 
 기본 개발 세션에서 이 스킬을 직접 사용한다.
 
-Jira와 소스 저장소에 대해 읽기 전용으로 동작한다.
+Jira와 소스 저장소는 읽기만 한다.
 
 `dev-session-policy`의 최초 입력은 Jira 이슈 또는 일반 텍스트가 될 수 있지만, 이 스킬이 제공하는 출처별 어댑터는 Jira뿐이다. 텍스트 요청은 상위 작업 흐름이 원문을 공통 작업 항목으로 취급하며, Jira 어댑터 로직을 억지로 재사용하지 않는다.
 
@@ -55,7 +55,7 @@ Jira와 소스 저장소에 대해 읽기 전용으로 동작한다.
 
 따라서 출처별 파싱은 수집 계층에 둔다.
 
-정규화한 작업 항목은 다음 경계다.
+정규화한 작업 항목을 기준으로 수집과 개발 계획을 분리한다.
 
 ```text
 출처별 요청 수집
@@ -71,7 +71,7 @@ Jira와 소스 저장소에 대해 읽기 전용으로 동작한다.
 
 # 2. 정규화한 작업 항목 계약
 
-Jira 어댑터는 Canonical JSON을 생성한다.
+Jira 어댑터는 표준 JSON을 생성한다.
 
 ```text
 /opt/data/work-items/jira/<ISSUE-KEY>.json
@@ -132,7 +132,7 @@ JSON 구조:
 
 현재 버전은 의도적으로 **Jira Cloud만** 지원한다.
 
-Jira 설정은 기본적으로 Docker Compose Project의 `.env`에서 Container 환경변수로 전달한다.
+Jira 설정은 기본적으로 Docker Compose 프로젝트의 `.env`에서 컨테이너 환경변수로 전달한다.
 
 ```text
 D:\docker\hermes-agent\.env
@@ -500,7 +500,7 @@ Jira 어댑터는 절대 다음을 하지 않는다.
 - Generated Plan Write-back
 - Credential 노출
 
-현재 버전은 의도적으로 **읽기 전용 수집**다.
+현재 버전은 **읽기 전용**으로만 이슈를 수집한다.
 
 향후 Write-back 자동화가 필요하면 별도 명시적 작업 흐름으로 추가한다.
 

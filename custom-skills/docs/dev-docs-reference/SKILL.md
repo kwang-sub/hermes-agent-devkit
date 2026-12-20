@@ -14,9 +14,9 @@ metadata:
 
 # dev-docs-reference
 
-외부 기술의 API·설정·타입·버전 호환성을 기억이나 임의 예제로 결정하지 않고 **현재 프로젝트의 실제 버전과 공식 근거**로 결정하는 공통 기능이다. Context7은 공식 문서 retrieval provider이며 compiler/typecheck/test/build를 대체하지 않는다.
+외부 API와 설정, 타입의 호환성은 **프로젝트에 설치된 버전과 공식 문서**를 대조해 판단한다. Context7은 공식 문서 검색에 사용한다. 컴파일, 타입 검사, 테스트, 빌드는 프로젝트 도구로 수행한다.
 
-## Evidence 우선순위
+## 근거의 우선순위
 
 ```text
 사용자 / 작업 명시 정책
@@ -206,7 +206,7 @@ Spring/JVM:
 
 공식 문서와 로컬 타입 signature가 다르면 **현재 설치된 버전의 로컬 signature**를 구현 계약으로 우선하고 버전 drift를 보고한다.
 
-## 6. Compatibility 오류 분류
+## 6. 호환성 오류 분류
 
 외부 package declaration과 compiler/runtime platform declaration이 충돌하면 다음으로 분류한다.
 

@@ -24,11 +24,11 @@ Local/runtime 설정
 → 실제 DB credential / secret / token / 환경별 엔드포인트 / 실제 publishable key
 ```
 
-공개 가능한 값과 Git에 실제 값을 저장해도 좋은 값은 같은 개념이 아니다. 브라우저에 공개되는 publishable key도 개발/스테이징/운영 환경을 분리하기 위해 실제 값은 실행 환경 환경에 둔다.
+공개 가능한 값과 Git에 실제 값을 저장해도 좋은 값은 같은 개념이 아니다. 브라우저에 공개되는 publishable key도 개발/스테이징/운영 환경을 분리하기 위해 실제 값은 실행 환경에 둔다.
 
 `.env.example`에는 실제 credential이나 실제 environment-specific key 값을 복사하지 않는다. 필요한 변수명만 `KEY=` 형태로 둔다.
 
-기존 프로젝트는 **Preserve First**다. 이미 Git에 추적 중인 설정을 Bootstrap이 자동 치환, 삭제, untrack하지 않는다. 보안상 권장되지 않는 상태를 발견하면 값 자체를 출력하지 않고 파일/키 이름만 `WARN`으로 보고한 뒤 Bootstrap을 계속한다.
+기존 프로젝트에서는 설정을 우선 보존한다. 이미 Git에 추적 중인 설정을 Bootstrap이 자동 치환, 삭제, untrack하지 않는다. 보안상 권장되지 않는 상태를 발견하면 값 자체를 출력하지 않고 파일/키 이름만 `WARN`으로 보고한 뒤 Bootstrap을 계속한다.
 
 ## 3. Spring Boot
 
@@ -122,7 +122,7 @@ private.pem    Git ignore
 
 공개키는 공개를 전제로 한 암호학적 material이므로 Git 추적이 가능하다. private key/keystore는 실제 credential로 취급한다.
 
-## 6. Bootstrap 안전 규칙
+## 6. 초기 설정 안전 규칙
 
 Bootstrap은 다음을 보장한다.
 
@@ -151,7 +151,7 @@ New/changed 설정
 → ${ENV_VAR} / .env.example / runtime environment
 ```
 
-## 7. Runtime 별 전달 경로
+## 7. 실행 환경별 전달 경로
 
 ```text
 Application Runtime = LOCAL_HOST

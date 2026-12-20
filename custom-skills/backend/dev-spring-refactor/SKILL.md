@@ -14,7 +14,7 @@ metadata:
 
 # dev-spring-refactor
 
-Spring/Spring Boot 작업의 **Post-Implementation Structural Quality Gate**다. 기능을 새로 설계하는 스킬이 아니라, 이미 구현한 작업 범위에서 드러난 구조적 복잡성과 설명 부족을 기존 프로젝트 관례 안에서 정리한다.
+Spring/Spring Boot 작업의 **구현 후 구조 점검 단계**다. 기능을 새로 설계하는 스킬이 아니라, 이미 구현한 작업 범위에서 드러난 구조적 복잡성과 설명 부족을 기존 프로젝트 관례 안에서 정리한다.
 
 ## 목표
 

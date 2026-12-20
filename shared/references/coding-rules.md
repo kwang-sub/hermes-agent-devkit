@@ -37,9 +37,9 @@ Entity / Aggregate / Value Object / Model
 
 ---
 
-# 2. 범용 기술 로직과 Domain Logic을 구분한다
+# 2. 범용 기술 로직과 도메인 로직을 구분한다
 
-## 2.1 범용 Utility
+## 2.1 공통 유틸리티
 
 비즈니스 의미가 없는 범용 기술 기능은 기존 Utility/Helper 또는 사용 중인 library를 먼저 확인한다.
 
@@ -126,7 +126,7 @@ DB, 외부 API, 파일 시스템, 메시지 브로커 등 infrastructure 의존�
 
 ---
 
-# 4. 실행 Block Depth는 기본 최대 2-depth로 유지한다
+# 4. 실행 블록은 기본적으로 두 단계까지만 중첩한다
 
 함수/메서드 내부 실행 block의 중첩은 기본적으로 최대 2-depth를 넘기지 않는다.
 
@@ -195,7 +195,7 @@ TypeScript/JavaScript → JSDoc 또는 프로젝트 기존 관례
 
 ---
 
-# 6. 반복문 안의 DB/API/File I/O를 점검한다
+# 6. 반복문 안의 DB·API·파일 입출력를 점검한다
 
 `for`, `loop`, `stream`, `map`, `forEach`, 컬렉션 pipeline 내부에서 다음 호출이 반복되면 비용과 N+1 형태의 문제를 확인한다.
 
@@ -233,7 +233,7 @@ Magic String/Number 또는 동일 의미의 새 타입을 만들기 전에 기�
 
 ---
 
-# 8. Error Handling에서 실패를 숨기지 않는다
+# 8. 오류 처리 시 실패를 숨기지 않는다
 
 오류를 catch/except한 뒤 아무 처리 없이 삼키지 않는다.
 
@@ -284,7 +284,7 @@ GOOD console.error("Failed to fetch data", error)
 ```
 
 
-# 10. 최소 변경과 기존 Architecture 일관성을 유지한다
+# 10. 변경을 최소화하고 기존 아키텍처와 일관성을 유지한다
 
 요구사항을 만족하는 가장 작은 diff를 우선한다.
 
@@ -336,7 +336,7 @@ Repository/Tooling상 가능하면 최종 자체 검토 전 `git diff --check`�
 
 ---
 
-# 12. Stack/Capability 스킬 확장 규칙
+# 12. 기술별 스킬 확장 규칙
 
 이 공통 규칙은 구현의 **기반 품질 계약**이다.
 
@@ -394,12 +394,12 @@ Spring Capability 스킬은 가능한 경우 Java와 Kotlin을 별도 스킬로 
 
 ---
 
-# 13. 자체 검토 단계 Quality Gate
+# 13. 자체 검토 통과 기준
 
 자체 검토 단계는 정확성 검토와 함께 관련 있는 경우 다음을 확인한다.
 
 - 새 helper/class가 기존 프로젝트 구현을 불필요하게 중복하지 않는가.
-- 범용 Utility와 Domain Logic의 위치가 책임에 맞는가.
+- 공통 유틸리티와 Domain Logic의 위치가 책임에 맞는가.
 - DDD 프로젝트에서 Entity/Value Object 책임을 불필요하게 Domain Service로 밀어내지 않았는가.
 - 비DDD 프로젝트에서 기존 모델 역할과 다른 도메인 modeling을 갑자기 도입하지 않았는가.
 - 함수/메서드 실행 block이 2-depth를 반복적으로 초과하며 책임 분리가 필요한가.

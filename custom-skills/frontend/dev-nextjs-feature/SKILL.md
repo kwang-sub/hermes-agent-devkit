@@ -14,7 +14,7 @@ metadata:
 
 # dev-nextjs-feature
 
-Next.js 전용 구현/성능 기능이다. React 렌더링 최적화는 `dev-frontend-feature`, TypeScript 컴파일러 최적화는 `dev-typescript-guidelines`가 담당한다. 최신 Next.js 기능을 기계적으로 도입하지 않고 실제 version/router/config/배포 환경과 측정 근거를 우선한다.
+Next.js 전용 구현/성능 기능이다. React 렌더링 최적화는 `dev-frontend-feature`, TypeScript 컴파일러 최적화는 `dev-typescript-guidelines`가 담당한다. 최신 Next.js 기능을 기계적으로 도입하지 않고 실제 버전·라우터·설정·배포 환경과 측정 근거를 우선한다.
 
 상세 공식 근거는 필요할 때 `references/official-nextjs-practices.md`를 읽는다.
 
@@ -192,7 +192,7 @@ Server Components는 프레임워크가 코드 splitting하므로 Client Compone
 
 ## 캐시·재검증·캐시 컴포넌트
 
-캐시는 성능 옵션이면서 freshness 계약다.
+캐시 정책은 성능과 데이터의 최신성을 함께 결정한다.
 
 - 현재 `fetch` 캐시, `use cache`, `cacheLife`, `cacheTag`, route 렌더링 mode를 확인한다.
 - Cache Components는 프로젝트가 이미 사용하거나 명시 마이그레이션 작업일 때 적용한다.

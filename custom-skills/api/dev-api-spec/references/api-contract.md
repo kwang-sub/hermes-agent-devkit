@@ -6,7 +6,7 @@
 
 ### DESIGN_FIRST
 
-`API Spec Status: APPROVED`인 Markdown이 있으면 최우선 normative 계약다.
+`API Spec Status: APPROVED`인 Markdown이 있으면 이 문서를 최우선 구현 기준으로 삼는다.
 
 ```text
 APPROVED Markdown API 명세
@@ -25,7 +25,7 @@ API_SPEC_MISMATCH
 
 ### SOURCE_SYNC
 
-기존 API의 역문서화에서는 현재 애플리케이션 소스가 descriptive Markdown DRAFT의 기준이다.
+기존 API의 역문서화에서는 현재 애플리케이션 소스가 현행 동작을 설명하는 Markdown 초안의 기준이다.
 
 ```text
 애플리케이션 소스

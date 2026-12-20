@@ -40,7 +40,7 @@ N+1 / 영속성 성능
 3. Native Query
 ```
 
-### 1) Method Query 우선
+### 1) 메서드 쿼리 우선
 
 단순 조건 조회는 Spring Data JPA derived query를 우선한다.
 
@@ -72,11 +72,11 @@ Fetch Join
 
 프로젝트에 기존 QueryDSL support/custom 저장소 패턴이 있으면 그 구조를 그대로 재사용한다.
 
-### 3) Native Query 제한
+### 3) 네이티브 쿼리 제한
 
 편의성 때문에 `nativeQuery = true`를 사용하지 않는다.
 
-Native Query는 다음과 같이 Data JPA/QueryDSL로 현실적으로 해결하기 어려운 근거가 있을 때만 사용한다.
+네이티브 쿼리는 다음과 같이 Data JPA/QueryDSL로 현실적으로 해결하기 어려운 근거가 있을 때만 사용한다.
 
 ```text
 DB 공급자 전용 기능

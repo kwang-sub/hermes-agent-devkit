@@ -14,7 +14,7 @@ metadata:
 
 # dev-change-review
 
-이 스킬은 Hermes DevKit의 **현재 대화형 개발 에이전트**가 사용자가 요청할 때 수행하는 **자체 리뷰**다. Standard Flow의 독립 Reviewer 역할이나 worker-owned Kanban 계약이 아니다.
+이 스킬은 Hermes DevKit의 **현재 대화형 개발 에이전트**가 사용자가 요청할 때 수행하는 **자체 리뷰**다. Standard Flow의 독립 Reviewer 역할과 구분한다.
 
 ## 실행 조건
 

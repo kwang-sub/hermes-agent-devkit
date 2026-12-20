@@ -154,7 +154,7 @@ blocking JPA/JDBC 호출을 `Mono`, `Flux`, `suspend`로 감싼다고 non-blocki
 - https://docs.spring.io/spring-framework/reference/web/webflux/new-framework.html
 - https://docs.spring.io/spring-framework/reference/web/webflux/reactive-spring.html
 
-## 7. REST Client 선택
+## 7. REST 클라이언트 선택
 
 현재 Spring 프레임워크는 다음 클라이언트 옵션을 제공한다.
 

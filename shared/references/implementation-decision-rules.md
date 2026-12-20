@@ -80,7 +80,7 @@ security / authorization / secret 보호
 - 변경 후 이전 PASS가 무효가 되었으면 fresh 검증을 실행한다.
 - 검증이 막히면 우회 반복보다 blocker 근거와 재개 조건을 남긴다.
 
-## 6. Project Pattern과의 우선순위
+## 6. 프로젝트 관례와의 우선순위
 
 ```text
 사용자/Task 명시 정책

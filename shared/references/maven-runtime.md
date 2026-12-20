@@ -27,7 +27,7 @@ Git Workspace는 primary worktree의 `.hermes/toolchain.env`, Non-Git은 현재 
 
 - `/usr/local/bin/hermes-maven`이 선택된 Maven distribution을 유지하고 `MAVEN_OPTS`로 core 확장을 JVM 시작 전에 로드한다. `-Dproject.build.directory`는 POM 모델 속성 변경을 보장하지 않으므로 사용하지 않는다.
 - Maven `afterProjectsRead`에서 reactor 모듈별 `project.build.directory`, `outputDirectory`, `testOutputDirectory` 및 기존 대상 하위로 확정된 plugin/report 출력 경로를 Linux 내부 경로로 매핑한다.
-- 플러그인 및 플러그인 execution XML 설정에서 `target/generated-sources/java`, `./target/generated-sources/java` 등 상대 경로는 **각 모듈의 basedir** 기준으로 정규화한 뒤, 기존 빌드 directory 아래에 있는 경우에만 내부 출력 경로로 변환한다. `${project.build.directory}/...` 식도 내부 경로로 바꾼다. `src/` 등 기존 소스/입력 경로는 변환하지 않는다.
+- 플러그인 및 플러그인 execution XML 설정에서 `target/generated-sources/java`, `./target/generated-sources/java` 등 상대 경로는 **각 모듈의 basedir** 기준으로 정규화한 뒤, 기존 빌드 디렉터리 아래에 있는 경우에만 내부 출력 경로로 변환한다. `${project.build.directory}/...` 식도 내부 경로로 바꾼다. `src/` 등 기존 소스/입력 경로는 변환하지 않는다.
 - `outputDirectory` 등 명시적인 플러그인 출력 경로가 기존 대상 밖으로 향하거나 동적 표현식으로 안전하게 확인되지 않으면 `MAVEN_OUTPUT_LAYOUT_UNSUPPORTED`로 컴파일 전에 차단한다. `--diagnose=READY`는 이를 확인하지 않으며 실제 Maven session 검사/테스트가 필요하다.
 - 프로젝트 원본 `/workspace`의 POM 및 소스는 복제하지 않고 직접 읽으며, 기존 Windows `target`과 사용자 변경을 삭제·이동·수정하지 않는다.
 - Git worktree/프로젝트마다 표준 작업 공간 path 해시로 분리하고, 멀티 모듈은 원본 상대 경로마다 분리한다. 외부 작업 공간 모듈·비표준 클래스 출력 경로는 명시적으로 차단한다.
@@ -69,7 +69,7 @@ WAR/JAR/resource filtering/manifest/packaging 구조 변경
 승인된 Verification Contract가 package/verify를 명시
 ```
 
-명령은 예시이며 작업의 승인 goal/profile/selector/module/options와 대상 프로젝트의 표준 빌드 관례가 우선한다. compile 성공을 실제 JSP/SiteMesh/Tomcat HTTP 회귀 검증 성공으로 바꾸지 않는다. 테스트 skip/no-tests-success 옵션으로 필수 테스트를 통과한 것처럼 처리하지 않는다.
+명령은 예시이며 작업의 승인 실행 목표·프로필·선택 조건·모듈·옵션와 대상 프로젝트의 표준 빌드 관례가 우선한다. compile 성공을 실제 JSP/SiteMesh/Tomcat HTTP 회귀 검증 성공으로 바꾸지 않는다. 테스트 skip/no-tests-success 옵션으로 필수 테스트를 통과한 것처럼 처리하지 않는다.
 
 기본 제한은 COMPILE 300초, TARGETED_TEST/PACKAGE/VERIFY 600초다. `HERMES_MAVEN_COMPILE_TIMEOUT_SECONDS`, `HERMES_MAVEN_VERIFY_TIMEOUT_SECONDS` 또는 승인된 `--timeout-seconds`로 지정한다. 보조 도구는 한 번 실행하고 시간 초과 시 프로세스 그룹과 자식 프로세스를 종료·회수한다. 실패 후 같은 명령/`--info` 변형/백그라운드 대기/raw Maven 우회를 반복하지 않는다. 원인 수정 또는 승인된 환경 복구 후 재검증한다.
 
