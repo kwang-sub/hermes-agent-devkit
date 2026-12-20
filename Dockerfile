@@ -30,6 +30,7 @@ RUN python3 /tmp/apply_optional_hermes_patch.py --root /opt/hermes --name skill-
 # Register only DevKit skills before upstream starts services. No automatic legacy migration.
 ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
 ENV HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
+COPY plugins/devkit-paths/ /opt/hermes/plugins/devkit-paths/
 COPY --chmod=0755 scripts/devkit_default_profile.py scripts/devkit_s6_runtime.py /opt/devkit/bin/
 COPY --chmod=0755 docker/cont-init.d/018-devkit-init /etc/cont-init.d/018-devkit-init
 COPY --chmod=0755 docker/cont-init.d/02-devkit-reconcile-guard /opt/devkit/bin/reconcile-guard

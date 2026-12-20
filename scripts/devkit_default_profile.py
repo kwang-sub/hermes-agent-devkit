@@ -267,6 +267,14 @@ def desired(doc: dict, skills_root: str) -> dict:
     # Native, supported switch. No model override or task lifecycle mutation.
     kanban['dispatch_in_gateway'] = False
     configure_context7(result)
+    if os.getenv('HERMES_HOST_WORKSPACE_PATH'):
+        plugins = result.setdefault('plugins', {})
+        if isinstance(plugins, dict):
+            disabled = plugins.get('disabled', [])
+            enabled = plugins.setdefault('enabled', [])
+            if (isinstance(enabled, list) and isinstance(disabled, list)
+                    and 'devkit-paths' not in disabled and 'devkit-paths' not in enabled):
+                enabled.append('devkit-paths')
     return result
 
 

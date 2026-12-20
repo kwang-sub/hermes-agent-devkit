@@ -41,3 +41,103 @@ class Context7Tests(unittest.TestCase):
         profile.configure_context7(cfg)
         self.assertIn('context7', cfg['mcp_servers'])
         self.assertFalse(cfg['mcp_servers']['other']['enabled'])
+
+
+class PathTests(unittest.TestCase):
+    def setUp(self):
+        import importlib.util
+        from types import SimpleNamespace
+        src = Path(__file__).resolve().parents[1] / 'plugins/devkit-paths/__init__.py'
+        spec = importlib.util.spec_from_file_location('devkit_paths', src)
+        plugin = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(plugin)
+        hooks = {}
+        plugin.register(SimpleNamespace(register_hook=hooks.__setitem__))
+        self.hook = hooks['pre_tool_call']
+        self.enterContext(patch.dict(os.environ, {
+            'HERMES_HOST_WORKSPACE_PATH': 'D:/Workspace',
+            'HERMES_CONTAINER_WORKSPACE_PATH': '/projects',
+            'HERMES_HOST_TEMP_PATH': 'C:/Users/me/AppData/Local/Temp',
+            'HERMES_WINDOWS_TEMP_CONTAINER_PATH': '/mnt/c/Users/me/AppData/Local/Temp',
+        }))
+
+    def test_profile_preserves_user_plugins(self):
+        cfg = {'plugins': {'enabled': ['mine']}}
+        result = profile.desired(cfg, '/skills')
+        self.assertEqual(result['plugins']['enabled'], ['mine', 'devkit-paths'])
+        self.assertEqual(profile.desired(result, '/skills'), result)
+        cfg['plugins']['disabled'] = ['devkit-paths']
+        self.assertEqual(profile.desired(cfg, '/skills')['plugins'], cfg['plugins'])
+
+    def test_workspace(self):
+        for prefix in ('d:/workspace/', 'D:\\WORKSPACE\\', '/mnt/d/workspace/',
+                       '/run/desktop/mnt/host/d/workspace/', 'file:///D:/Workspace/'):
+            for tool in ('read_file', 'write_file', 'patch', 'search_files'):
+                with self.subTest(prefix=prefix, tool=tool):
+                    original = prefix + '한글 폴더/File.java'
+                    args = {'path': original, 'content': 'D:/unchanged'}
+                    self.assertEqual(self.hook(tool, args), {'action': 'modify',
+                                     'args': {'path': '/projects/한글 폴더/File.java'}})
+                    self.assertEqual(args['path'], original)
+        self.assertEqual(self.hook('terminal', {'workdir': 'D:/workspace', 'command': 'pwd'}),
+                         {'action': 'modify', 'args': {'workdir': '/projects'}})
+
+    def test_only_structured_arguments(self):
+        for tool, args in [('terminal', {'command': 'echo D:/Workspace'}),
+                           ('patch', {'patch': 'D:/Workspace/a.txt'}),
+                           ('mcp_remote', {'path': 'D:/Workspace'}),
+                           ('read_file', {'path': './src'}), ('read_file', {'path': '/projects/file'}),
+                           ('vision_analyze', {'image_url': 'https://example.org/file.png'})]:
+            self.assertIsNone(self.hook(tool, args))
+
+    def test_invalid_paths(self):
+        for path in ['E:/missing', 'D:/Workspace-old', '/mnt/d/workspace/../outside',
+                     'D:relative', '//host/share/file', 'D:/Workspace/../Workspace']:
+            with self.subTest(path=path):
+                self.assertEqual(self.hook('read_file', {'path': path})['action'], 'block')
+
+    def test_read_only_temp(self):
+        path = 'C:/Users/me/AppData/Local/Temp/test file.png'
+        for tool, key in [('vision_analyze', 'image_url'), ('video_analyze', 'video_url')]:
+            result = self.hook(tool, {key: path})
+            self.assertEqual(result['args'][key], '/mnt/c/Users/me/AppData/Local/Temp/test file.png')
+        for tool in ('patch', 'write_file'):
+            self.assertEqual(self.hook(tool, {'path': path})['action'], 'block')
+
+    def test_nonstandard_temp_with_nested_binds(self):
+        os.environ.update(HERMES_HOST_TEMP_PATH='D:/workspace/temp',
+                          HERMES_WINDOWS_TEMP_CONTAINER_PATH='/tmp/readonly')
+        self.assertEqual(self.hook('read_file', {'path': 'D:/workspace/temp/x'})['args']['path'],
+                         '/tmp/readonly/x')
+        self.assertEqual(self.hook('write_file', {'path': 'D:/workspace/temp/x'})['action'], 'block')
+
+
+@unittest.skipUnless(Path('/opt/hermes/plugins/devkit-paths/plugin.yaml').is_file(),
+                     'DevKit image required')
+class ImageTests(unittest.TestCase):
+    def test_native_discovery_and_dispatch(self):
+        # Run in a fresh process so the mocked profile does not affect other CLI tests.
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, HERMES_HOME=tmp, HERMES_HOST_WORKSPACE_PATH='D:/workspace',
+                       HERMES_CONTAINER_WORKSPACE_PATH='/workspace', CONTEXT7_API_KEY='')
+            with patch.dict(os.environ, env):
+                profile.configure(Path(tmp))
+            subprocess.run([sys.executable, '-c', """
+from hermes_cli.plugins import discover_plugins, _dispatch_pre_tool_call_hooks
+from tools.mcp.handlers import _make_tool_filter
+from tools.mcp.transport import _load_mcp_config
+discover_plugins(force=True)
+blocked, args = _dispatch_pre_tool_call_hooks('read_file', {'path': 'D:/workspace/src/App.java'})
+assert not blocked and args['path'] == '/workspace/src/App.java', (blocked, args)
+blocked, args = _dispatch_pre_tool_call_hooks('read_file', {'path': 'E:/unmounted'})
+assert blocked, 'unmounted drive was accepted'
+config = _load_mcp_config()['context7']
+allowed = _make_tool_filter('context7', config)
+assert allowed('resolve-library-id') and allowed('query-docs') and not allowed('unexpected')
+"""], env=env, check=True, timeout=60)
+
+
+if __name__ == '__main__':
+    unittest.main()
