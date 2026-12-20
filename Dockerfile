@@ -10,10 +10,9 @@ FROM ${HERMES_BASE_IMAGE} AS hermes-devkit-runtime
 
 USER root
 
-COPY scripts/patch_hermes_tui_semantic_input.py scripts/devkit_approval_ui.py scripts/patch_hermes_approval_ui.py /tmp/
-RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_tui_semantic_input.py --search-root /opt/hermes \
-    && /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_ui.py --hermes-root /opt/hermes \
-    && rm /tmp/patch_hermes_tui_semantic_input.py /tmp/devkit_approval_ui.py /tmp/patch_hermes_approval_ui.py
+COPY scripts/devkit_approval_ui.py scripts/patch_hermes_approval_ui.py /tmp/
+RUN /opt/hermes/.venv/bin/python /tmp/patch_hermes_approval_ui.py --hermes-root /opt/hermes \
+    && rm /tmp/devkit_approval_ui.py /tmp/patch_hermes_approval_ui.py
 
 # Visual rendering is an enhancement, not the approval decision mechanism.
 COPY scripts/apply_optional_hermes_patch.py scripts/devkit_approval_render.py scripts/patch_hermes_approval_render.py /tmp/
