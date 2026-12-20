@@ -244,7 +244,11 @@ Windows bind 마운트의 node_modules와 생성물을 보호하기 위해 Linux
 
 ## 브라우저 검증
 
-관련 사용자 동작이나 시각 검증이 실제 범위일 때만 수행한다. 기존 Playwright/Cypress/Storybook runner 또는 Hermes 공식 브라우저 도구를 선택한다. 필요할 경우 `references/browser-verification.md`와 기존 진단 보조 도구를 참고한다. 새 브라우저 Provider, 별도 공통 fixture, 증적 스키마나 전체 dialog 검사를 필수로 요구하지 않는다.
+화면 동작과 시각 검증이 요청 범위에 포함될 때만 수행한다.
+
+- 정해진 시나리오의 회귀 검증에는 기존 Playwright·Cypress·Storybook 테스트를 우선한다.
+- 사용자가 화면을 직접 탐색해 결함을 찾아 달라고 요청하면 `dogfood`의 탐색 절차를 사용한다. 허용된 화면에서 재현 순서·기대 동작·실제 결과를 기록하고 캡처에서 민감한 정보를 가린다. 탐색 결과를 자동 회귀 테스트 통과로 보고하지 않는다.
+- 필요하면 Hermes 기본 브라우저와 `references/browser-verification.md`를 활용한다. 별도 브라우저 설치나 전체 대화상자 검사를 일괄 요구하지 않는다.
 
 브라우저 환경 실패는 해당 검증의 NOT_RUN/실패로 보고하며 다른 가능한 작업을 차단하지 않는다. 기존 사용자 탭이나 입력 데이터를 무단 변경하지 않고 실제 승인/거절과 결과를 확인한다.
 

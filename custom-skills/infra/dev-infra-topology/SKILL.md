@@ -14,7 +14,9 @@ metadata:
 
 # dev-infra-topology
 
-애플리케이션 코드 밖의 **실행 위치와 연결 토폴로지**를 다루는 표준 Infrastructure entry다.
+애플리케이션과 데이터베이스의 **실행 위치와 연결 구조**를 확인한다.
+
+사용자가 구성도 파일을 요청하고 HTML·SVG가 적합하면 `architecture-diagram`에 확인된 노드와 연결만 전달한다. 현재 구성과 목표 구성을 구분하고 확인하지 못한 경로는 명시한다. 텍스트 분석만 요청한 경우 그림을 만들지 않는다.
 현재 버전은 Kubernetes/Terraform/배포 자동화를 구현하지 않고 runtime/endpoint/container/provider 연결 범위를 소유한다.
 
 설정/Secret을 다룰 때는 `/opt/data/shared/references/application-configuration-security.md` 계약을 함께 적용한다.

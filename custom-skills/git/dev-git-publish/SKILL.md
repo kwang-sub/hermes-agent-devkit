@@ -14,7 +14,9 @@ metadata:
 
 # DevKit Git PR 게시
 
-사용자가 명시적으로 Git 게시를 요청할 때만 수행한다. Orchestrator, Kanban 작업, Reviewer 승인 또는 worker 문맥을 요구하지 않는다. 기존 Git 보조 도구의 fingerprint/EOL-only 안전 계약을 재사용한다. Git publish는 소스 수정, merge, branch/worktree 삭제를 하지 않는다.
+게시 단계는 사용자가 명시적으로 요청할 때만 수행한다. 기존 Git 보조 도구의 변경 지문과 줄바꿈 검사를 유지한다. 게시 중에는 소스 수정, 병합, 브랜치·워크트리 삭제를 하지 않는다.
+
+공식 `github` 스킬에서 이미 확인한 PR 정보는 재사용한다. 실제 커밋·푸시·PR 생성은 아래 절차에서 한 번만 실행하며 승인과 변경 지문 검사를 생략하지 않는다.
 
 ## Git 설정이 필요한 경우
 
