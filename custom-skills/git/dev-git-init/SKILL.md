@@ -41,7 +41,7 @@ metadata:
 3. git -C "$WORKSPACE" init -b dev 실행. 원격 연결이나 전역 Git 설정 변경은 하지 않는다.
 4. git check-ignore -v, git status --short --untracked-files=all로 실제 포함·제외를 확인한다. 미리 승인한 경로만 git add -- <approved-relative-paths>로 스테이징한다. git add -A 또는 git add . 같은 일괄 추가는 하지 않는다.
 5. git diff --cached --name-only, git diff --cached --stat, git diff --cached --check로 실제 staged 파일 목록을 승인된 목록과 비교한다. 비밀정보·예상치 못한 파일·중첩 저장소 등 문제가 있으면 커밋을 중단하고 사용자에게 알린다.
-6. 최초 커밋까지 승인됐고 staged 파일이 검증됐을 때만 git -C "$WORKSPACE" commit -m "chore(init): initialize workspace" 실행. Git 작성자 이름/이메일이 없으면 중단한다. 전역 config를 임의 설정하지 않는다.
+6. 최초 커밋까지 승인됐고 staged 파일이 검증됐을 때만 git -C "$WORKSPACE" commit -m "chore(init): initialize workspace" 실행. Git 작성자 이름/이메일이 없으면 중단한다. 전역 Git 설정을 임의로 변경하지 않는다.
 7. git status --short, git log -1 --format='%h %s', git branch --show-current, git remote -v로 결과 확인. 포함/제외 목록·최초 커밋 SHA·남은 위험·미실행 항목을 보고한다.
 
 ## 금지와 경계

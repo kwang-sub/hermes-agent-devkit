@@ -27,7 +27,7 @@ class GitInitSkillTests(unittest.TestCase):
     def test_branch_first_commit_and_scope(self):
         for term in ("git init -b dev", "chore(init): initialize workspace", "git add --",
                      "git add -A", "일괄 추가는 하지 않는다", "git diff --cached",
-                     "global config", "다른 Worktree"):
+                     "전역 Git 설정 변경은 하지 않는다", "다른 Worktree"):
             with self.subTest(term=term):
                 self.assertIn(term, self.skill)
 
