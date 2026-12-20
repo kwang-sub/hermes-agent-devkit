@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, coder, spring, test, junit, kotest, mockito, mockk, data-jpa]
-    related_skills: [dev-spring-guidelines, dev-spring-feature, dev-spring-data]
+    related_skills: [dev-spring-feature, dev-spring-data]
     requires_tools: [terminal]
 ---
 

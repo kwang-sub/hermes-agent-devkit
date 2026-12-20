@@ -1,18 +1,4 @@
----
-name: dev-frontend-guidelines
-description: React 기반 frontend 구현에서 대상 React/framework version과 기존 state/style/data-fetching convention을 우선하고 공식 React 기준의 purity·Hook·Effect·Compiler·transition·profiling 최적화 규칙을 적용하는 공통 capability skill.
-version: 0.3.0
-author: local
-platforms: [linux]
-metadata:
-  hermes:
-    slash_suggest: false
-    tags: [dev, frontend, react, component, state, hooks, effect, compiler, profiler, transition, memoization, accessibility, performance]
-    related_skills: [dev-typescript-guidelines, dev-nextjs-feature, dev-frontend-test, dev-api-contract, dev-ui-ux]
-    requires_tools: [terminal]
----
-
-# dev-frontend-guidelines
+# 프론트엔드 개발 규칙
 
 React 계열 UI application의 공통 구현/성능 규칙이다. framework-specific routing/rendering/data cache는 `dev-nextjs-feature`, TypeScript 규칙은 `dev-typescript-guidelines`, 시각/UX 판단은 `dev-ui-ux`가 담당한다.
 
@@ -271,7 +257,7 @@ component 분리는 line count보다 state/effect/render ownership, 재사용, �
 
 - 기존 API client/auth/error contract 재사용
 - backend response를 component마다 ad-hoc reshape하지 않는다.
-- API contract 변경은 `dev-api-contract` 검토
+- API contract 변경은 `dev-api-spec` 검토
 - loading/empty/error/success 상태를 기존 UX와 일치시킨다.
 
 ## Review Hotspots
@@ -325,7 +311,7 @@ Compiler 도입/upgrade, Activity, Effect lifecycle 변경은 E2E 또는 실제 
 ## Handoff
 
 ```text
-Skill: dev-frontend-guidelines
+Skill: dev-frontend-feature
 Detected React/UI stack
 React version lane
 React Compiler / Hooks lint / Strict Mode

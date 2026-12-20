@@ -1,6 +1,6 @@
 # 공통 개발 기준
 
-실행 정책의 유일한 기준은 루트 `AGENTS.md`와 `shared/AGENTS.common.md`다. default 프로필에서 직접 개발하고 필요한 공통 스킬만 로드한다.
+실행 정책의 유일한 기준은 `shared/AGENTS.common.md`다. default 프로필에서 직접 개발하고 필요한 공통 스킬만 로드한다.
 
 품질: `coding-rules.md`, `project-pattern-rules.md`, `implementation-decision-rules.md`.
 데이터: `data-design-rules.md`, `development-contract.md`.

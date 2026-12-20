@@ -1,18 +1,4 @@
----
-name: dev-spring-guidelines
-description: Spring/Spring Boot 구현에서 대상 프로젝트 version/convention을 최우선으로 유지하고 Spring 공식 문서 기준의 DI, configuration, transaction, validation, web stack, HTTP client, nullability 규칙을 적용한다.
-version: 0.2.0
-author: local
-platforms: [linux]
-metadata:
-  hermes:
-    slash_suggest: false
-    tags: [dev, coder, spring, spring-boot, guidelines, convention, official-docs, dependency-injection, configuration, transaction, validation, webmvc, webflux, rest-client]
-    related_skills: [dev-java-guidelines, dev-kotlin-guidelines, dev-spring-feature, dev-spring-data, dev-spring-test, dev-api-docs]
-    requires_tools: [terminal]
----
-
-# dev-spring-guidelines
+# Spring 개발 규칙
 
 Spring/Spring Boot 작업에 항상 추가 적용하는 공통 규칙이다. 프로젝트 자체 convention을 대체하지 않고 확장한다.
 
@@ -178,7 +164,7 @@ dev-java-guidelines
 dev-kotlin-guidelines
 → Kotlin language / null-safety / coroutine / interop
 
-dev-spring-guidelines
+dev-spring-feature
 → Spring DI / config / transaction / validation / web / HTTP client
 
 dev-spring-data
@@ -226,7 +212,7 @@ unrelated Boot/Framework/dependency migration
 구현 단계 handoff에 필요할 경우 다음을 남긴다.
 
 ```text
-Skill: dev-spring-guidelines
+Skill: dev-spring-feature
 Detected Spring Boot / Framework version
 Web Stack: MVC | WEBFLUX | MIXED
 Data Stack: JPA_JDBC | R2DBC | MIXED | NONE

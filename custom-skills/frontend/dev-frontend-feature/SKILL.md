@@ -8,11 +8,13 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, frontend, feature, design-reference, image, figma, ui, ux, typescript, react, nextjs]
-    related_skills: [dev-docs-reference, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature, dev-frontend-test, dev-node-dependencies, dev-api-contract, dev-ui-ux]
+    related_skills: [dev-docs-reference, dev-typescript-guidelines, dev-nextjs-feature, dev-frontend-test, dev-node-dependencies, dev-api-spec, dev-ui-ux]
     requires_tools: [terminal, skill_view]
 ---
 
 # dev-frontend-feature
+
+React 구현과 렌더링을 검토할 때 [해당 지침](references/frontend-guidelines.md)을 먼저 확인한다.
 
 Frontend 구현/검토의 canonical entry다. 실제 Task에 필요한 하위 capability만 lazy-load하며 Design Source 자체와 구현 기술을 분리한다.
 
@@ -158,7 +160,7 @@ Desktop과 Mobile 화면 구성이 다르다는 사실만으로 Backend Response
 
 다른 use case / 다른 authorization / 큰 data-volume 또는 latency 차이
 → 별도 API contract 후보
-→ dev-api-spec / dev-api-contract로 독립 판단
+→ dev-api-spec로 독립 판단
 ```
 
 UI 구성 차이를 API endpoint 분리 근거로 사용하지 않는다. 반대로 실제 use case나 성능 요구가 다른데 하나의 비대한 응답으로 억지 통합하지 않는다.
@@ -216,7 +218,7 @@ Desktop/Mobile Verification Matrix:
 ## Skill Selection
 
 - TypeScript / React / Next.js → 실제 대상 stack에 해당하는 guideline
-- API 연동 → dev-api-contract
+- API 연동 → dev-api-spec
 - Frontend 테스트 → dev-frontend-test
 - 의존성/환경 진단이 실제 필요할 때 → dev-node-dependencies
 - UI 설계/사용성 변경 → dev-ui-ux

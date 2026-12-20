@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: true
     tags: [dev, workflow, review, self-review, code-quality, regression, verification]
-    related_skills: [dev-project-pattern, dev-java-guidelines, dev-spring-guidelines, dev-spring-test, dev-frontend-test, dev-docs-reference]
+    related_skills: [dev-project-pattern, dev-java-guidelines, dev-spring-feature, dev-spring-test, dev-frontend-test, dev-docs-reference]
     requires_tools: [terminal]
 ---
 

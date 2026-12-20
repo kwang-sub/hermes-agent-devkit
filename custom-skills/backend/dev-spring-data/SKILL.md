@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, coder, spring, jpa, data-jpa, querydsl, repository, entity, converter]
-    related_skills: [dev-spring-guidelines, dev-spring-feature, dev-spring-test]
+    related_skills: [dev-spring-feature, dev-spring-test]
     requires_tools: [terminal]
 ---
 
@@ -16,7 +16,7 @@ metadata:
 
 JPA/Spring Data JPA/QueryDSL 관련 persistence 작업에 적용하는 capability Skill이다.
 
-먼저 `dev-spring-guidelines`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다.
+먼저 `dev-spring-feature`와 `/opt/data/shared/references/project-pattern-rules.md`를 적용한다.
 
 ## 적용 대상
 

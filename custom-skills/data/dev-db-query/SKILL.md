@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, database, sql, query, join, cte, window]
-    related_skills: [dev-data-feature, dev-db-performance, dev-spring-data]
+    related_skills: [dev-project-pattern, dev-db-performance, dev-spring-data]
     requires_tools: [terminal]
 ---
 

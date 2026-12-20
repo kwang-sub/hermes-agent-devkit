@@ -8,7 +8,7 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, docs, context7, official-docs, version, sdk, api, dependency, compatibility]
-    related_skills: [dev-frontend-feature, dev-nextjs-feature, dev-typescript-guidelines, dev-node-dependencies, dev-spring-feature, dev-spring-guidelines, dev-api-contract]
+    related_skills: [dev-frontend-feature, dev-nextjs-feature, dev-typescript-guidelines, dev-node-dependencies, dev-spring-feature, dev-api-spec]
     requires_tools: [terminal]
 ---
 

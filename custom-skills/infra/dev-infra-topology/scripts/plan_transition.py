@@ -133,7 +133,7 @@ def plan(observed: dict[str, Any], desired: dict[str, Any]) -> dict[str, Any]:
         "observed": before,
         "desired": after,
         "data_migration": "REQUIRED" if vendor_changed else "NOT_REQUIRED",
-        "required_capabilities": ["dev-data-feature", "dev-db-migration"] if vendor_changed else [],
+        "required_capabilities": ["dev-project-pattern", "dev-db-migration"] if vendor_changed else [],
         "detached": detached,
         "preserved": preserved,
         "removed": [],

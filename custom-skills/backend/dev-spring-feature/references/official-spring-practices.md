@@ -1,6 +1,6 @@
 # Official Spring Practices Reference
 
-이 문서는 Spring Framework / Spring Boot 공식 Reference를 바탕으로 `dev-spring-guidelines`가 판단할 때 사용하는 상세 근거다.
+이 문서는 Spring Framework / Spring Boot 공식 Reference를 바탕으로 `dev-spring-feature`가 판단할 때 사용하는 상세 근거다.
 
 감사 기준일: 2026-09-11. 당시 공식 문서의 최신 Stable 계열은 Spring Framework 7.0.x, Spring Boot 4.1.x이지만, **실제 작업에서는 대상 프로젝트의 Spring Boot / Spring Framework major/minor version이 항상 우선**한다. Boot 2.x/3.x/4.x 또는 Framework 5.x/6.x/7.x 사이의 API·annotation·Jakarta 전환 차이를 무시하고 최신 방식으로 자동 migration하지 않는다.
 

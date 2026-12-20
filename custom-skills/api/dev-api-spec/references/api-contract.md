@@ -1,18 +1,4 @@
----
-name: dev-api-contract
-description: 승인된 Markdown API Specification 또는 기존 Application Source를 기준으로 backend API DTO/response와 frontend type/client 사이의 method·path·payload·error·nullability 계약을 일관되게 유지하고 drift를 검증하는 framework 독립 capability skill.
-version: 0.2.0
-author: local
-platforms: [linux]
-metadata:
-  hermes:
-    slash_suggest: false
-    tags: [dev, api, contract, backend, frontend, integration, typescript, spec]
-    related_skills: [dev-api-spec, dev-api-docs, dev-spring-feature, dev-typescript-guidelines, dev-frontend-guidelines, dev-nextjs-feature]
-    requires_tools: [terminal, skill_view]
----
-
-# dev-api-contract
+# API 계약 검증
 
 Backend/Frontend 경계를 함께 변경할 때 사용하는 framework 독립 capability다. `dev-api-spec`의 Mode와 승인 상태를 먼저 확인하고 contract source 우선순위를 정한다.
 

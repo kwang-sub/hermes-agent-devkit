@@ -5,11 +5,11 @@
 - `backend`: `dev-spring-feature`
 - `backend-data`: `dev-spring-data`
 - `frontend`: `dev-frontend-feature`
-- `data`: `dev-data-feature`
+- `data`: `dev-project-pattern`
 - `data-migration`: `dev-db-migration`
 - `infrastructure`: `dev-infra-topology`
 - `api-specification`: `dev-api-spec`
-- `api-contract`: `dev-api-contract`
+- `api-contract`: `dev-api-spec`
 
 Java/Kotlin/TypeScript는 각 language guideline, 기술 버전 확인은 `dev-docs-reference`, 선택적 전체 자체 검토는 `dev-change-review`를 사용한다.
 

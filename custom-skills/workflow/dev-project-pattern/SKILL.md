@@ -8,11 +8,13 @@ metadata:
   hermes:
     slash_suggest: false
     tags: [dev, workflow, project-analysis, patterns, architecture, stack, conventions]
-    related_skills: [dev-java-guidelines, dev-kotlin-guidelines, dev-spring-guidelines, dev-frontend-feature, dev-data-feature]
+    related_skills: [dev-java-guidelines, dev-kotlin-guidelines, dev-spring-feature, dev-frontend-feature]
     requires_tools: [terminal]
 ---
 
 # DevKit 프로젝트 패턴 탐색
+
+모델링·스키마·SQL·성능 작업을 구분할 때 [해당 지침](references/data-feature.md)을 먼저 확인한다.
 
 새 프로젝트 진입 또는 구조·계약을 바꾸는 복잡한 요청일 때 사용한다. 작은 기존 패턴 기반 수정에서는 관련 파일만 확인하고 스킬 전체를 매번 실행하지 않는다. Orchestrator, Managed Project 등록, Kanban, 승인 snapshot, worker dispatch를 전제로 하지 않는다.
 

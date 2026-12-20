@@ -37,7 +37,7 @@ JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐�
 
 `dev-docs-author`는 자연스러운 한국어와 내용 보존을 우선한다. 실제 DOCX/PPTX/XLSX/CSV/PDF 작업은 설치된 Hermes 공식 스킬에 맡기며, 문서 요청에서만 필요한 정책을 읽는다. [사용 방법과 검증 범위](docs/document-author.md)를 참고한다.
 
-DevKit의 커스텀 스킬 36개는 모두 `dev-구분-스킬명` 형식을 쓴다. 예를 들어 `dev-git-init`은 Git 초기화, `dev-git-publish`는 Git 게시를 담당한다. 옛 스킬명과 경로는 업데이트 시 관리 항목만 새 이름으로 전환한다. 기존 백업과 복구 기록은 보존한다. [명칭 변경과 기존 설정 전환](docs/naming-migration.md)을 참고한다.
+DevKit의 커스텀 스킬 32개는 모두 `dev-구분-스킬명` 형식을 쓴다. 예를 들어 `dev-git-init`은 Git 초기화, `dev-git-publish`는 Git 게시를 담당한다. 옛 스킬명과 경로는 업데이트 시 관리 항목만 새 이름으로 전환한다. 기존 백업과 복구 기록은 보존한다. [명칭 변경과 기존 설정 전환](docs/naming-migration.md)을 참고한다.
 
 ## 변경 작업 전 계획과 스킬 확인
 

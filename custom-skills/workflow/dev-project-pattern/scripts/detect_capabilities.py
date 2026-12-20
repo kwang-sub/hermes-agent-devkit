@@ -52,7 +52,6 @@ BACKEND_ENTRY_BY_STACK = {
 BACKEND_HINT_BY_STACK = {
     "java": "dev-java-guidelines",
     "kotlin": "dev-kotlin-guidelines",
-    "spring": "dev-spring-guidelines",
 }
 
 DATABASE_JVM_MARKERS = {
@@ -240,7 +239,6 @@ def detect(repo: Path) -> dict[str, object]:
         add(frontend_hints, "dev-typescript-guidelines")
     if "react" in deps or "react-dom" in deps:
         add(stacks, "react")
-        add(frontend_hints, "dev-frontend-guidelines")
     if "next" in deps:
         add(stacks, "nextjs")
         add(frontend_hints, "dev-nextjs-feature")
@@ -291,9 +289,9 @@ def detect(repo: Path) -> dict[str, object]:
         "frontend_entry": "dev-frontend-feature" if has_frontend else "",
         "frontend_hints": frontend_hints,
         "ui_candidate": "dev-ui-ux" if has_frontend else "",
-        "cross_stack_candidate": "dev-api-contract" if has_frontend and has_backend else "",
+        "cross_stack_candidate": "dev-api-spec" if has_frontend and has_backend else "",
         "database_vendors": database_vendors,
-        "data_entry_candidate": "dev-data-feature" if has_persistence else "",
+        "data_entry_candidate": "dev-project-pattern" if has_persistence else "",
     }
 
 
