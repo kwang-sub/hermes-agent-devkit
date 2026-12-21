@@ -33,13 +33,38 @@ Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값�
 
 ### 허용 도구와 문제 해결
 
-- 프로젝트 구조는 `get_project_modules`, `get_project_dependencies`로, 코드 분석은 `search_symbol`, `get_symbol_info`, `analyze_calls`, `get_file_problems`로 제한한다. IDE 버전에 따라 일부가 없을 수 있다. 도구가 보이지 않으면 IDE의 Exposed Tools에서 활성 상태와 Router-only 설정을 확인한다.
+- 기본 도구 중 프로젝트 구조는 `get_project_modules`, `get_project_dependencies`로, 코드 분석은 `search_symbol`, `get_symbol_info`, `analyze_calls`, `get_file_problems`로 제한한다. IDE 버전에 따라 일부가 없을 수 있다. 도구가 보이지 않으면 IDE의 Exposed Tools에서 활성 상태와 Router-only 설정을 확인한다.
 - 이 제한은 DevKit이 생성한 Hermes 서버 설정에만 적용된다. 다른 클라이언트나 IDE 자체의 권한은 바뀌지 않는다. IDE에서 불필요한 도구 노출도 끄는 것을 권장한다.
 - Docker 접속 주소는 `http://host.docker.internal:<포트>/stream`이다. IntelliJ가 로컬 호스트 이름을 검사하므로 JetBrains 요청의 HTTP 헤더에는 `Host: 127.0.0.1:<포트>`를 지정한다. 기존 자동 생성 설정은 업데이트 시 이 헤더를 추가한다. 직접 관리하는 서버는 해당 헤더를 직접 지정한다.
 - 연결이 안 되면 IDE 실행 여부와 포트를 확인하고 컨테이너에서 `curl -v --max-time 5 -H "Host: 127.0.0.1:64342" http://host.docker.internal:64342/stream`으로 검사한다. 실제 포트를 두 곳에 모두 적용한다. 헤더 없이 요청하면 403이 반환될 수 있다. HTTP 200은 경로 확인용이며 실제 연동은 위의 MCP 테스트와 모듈 조회로 확인한다. 외부에 포트를 공개할 필요는 없다.
 - 포트를 바꾸거나 변수를 삭제한 뒤에는 컨테이너를 다시 생성한다. 잘못된 포트는 경고 후 연동을 해제한다. 자동 생성한 원본과 일치하는 항목만 갱신·삭제한다. 직접 수정하거나 비활성화한 항목은 직접 관리한다. 같은 URL이 다른 이름으로 등록돼 있으면 추가하지 않는다.
 
 [JetBrains 공식 설정](https://www.jetbrains.com/help/idea/mcp-server.html) · [Docker Desktop 호스트 연결](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+
+### 데이터베이스 구조 조회
+
+IntelliJ의 Database 창에 등록된 데이터소스를 기존 `jetbrains` 서버로 조회한다. 별도 MCP 서버나 DevKit용 DB 계정 설정은 필요 없다. 팀에서 허용한 개발용 데이터소스를 사용한다. 이 기능은 개별 연결이나 스키마의 접근 권한을 제한하지 않으므로 IDE에 연결된 계정의 권한과 노출 범위를 먼저 확인한다.
+
+1. 위의 JetBrains MCP 연결을 설정하고 IntelliJ에서 대상 프로젝트와 데이터소스를 확인한다. 필요한 스키마를 선택하고 메타데이터를 동기화한다.
+2. 기존 `JETBRAINS_MCP_PORT` 값을 유지하고 DevKit `.env`에 `JETBRAINS_MCP_DB_METADATA=true`를 추가한다. DB 주소, 사용자명, 비밀번호는 복사하지 않는다.
+3. 진행 중인 작업을 저장하고 PowerShell에서 `.\update-devkit.ps1`을 실행한 뒤 새 Hermes 세션을 연다. 변경된 환경변수를 반영할 때 컨테이너가 교체될 수 있다.
+4. 컨테이너에서 `hermes mcp list`로 `jetbrains`가 `11 selected`인지 확인한다. `hermes mcp test jetbrains`는 IDE가 제공하는 전체 도구를 보여주므로 11개보다 많을 수 있다. 아래 도구가 검색되지 않으면 IDE 버전과 Exposed Tools 설정을 확인한다.
+
+| 추가 도구 | 용도 |
+|---|---|
+| `list_database_connections` | 프로젝트의 데이터소스 이름, 식별자, DBMS 확인 |
+| `list_database_schemas` | 대상 연결에서 선택한 스키마 확인 |
+| `list_schema_object_kinds` | 해당 DBMS의 테이블·뷰 등 객체 종류 코드 확인 |
+| `list_schema_objects` | 지정한 스키마의 객체 목록 조회 |
+| `get_database_object_description` | 특정 객체의 컬럼, 타입, 키, 인덱스 확인 |
+
+**실제 호출 확인** — 아래 이름은 예시다. 대상 데이터소스와 스키마를 명시하고, 같은 이름이 여럿이면 식별자가 확인될 때까지 조회를 중단한다.
+
+> JetBrains MCP로 개발용 local-dev 연결의 dbo 스키마에서 ORDERS 테이블의 컬럼, 기본 키, 인덱스를 확인해 줘. 데이터 행과 SQL 실행 이력은 조회하지 말고 실제 호출한 도구명과 결과만 정리해 줘.
+
+IntelliJ의 테이블 정의와 결과를 대조한다. 메타데이터가 오래됐거나 조회되지 않으면 IDE에서 해당 스키마를 동기화하고 다시 확인한다. 자동 생성 설정은 SQL 실행, 결과와 행 미리보기, 쿼리 이력, 연결 편집, 스키마 강제 갱신 및 범용 실행 도구를 허용하지 않는다.
+
+**해제** — 변수를 삭제하거나 `false`로 바꾸고 업데이트하면 기존 코드 분석 도구 6개만 남는다. 사용자가 직접 변경한 서버 설정이나 별칭은 자동 전환 대상에서 제외된다.
 
 ## Windows 경로 자동 변환
 

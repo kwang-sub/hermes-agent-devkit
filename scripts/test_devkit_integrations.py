@@ -44,6 +44,49 @@ class Context7Tests(unittest.TestCase):
 
 
 class JetBrainsTests(unittest.TestCase):
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='64342', JETBRAINS_MCP_DB_METADATA='')
+    def test_metadata_opt_in_and_rollback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'config.yaml'
+            profile.configure(root)
+            original = profile.mapping(path)
+            base = original['mcp_servers']['jetbrains']['tools']['include']
+            self.assertEqual(len(base), 6)
+            os.environ['JETBRAINS_MCP_DB_METADATA'] = 'true'
+            profile.configure(root)
+            servers = profile.mapping(path)['mcp_servers']
+            self.assertEqual(set(servers), set(original['mcp_servers']))
+            self.assertEqual(servers['context7'], original['mcp_servers']['context7'])
+            self.assertEqual(servers['jetbrains']['tools']['include'], base + [
+                'list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
+                'list_schema_objects', 'get_database_object_description'])
+            self.assertFalse(profile.configure(root)['default_config_changed'])
+            os.environ['JETBRAINS_MCP_PORT'] = '64343'
+            profile.configure(root)
+            updated = profile.mapping(path)['mcp_servers']['jetbrains']
+            self.assertEqual(updated['headers']['Host'], '127.0.0.1:64343')
+            self.assertEqual(updated['tools'], servers['jetbrains']['tools'])
+            os.environ['JETBRAINS_MCP_PORT'] = '64342'
+            for value in ('false', '', 'typo'):
+                os.environ['JETBRAINS_MCP_DB_METADATA'] = value
+                profile.configure(root)
+                self.assertEqual(profile.mapping(path), original)
+
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='', JETBRAINS_MCP_DB_METADATA='true')
+    def test_metadata_requires_port_and_respects_custom_filters(self):
+        managed = profile.jetbrains_server(64342, db_metadata=True)
+        config = {'mcp_servers': {'jetbrains': managed}}
+        profile.configure_jetbrains(config)
+        self.assertEqual(config['mcp_servers'], {})
+        os.environ['JETBRAINS_MCP_PORT'] = '64342'
+        custom = profile.jetbrains_server(64342)
+        custom['tools']['include'] = ['get_file_problems']
+        config['mcp_servers']['jetbrains'] = custom
+        profile.configure_jetbrains(config)
+        self.assertEqual(config['mcp_servers']['jetbrains']['tools']['include'], ['get_file_problems'])
+
+
     @patch.dict(os.environ, JETBRAINS_MCP_PORT='')
     def test_boot_enable_change_and_remove(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -167,12 +210,17 @@ class PathTests(unittest.TestCase):
                      'DevKit image required')
 class ImageTests(unittest.TestCase):
     def test_native_discovery_and_dispatch(self):
+        for enabled in ('false', 'true'):
+            with self.subTest(db_metadata=enabled):
+                self.check_native_tools(enabled)
+
+    def check_native_tools(self, enabled):
         # Run in a fresh process so the mocked profile does not affect other CLI tests.
         import subprocess
         import sys
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, HERMES_HOME=tmp, HERMES_HOST_WORKSPACE_PATH='D:/workspace', JETBRAINS_MCP_PORT='64342',
-                       HERMES_CONTAINER_WORKSPACE_PATH='/workspace', CONTEXT7_API_KEY='')
+                       JETBRAINS_MCP_DB_METADATA=enabled, HERMES_CONTAINER_WORKSPACE_PATH='/workspace', CONTEXT7_API_KEY='')
             with patch.dict(os.environ, env):
                 profile.configure(Path(tmp))
             subprocess.run([sys.executable, '-c', """
@@ -198,8 +246,15 @@ allowed = _make_tool_filter('jetbrains', idea)
 for name in ('get_project_modules', 'get_project_dependencies', 'get_symbol_info',
              'get_file_problems', 'analyze_calls', 'search_symbol'):
     assert allowed(name), name
+import os
+for name in ('list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
+             'list_schema_objects', 'get_database_object_description'):
+    assert allowed(name) == (os.environ['JETBRAINS_MCP_DB_METADATA'] == 'true'), name
 for name in ('execute_terminal_command', 'execute_run_configuration', 'apply_patch',
-             'rename_refactoring', 'execute_sql_query', 'build_project', 'tool', 'unknown'):
+             'rename_refactoring', 'execute_sql_query', 'build_project', 'tool', 'unknown',
+             'execute_tool', 'execute_cross_db_query', 'preview_table_data', 'fetch_query_result',
+             'list_recent_sql_queries', 'cancel_sql_query', 'create_database_connection',
+             'edit_database_connection', 'test_database_connection', 'introspect_schema'):
     assert not allowed(name), name
 """], env=env, check=True, timeout=60)
 
