@@ -57,11 +57,24 @@ class JetBrainsTests(unittest.TestCase):
                 profile.configure(root)
                 server = profile.mapping(path)['mcp_servers']['jetbrains']
                 self.assertEqual(server['url'], f'http://host.docker.internal:{port}/stream')
+                self.assertEqual(server['headers'], {'Host': f'127.0.0.1:{port}'})
                 self.assertFalse(server['tools']['resources'] or server['tools']['prompts'])
                 self.assertFalse(profile.configure(root)['default_config_changed'])
             os.environ['JETBRAINS_MCP_PORT'] = ''
             profile.configure(root)
             self.assertEqual(profile.mapping(path), original)
+
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='64342')
+    def test_upgrade_only_original_server(self):
+        old = profile.jetbrains_server(64342)
+        del old['headers']
+        servers = {'jetbrains': old}
+        profile.configure_jetbrains({'mcp_servers': servers})
+        self.assertEqual(servers['jetbrains']['headers'], {'Host': '127.0.0.1:64342'})
+        custom = {'Host': 'localhost:64342', 'X-Custom': 'test'}
+        servers['jetbrains']['headers'] = custom.copy()
+        profile.configure_jetbrains({'mcp_servers': servers})
+        self.assertEqual(servers['jetbrains']['headers'], custom)
 
     def test_invalid_port_does_not_keep_stale_endpoint(self):
         for value in ('0', '-1', '65536', '64342/other', '123@other'):
@@ -176,6 +189,11 @@ allowed = _make_tool_filter('context7', config)
 assert allowed('resolve-library-id') and allowed('query-docs') and not allowed('unexpected')
 idea = _load_mcp_config()['jetbrains']
 assert idea['url'] == 'http://host.docker.internal:64342/stream'
+import httpx
+request = httpx.Request('POST', idea['url'], headers=idea['headers'])
+assert request.url.host == 'host.docker.internal'
+assert request.headers['host'] == '127.0.0.1:64342'
+assert 'Host' not in config.get('headers', {})
 allowed = _make_tool_filter('jetbrains', idea)
 for name in ('get_project_modules', 'get_project_dependencies', 'get_symbol_info',
              'get_file_problems', 'analyze_calls', 'search_symbol'):

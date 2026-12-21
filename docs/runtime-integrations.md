@@ -24,7 +24,7 @@ Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값�
    JETBRAINS_MCP_PORT=64342
    ```
 
-4. 병합 후 `dev`에서 진행 중인 작업을 마무리하고 PowerShell로 `.\update-devkit.ps1`을 실행한다. 재생성된 컨테이너에서 `hermes mcp list`로 `jetbrains` 등록을 확인한 뒤 새 세션을 연다.
+4. 병합 후 `dev`에서 진행 중인 작업을 마무리하고 PowerShell로 `.\update-devkit.ps1`을 실행한다. 재생성된 컨테이너에서 `hermes mcp list`로 `jetbrains` 등록을 확인한다. `hermes mcp test jetbrains`에서 연결과 도구 검색이 성공하면 새 세션을 연다.
 5. 다음 예시의 프로젝트 경로와 파일을 실제 값으로 바꿔 요청한다. IntelliJ 프로젝트 창의 모듈 목록과 결과가 일치하는지 확인한다.
 
    > JetBrains MCP의 get_project_modules로 D:/workspace/demo의 모듈을 조회해 줘. 이어서 get_file_problems로 src/main/java/example/App.java의 오류만 확인해 줘. 도구를 사용할 수 없으면 그 이유를 알려 줘.
@@ -35,7 +35,8 @@ Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값�
 
 - 프로젝트 구조는 `get_project_modules`, `get_project_dependencies`로, 코드 분석은 `search_symbol`, `get_symbol_info`, `analyze_calls`, `get_file_problems`로 제한한다. IDE 버전에 따라 일부가 없을 수 있다. 도구가 보이지 않으면 IDE의 Exposed Tools에서 활성 상태와 Router-only 설정을 확인한다.
 - 이 제한은 DevKit이 생성한 Hermes 서버 설정에만 적용된다. 다른 클라이언트나 IDE 자체의 권한은 바뀌지 않는다. IDE에서 불필요한 도구 노출도 끄는 것을 권장한다.
-- 컨테이너는 `http://host.docker.internal:<포트>/stream`으로 접속한다. 연결이 안 되면 IDE 실행 여부와 포트를 확인하고 컨테이너 안에서 `curl -v --max-time 5 http://host.docker.internal:64342/stream`으로 도달 여부를 확인한다. HTTP 응답은 실제 도구 호출 성공을 보장하지 않는다. IDE가 로컬 연결만 허용해 접근이 막힌 경우 포트를 외부에 공개하지 않는다.
+- Docker 접속 주소는 `http://host.docker.internal:<포트>/stream`이다. IntelliJ가 로컬 호스트 이름을 검사하므로 JetBrains 요청의 HTTP 헤더에는 `Host: 127.0.0.1:<포트>`를 지정한다. 기존 자동 생성 설정은 업데이트 시 이 헤더를 추가한다. 직접 관리하는 서버는 해당 헤더를 직접 지정한다.
+- 연결이 안 되면 IDE 실행 여부와 포트를 확인하고 컨테이너에서 `curl -v --max-time 5 -H "Host: 127.0.0.1:64342" http://host.docker.internal:64342/stream`으로 검사한다. 실제 포트를 두 곳에 모두 적용한다. 헤더 없이 요청하면 403이 반환될 수 있다. HTTP 200은 경로 확인용이며 실제 연동은 위의 MCP 테스트와 모듈 조회로 확인한다. 외부에 포트를 공개할 필요는 없다.
 - 포트를 바꾸거나 변수를 삭제한 뒤에는 컨테이너를 다시 생성한다. 잘못된 포트는 경고 후 연동을 해제한다. 자동 생성한 원본과 일치하는 항목만 갱신·삭제한다. 직접 수정하거나 비활성화한 항목은 직접 관리한다. 같은 URL이 다른 이름으로 등록돼 있으면 추가하지 않는다.
 
 [JetBrains 공식 설정](https://www.jetbrains.com/help/idea/mcp-server.html) · [Docker Desktop 호스트 연결](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
