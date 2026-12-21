@@ -237,27 +237,42 @@ def configure_context7(config: dict) -> None:
         servers['context7'] = authenticated if os.getenv('CONTEXT7_API_KEY', '').strip() else anonymous
 
 
-JETBRAINS_DB_METADATA = (
+JETBRAINS_CODE_TOOLS = (
+    'get_project_modules', 'get_project_dependencies', 'get_symbol_info',
+    'search_symbol', 'analyze_calls', 'get_file_problems',
+)
+JETBRAINS_SCHEMA_TOOLS = (
     'list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
     'list_schema_objects', 'get_database_object_description',
 )
 
 
-def jetbrains_server(port: int, *, db_metadata: bool = False) -> dict:
-    tools = ['get_project_modules', 'get_project_dependencies', 'get_symbol_info',
-             'search_symbol', 'analyze_calls', 'get_file_problems']
-    if db_metadata:
-        tools.extend(JETBRAINS_DB_METADATA)
+def jetbrains_server(port: int) -> dict:
     return {
         'url': f'http://host.docker.internal:{port}/stream',
         # Docker routes to the Windows host. IntelliJ serves a loopback HTTP authority.
         'headers': {'Host': f'127.0.0.1:{port}'},
         'connect_timeout': 5, 'timeout': 30, 'lazy': True,
         'tools': {
-            'include': tools,
+            'include': [*JETBRAINS_CODE_TOOLS, *JETBRAINS_SCHEMA_TOOLS,
+                        'test_database_connection', 'introspect_schema'],
             'resources': False, 'prompts': False,
         },
     }
+
+
+def _managed_jetbrains_server(current: dict, port: int) -> bool:
+    # Accept only exact DevKit defaults, including the original pre-Host entry.
+    expected = jetbrains_server(port)
+    if current == expected:
+        return True
+    expected['tools']['include'] = [*JETBRAINS_CODE_TOOLS, *JETBRAINS_SCHEMA_TOOLS]
+    if current == expected:
+        return True
+    expected['tools']['include'] = list(JETBRAINS_CODE_TOOLS)
+    if 'headers' not in current:
+        del expected['headers']
+    return current == expected
 
 
 def configure_jetbrains(config: dict) -> None:
@@ -272,12 +287,7 @@ def configure_jetbrains(config: dict) -> None:
         match = re.fullmatch(r'http://host\.docker\.internal:([0-9]{1,5})/stream', str(current.get('url')))
         if not match:
             return
-        # Recognize both managed modes and the original six-tool entry from #225.
-        old_port = int(match[1])
-        expected = jetbrains_server(old_port)
-        if 'headers' not in current:
-            del expected['headers']
-        if current != expected and current != jetbrains_server(old_port, db_metadata=True):
+        if not _managed_jetbrains_server(current, int(match[1])):
             return
         del servers['jetbrains']
 
@@ -287,8 +297,7 @@ def configure_jetbrains(config: dict) -> None:
     if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
         print('[WARN] JETBRAINS_MCP_PORT는 1~65535 사이의 숫자여야 합니다. 연동을 건너뜁니다.', file=sys.stderr)
         return
-    db_metadata = os.getenv('JETBRAINS_MCP_DB_METADATA', '').strip().casefold() == 'true'
-    server = jetbrains_server(int(port), db_metadata=db_metadata)
+    server = jetbrains_server(int(port))
     for name, existing in servers.items():
         if str(name).casefold() == 'jetbrains' or (
             isinstance(existing, dict) and str(existing.get('url', '')).rstrip('/') == server['url']

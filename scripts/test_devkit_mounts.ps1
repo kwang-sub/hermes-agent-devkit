@@ -16,7 +16,13 @@ if ($Parsed.Count -ne 3) { throw 'Mount JSON flatten regression' }
 $Override=New-PreservedMountOverride -Mounts $Parsed -Workspace '/workspace' -ComposeModel $Model
 if ($Override.volumes.devkit_preserved_0.name -ne 'original') { throw 'Original volume not preserved' }
 if ($Override.services.hermes.volumes.Count -ne 3) { throw 'External mount dropped' }
-if (-not $Override.services.hermes.volumes[2].read_only) { throw 'External mount became writable' }
+$ExternalEntry=$Override.services.hermes.volumes | Where-Object { $_.target -ceq '/external' }
+if (-not $ExternalEntry.read_only) { throw 'External mount became writable' }
+$Reordered=New-PreservedMountOverride -Mounts @($Extra,$Workspace,$Data) -Workspace '/workspace' -ComposeModel $Model
+if ($Reordered.volumes.devkit_preserved_0.name -ne 'original' -or
+    ($Override.services.hermes.volumes.target -join '|') -cne ($Reordered.services.hermes.volumes.target -join '|')) {
+    throw 'Docker inspect order changed the Compose override'
+}
 $Bind=[pscustomobject]@{ Type='bind'; Source='E:/hermes-data'; Destination='/opt/data'; RW=$true; Propagation='rprivate' }
 $BindOverride=New-PreservedMountOverride -Mounts @($Bind,$Workspace) -Workspace '/workspace' -ComposeModel $Model
 if ($BindOverride.services.hermes.volumes[0].source -ne 'E:/hermes-data') { throw 'Data bind converted to volume' }
