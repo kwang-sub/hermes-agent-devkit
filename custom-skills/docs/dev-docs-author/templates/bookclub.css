@@ -20,6 +20,7 @@
   line-height: 1.85;
 }
 #article-view .bc-note .bc-text > p.bc-break { margin-top: 1.8em !important; }
+/* 기존 게시물의 출처 행 호환 */
 #article-view .bc-note .bc-text > .bc-reference {
   display: block;
   margin: 14px auto 26px;
@@ -51,3 +52,76 @@
 #article-view .bc-note .bc-warning { background: #fffaeb; border-color: #f4dfaa; color: #895300; }
 #article-view .bc-note .bc-text details { margin: 20px 0; }
 #article-view .bc-note .bc-text summary { cursor: pointer; color: #00695e; text-align: center; font-weight: 600; }
+
+/* 목차에는 H2 전체 제목을 줄바꿈해서 표시한다. */
+#article-view .bc-note .bc-index .toc a {
+  display: grid;
+  grid-template-columns: 1.65em minmax(0, 1fr);
+  align-items: baseline;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  text-align: left;
+}
+#article-view .bc-note .bc-index .toc a > b { margin: 0; }
+#article-view .bc-note .bc-text > h3 {
+  margin: 2em 0 0.9em;
+  padding: 0 0 0.55em;
+  border-bottom: 1px solid #d9e6e4;
+  background: transparent;
+  color: #153b39;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: left;
+}
+#article-view .bc-note .wide { overflow-x: auto; max-width: 100%; }
+#article-view .bc-note .wide table { min-width: 34em; width: 100%; }
+#article-view .bc-note .wide :is(td, th) { vertical-align: top; overflow-wrap: anywhere; }
+
+/* 글 끝의 참고 자료 */
+#article-view .bc-note .bc-sources {
+  margin: 3em 0 1em;
+  padding: 24px 28px;
+  background: #f6f8f9;
+  border-radius: 10px;
+  color: #324851;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#article-view .bc-note .bc-sources > strong {
+  display: block;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+#article-view .bc-note .bc-source-group {
+  display: grid;
+  grid-template-columns: 10em minmax(0, 1fr);
+  gap: 8px 16px;
+  border-top: 1px solid #dce4e6;
+  padding-top: 14px;
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+#article-view .bc-note .bc-source-group ul { padding: 0 0 0 1.1em; margin: 0; }
+#article-view .bc-note .bc-source-group li {
+  list-style: disc;
+  margin: 0 0 0.25em;
+  line-height: inherit;
+  font-size: inherit;
+}
+#article-view .bc-note .bc-source-group li::marker { color: #89aaa6; }
+#article-view .bc-note .bc-source-group a {
+  color: #09665e;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 640px) {
+  #article-view .bc-note .bc-sources { padding: 18px; }
+  #article-view .bc-note .bc-source-group { display: block; }
+  #article-view .bc-note .bc-source-group ul { margin-top: 0.4em; }
+  #article-view .bc-note .bc-index .toc { grid-template-columns: minmax(0, 1fr); }
+}
