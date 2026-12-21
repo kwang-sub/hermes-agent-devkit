@@ -1,0 +1,30 @@
+/* Book Club A+ 스킨 CSS 끝에 추가 */
+#article-view .bc-note .bc-text > h2[id^="bc-part"] {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  border-left: 4px solid #087f72 !important;
+  border-right: 0 !important;
+}
+#article-view .bc-note .bc-text > p,
+#article-view .bc-note .bc-callout,
+#article-view .bc-note .bc-callout p {
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#article-view .bc-note .bc-keypoint strong { color: #00695e; font-size: 1.125em; }
+#article-view .bc-note .bc-callout {
+  margin: 26px auto;
+  padding: 16px 20px;
+  max-width: 620px;
+  border: 1px solid #dfe5eb;
+  border-radius: 9px;
+  background: #f7f8fa;
+  color: #475569;
+}
+#article-view .bc-note .bc-callout p { margin: 4px 0 0; font-size: 15px; }
+#article-view .bc-note .bc-tip { background: #f0f6ff; border-color: #d5e5fd; color: #2556a0; }
+#article-view .bc-note .bc-warning { background: #fffaeb; border-color: #f4dfaa; color: #895300; }
+#article-view .bc-note .bc-text details { margin: 20px 0; }
+#article-view .bc-note .bc-text summary { cursor: pointer; color: #00695e; text-align: center; font-weight: 600; }
