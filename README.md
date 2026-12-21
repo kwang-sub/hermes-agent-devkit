@@ -1,171 +1,352 @@
 # Hermes Agent DevKit
 
-Windows 11 + Docker Desktop에서 Hermes **default 프로필의 직접 개발**을 사용하는 환경이다. 사용자가 현재 세션에서 분석·구현·테스트·수정을 요청한다. DevKit의 Orchestrator/Coder/Reviewer 역할, Direct/Standard 분류·승인·자동 위임은 제거했다. Hermes 자체의 일반 프로필 기능을 제거하거나 사용자 정의 프로필을 일괄 삭제하지는 않는다.
+Windows에서 IntelliJ IDEA 등으로 편집하는 프로젝트를 Docker Desktop의 Hermes와 함께 사용합니다. 기본 설정에서는 Windows의 `D:\workspace`가 컨테이너의 `/workspace`에 연결됩니다. 두 환경에서 같은 파일을 수정하므로 작업할 프로젝트를 정확히 지정하세요.
 
-```text
-사용자 ↔ default Hermes 세션
-           ├─ 기존 프로젝트 규칙 + 필요한 개발 스킬
-           ├─ 구현 → 위험 기반 테스트 → 자체 검토 → 반복 수정
-           ├─ Worktree / Git 게시 (요청 시)
-           └─ Kanban 기록 (요청 시, 실행 Gate 아님)
-```
-
-## 유지되는 기능
-
-Java/Kotlin/Spring/JPA, TypeScript/React/Next.js, API·DBML·DB 마이그레이션·SQL·성능·인프라·화면 검증을 필요한 때에만 로드한다. 기존 프로젝트 패턴·버전·의존성·테스트 프레임워크를 우선한다. 모든 작업에 UI 검증이나 package 빌드를 강제하지 않는다.
-
-JDK 8/17/21, Git 상대 Worktree, Maven·Gradle·Node/pnpm의 Linux 내부 캐시/산출물 격리, 실행 제한 시간·자식 프로세스 종료·유효한 PASS 증거 재사용, 영어 코드 로그·비밀 정보 보호 규칙을 유지한다. 자체 검토는 독립 Reviewer 승인과 다르다.
-
-전체 DevKit 스킬은 [작업 분야별 목록](custom-skills/README.md)에서 볼 수 있다. Hermes 대화창에서 `/dev`를 입력하면 다음 DevKit 스킬이 자동완성 후보에 표시된다. 같은 작업을 자연어로 요청해도 된다.
-
-| 요청 | 슬래시 명령 |
+| 하려는 일 | 시작할 곳 |
 |---|---|
-| 기존 비Git 폴더의 로컬 Git 초기화·최초 커밋 | `/dev-git-init` (Java·Node·Python·IDE `.gitignore` 템플릿 포함) |
-| 분리된 작업 공간 생성 / 제거 | `/dev-worktree-create` / `/dev-worktree-remove` |
-| Git 커밋·푸시·PR 게시 | `/dev-git-publish` |
-| 병합 후 Worktree·브랜치 정리 | `/dev-git-cleanup` |
-| 기능 논의·문서화·진행 상태 확인 | `/dev-docs-feature` |
-| 한국어 문서·기술 블로그 작성, 코칭 및 티스토리 HTML 출력 | `/dev-docs-author` |
-| Markdown API 명세 작성·검토 | `/dev-api-spec` |
-| OpenAPI·Postman 문서 생성·갱신 | `/dev-api-docs` |
-| Jira 요구사항 읽기 | `/dev-work-intake` |
-| 변경사항 자체 리뷰 | `/dev-change-review` |
+| 처음 설치하고 대시보드 열기 | [설치](#처음-설치하기) · [환경 변수](#환경-변수-설정) |
+| 기본 모델을 저장하거나 이번 대화에서만 바꾸기 | [글로벌 모델 설정](#글로벌-모델-설정) |
+| 프로젝트에서 새 대화를 열거나 이전 작업 이어가기 | [프로젝트에서 작업하기](#프로젝트에서-작업하기) |
+| 병합된 변경 반영, 컨테이너 교체 여부 확인 | [UpdateKit](#updatekit-실행) |
+| 스킬 반복 조회와 토큰 사용량 비교, 주간 측정 예약 | [스킬 효율 측정](#스킬-효율-측정) |
+| 라이브러리 문서, IntelliJ, DataGrip, GitHub 연결 | [MCP](#mcp-연결) · [GitHub](#github-게시-준비) |
+| 업데이트나 연결이 실패할 때 | [문제 해결](#문제-해결) |
 
-`dev-git-init`은 기존 프로젝트 파일과 `.gitignore`를 보존하고 승인된 파일만 최초 커밋한다. JAR·XLSX·ZIP은 최종 산출물일 수 있어 기본적으로 일괄 제외하지 않는다. 기본 브랜치는 `dev`, 최초 커밋 메시지는 `chore(init): initialize workspace`이며 원격 연결과 푸시는 하지 않는다.
+**명령을 실행할 위치부터 확인하세요.** 이 문서의 `docker` 명령과 `.ps1` 스크립트는 **Windows PowerShell**에서 실행합니다. `hermes@…:/workspace$`가 보이면 컨테이너 안에 있습니다. `exit`로 나가거나 새 PowerShell 창을 여세요. `/model`과 `/status`는 **Hermes 대화창**에 입력합니다.
 
-`dev-session-policy`만 기본 자동 로드한다. 프로젝트 구조 조사(`dev-project-pattern`)와 언어별 구현·테스트 지침은 요청 내용과 프로젝트에 맞춰 세션이 선택한다. 스킬 전체 본문을 매번 로드하지 않는다. 별도 Managed Project 등록, Board 생성, 모델 등급 선택, Worker 소유권 검사는 없다.
+## 처음 설치하기
 
-`dev-docs-author`는 자연스러운 한국어와 내용 보존을 우선한다. 실제 DOCX/PPTX/XLSX/CSV/PDF 작업은 설치된 Hermes 공식 스킬에 맡기며, 문서 요청에서만 필요한 정책을 읽는다. [사용 방법과 검증 범위](docs/document-author.md)를 참고한다.
+Windows 11, Git, Windows PowerShell 5.1 이상, Docker Desktop의 Linux 컨테이너와 Compose v2를 사용합니다. 이미 설치했다면 [UpdateKit 실행](#updatekit-실행)으로 이동하세요.
 
-DevKit의 커스텀 스킬 32개는 모두 `dev-구분-스킬명` 형식을 쓴다. 예를 들어 `dev-git-init`은 Git 초기화, `dev-git-publish`는 Git 게시를 담당한다. 옛 스킬명과 경로는 업데이트 시 관리 항목만 새 이름으로 전환한다. 기존 백업과 복구 기록은 보존한다. [명칭 변경과 기존 설정 전환](docs/naming-migration.md)을 참고한다.
+### 1. 저장소 받기
 
-## 변경 작업 전 계획과 스킬 확인
-
-논의·설계 비교·원인 분석에서는 기존처럼 자유롭게 대화한다. 실제 코드·문서·설정 등을 변경할 시점에만 `dev-session-policy`가 **`# 구현 계획` → `# 사용 스킬`**을 한 번 보여주고 사용자 승인을 기다린다. 스킬은 본문을 실제 읽은 근거가 있을 때만 확인 완료로 표시한다.
-
-승인은 기본 Hermes CLI의 선택 화면으로 받는다: **작업 진행 / 작업 보류 / 추가 요구사항**. 3번을 선택하면 즉시 입력 모드로 바뀌며, 추가 입력은 승인이 아니라 계획 수정 요청이다. 취소·빈 입력·미지원 UI는 자동 승인하지 않는다.
-
-이미 공개한 동일 계획을 승인했다면 다시 묻지 않고 구현·테스트·동일 범위의 수정을 이어간다. 범위나 위험이 실질적으로 커질 때만 변경분을 재승인받는다. 별도 Kanban/Worker/Reviewer나 승인 저장소는 추가하지 않는다. 이 규칙은 에이전트 동작 정책이며 파일 쓰기 도구를 차단하는 런타임 잠금은 아니다.
-
-최신 코드 적용 후에는 새 Hermes 세션에서 자동 로드된 정책을 확인한다. 열려 있던 세션이 이미 읽은 스킬 내용은 자동 갱신됐다고 가정하지 않는다. 대화 예시와 수동 검증 기준은 `docs/session-approval.md`를 참고한다.
-
-## 설치
-
-Docker Desktop, Git, Windows PowerShell 5.1 이상이 필요하다. 저장소의 운영 브랜치는 `dev`다. 아직 병합되지 않은 변경은 일반 `dev` 업데이트에 적용되지 않는다.
+기본 브랜치는 `dev`입니다. 아래 예시는 `D:\workspace`에 DevKit과 작업 프로젝트를 나란히 둡니다. 다른 위치를 쓴다면 경로와 `HERMES_HOST_WORKSPACE_PATH`를 함께 맞추세요.
 
 ```powershell
-git clone https://github.com/kwang-sub/hermes-agent-devkit.git
-cd hermes-agent-devkit
-git switch dev
-if (Test-Path .env) { throw '.env exists; preserve it and edit explicitly.' }
-Copy-Item sample.env .env
-notepad .env
+git --version
+docker version
+docker compose version
 ```
 
-Dashboard 인증 값과 호스트 Workspace 등을 `.env`에 지정한다. Git 작성자 및 연동 값은 필요한 경우 설정한다. API 키·OAuth·실제 `.env`는 저장소에 커밋하지 않는다. 기존 `.env`를 sample로 덮어쓰지 않는다.
+Docker의 `Server` 정보가 보이면 다음을 실행하세요. `D:\workspace` 폴더는 미리 만들어 둡니다.
+
+```powershell
+Set-Location D:\workspace
+git clone --branch dev https://github.com/kwang-sub/hermes-agent-devkit.git
+Set-Location .\hermes-agent-devkit
+if (-not (Test-Path .\.env)) { Copy-Item .\sample.env .\.env }
+notepad .\.env
+```
+
+### 2. 필수 값 입력
+
+설정 파일은 DevKit 루트의 `.env`입니다. [sample.env](sample.env)는 최초 설치용 예시입니다. 기존 파일을 덮어쓰지 말고 필요한 항목만 편집하세요. [선택 연동](#선택-연동)은 설치 후에도 추가할 수 있습니다.
+
+| 변수 | 설정 방법 |
+|---|---|
+| `HERMES_HOST_WORKSPACE_PATH` | 기본값은 `D:/workspace`입니다. `nextapp`과 DevKit을 함께 사용하려면 두 프로젝트를 포함하는 상위 폴더를 지정합니다. |
+| `HERMES_DASHBOARD_USERNAME` | 필수. 브라우저에서 대시보드에 로그인할 사용자 이름입니다. |
+| `HERMES_DASHBOARD_PASSWORD` | 필수. 대시보드 로그인용 비밀번호를 정합니다. |
+| `HERMES_DASHBOARD_SECRET` | 필수. 비밀번호 관리기로 별도의 긴 무작위 값을 만들어 저장합니다. 로그인 비밀번호와 다르게 설정하세요. |
+
+비밀번호에 `$`가 들어가면 [Compose의 변수 치환 규칙](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)에 따라 값 전체를 작은따옴표로 감싸세요. 파일을 저장한 뒤 다음 명령으로 설정값을 화면에 표시하지 않고 Compose 설정을 검사합니다.
+
+```powershell
+docker compose config --quiet
+```
+
+### 3. 컨테이너 만들기
+
+설정 검사가 오류 없이 끝나면 DevKit 루트에서 실행하세요.
 
 ```powershell
 .\update-devkit.ps1
 ```
 
-신규 데이터 볼륨도 이미지의 서비스 시작 전 초기화가 default 설정과 스킬을 구성한다. `init-profiles.ps1`는 필요하지 않으며 제공하지 않는다. 모델·OAuth는 default에서 사용자 본인이 설정한다.
+`[PASS] DevKit update completed`와 `UPDATED_TO=` 뒤의 커밋을 확인하세요. 다음 명령으로 컨테이너 상태와 현재 설치된 Hermes 버전을 확인합니다.
 
 ```powershell
-docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-dev /opt/hermes/.venv/bin/hermes -p default model
-docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-dev /opt/hermes/.venv/bin/hermes -p default
+docker inspect --format '{{.State.Health.Status}}' hermes-dev
+docker exec --user hermes hermes-dev hermes --version
 ```
 
-다른 프로젝트 작업은 실제 bind 경로에 대응하는 `--workdir`를 사용한다. `/workspace`와 `hermes-dev`는 기본값이며 환경설정이 다르면 맞게 지정한다. 작업할 프로젝트 경로에서 시작하면 된다.
+`healthy`가 표시되면 [대시보드](http://127.0.0.1:9119)에 로그인할 수 있습니다. 첫 대화 전에 [모델 제공자 인증](#글로벌-모델-설정)을 진행하세요.
 
-## 업데이트
+## 환경 변수 설정
 
-먼저 `-CheckOnly`로 교체 가능성을 확인한다. 기존 이미지에 빌드 기록이 없으면 최초 업데이트에서 한 번 빌드하고 컨테이너가 교체될 수 있다. 교체 가능성이 있을 때는 실행 중인 CLI와 빌드 작업을 먼저 마무리한다.
+처음에는 [작업 폴더와 대시보드 인증값](#2-필수-값-입력)만 설정해도 됩니다. 아래 항목은 필요한 연동만 골라 `.env`에서 줄 앞의 `#`을 제거하고 값을 입력하세요. PowerShell에 같은 이름의 환경 변수가 설정돼 있으면 그 값이 우선합니다.
+
+### 선택 연동
+
+| 기능 | 변수와 사용 예시 |
+|---|---|
+| Git 작성자 | `HERMES_GIT_USER_NAME`, `HERMES_GIT_USER_EMAIL`에 커밋 작성자 정보를 입력합니다. [Git 설정](#github-게시-준비)에서 실제 적용 방법을 확인하세요. |
+| Context7 | 기본 익명 연결을 사용합니다. 키가 필요할 때만 `CONTEXT7_API_KEY`를 설정하세요. |
+| IntelliJ IDEA | `JETBRAINS_MCP_PORT=64342`처럼 IDE의 Streamable HTTP 포트 번호를 입력합니다. |
+| DataGrip | `DATAGRIP_MCP_PORT=64343`처럼 IntelliJ와 다른 포트를 입력합니다. 한 IDE만 설정해도 됩니다. |
+| Jira Cloud | `JIRA_BASE_URL`에 `https://회사명.atlassian.net` 형식의 주소를 넣고 `JIRA_EMAIL`, `JIRA_API_TOKEN`을 설정합니다. |
+| Discord | `DISCORD_BOT_TOKEN`과 알림을 받을 채널 ID인 `DISCORD_HOME_CHANNEL`을 설정합니다. |
+| OpenAI 호환 API 서버 | 기본값은 꺼짐입니다. 접근 키 `HERMES_API_SERVER_KEY`를 준비한 뒤 `HERMES_API_SERVER_ENABLED=true`로 켭니다. 기본 호스트 포트는 `8642`입니다. |
+
+`.env`와 인증값이 포함된 출력은 커밋하거나 공유하지 마세요. 새 모델의 로그인과 기본값은 [Hermes에서 설정](#글로벌-모델-설정)합니다. 포트·볼륨·빌드 캐시·시간 제한은 [고급 환경 설정](docs/environment.md)에서 확인하세요.
+
+### 설치 후 설정만 바꾸기
+
+Windows PowerShell에서 DevKit 루트로 이동하여 `.env`를 수정하고 저장하세요. 아래 절차는 Git 원격 동기화를 건너뜁니다.
 
 ```powershell
+Set-Location D:\workspace\hermes-agent-devkit
+notepad .\.env
+docker compose config --quiet
+.\update-devkit.ps1 -NoPull -CheckOnly
+```
+
+교체가 예상되면 진행 중인 대화와 빌드를 먼저 마무리하세요. 다음 명령으로 적용한 뒤 변경한 연동을 확인합니다.
+
+```powershell
+.\update-devkit.ps1 -NoPull
+```
+
+컨테이너 이름을 바꿔 사용 중이면 `HERMES_CONTAINER_NAME`과 UpdateKit의 `-Container`, 측정 스크립트의 `-ContainerName`, `docker exec`의 이름을 일치시키세요.
+
+**기존 마운트는 업데이트 시 보존됩니다.** 작업 폴더나 데이터 볼륨 이름을 바꾸는 것만으로 기존 파일이 이전되지는 않습니다. 기본 데이터 볼륨은 `hermes-dev-data`이고 컨테이너 안에서는 `/opt/data`에 연결됩니다.
+
+## 글로벌 모델 설정
+
+여기서 **글로벌 모델**은 `default` 프로필에서 새 대화를 시작할 때 사용할 기본 모델입니다. 다른 프로필이나 이미 열려 있는 다른 대화의 모델은 그대로 유지됩니다.
+
+### 제공자 로그인과 최초 설정
+
+Windows PowerShell에서 다음 명령을 실행하세요. 제공자를 선택하고 화면에 따라 OAuth 로그인 또는 API 키 등록을 마친 뒤, 해당 계정에서 사용할 기본 모델을 선택합니다. 새 제공자를 추가할 때도 이 명령을 사용합니다.
+
+```powershell
+docker exec -it --user hermes hermes-dev hermes -p default model
+```
+
+저장한 제공자와 모델 ID를 PowerShell에서 확인합니다. 기본 설정 파일은 영속 볼륨의 `/opt/data/config.yaml`입니다.
+
+```powershell
+docker exec --user hermes hermes-dev hermes -p default config get model.provider
+docker exec --user hermes hermes-dev hermes -p default config get model.default
+```
+
+### 대화 중 모델 변경
+
+[프로젝트 대화](#프로젝트에서-작업하기)를 연 뒤 `/model`로 인증된 제공자의 모델을 확인하세요. 아래의 `<모델ID>`를 실제 목록에 나온 ID로 바꿔 입력합니다.
+
+| Hermes 대화창 입력 | 적용 범위 |
+|---|---|
+| `/status` | 현재 대화에 적용된 모델 확인 |
+| `/model <모델ID> --global` | 현재 대화에서 전환하고 이 프로필의 기본값으로 저장 |
+| `/model <모델ID> --session` | 현재 대화에서만 전환 |
+| `/model <모델ID> --once` | 다음 한 턴에만 사용 |
+| `/model reset` | 현재 대화의 모델 지정을 해제하고 저장된 기본값으로 복귀 |
+
+예를 들어 OpenAI Codex 인증을 마쳤다면 `/model <모델ID> --provider openai-codex --global`로 제공자도 지정할 수 있습니다. 옵션을 생략하면 최초 설정 여부와 `model.persist_switch_by_default` 값에 따라 저장 여부가 달라집니다.
+
+변경 후 **이전 대화를 재개하지 않고 새 대화**를 열어 `/status`로 확인하세요. 저장한 기본값 자체를 되돌리려면 이전 모델 ID에 `--global`을 붙여 다시 지정합니다. 모델 변경만으로 컨테이너를 다시 만들 필요는 없습니다.
+
+[Hermes CLI 명령](https://hermesagent.com/docs/reference/cli-commands) · [대화창 명령과 적용 범위](https://hermesagent.com/docs/reference/slash-commands)
+
+## 프로젝트에서 작업하기
+
+예를 들어 Windows의 `D:\workspace\nextapp`에서 작업한다면 아래 명령을 PowerShell에서 실행하세요. `--workdir`에 지정한 폴더가 컨테이너 안에 있어야 합니다. `--cli`는 DevKit의 승인 화면을 사용하는 기본 Python CLI를 엽니다.
+
+```powershell
+docker exec -it --user hermes --workdir /workspace/nextapp hermes-dev hermes -p default chat --cli
+```
+
+이전 대화를 이어갈 때는 다음 명령을 사용합니다. **`latest`는 현재 프로젝트의 대화를 먼저 찾고, 없으면 다른 프로젝트의 최근 대화를 열 수 있습니다.** 재개한 뒤 작업 경로를 확인하세요. 특정 대화를 열려면 `latest` 대신 종료 화면에 표시된 세션 ID를 넣습니다.
+
+```powershell
+docker exec -it --user hermes --workdir /workspace/nextapp hermes-dev hermes -p default chat --cli --resume latest
+```
+
+컨테이너 셸이 필요할 때는 `docker exec -it --user hermes --workdir /workspace/nextapp hermes-dev bash`로 들어갑니다. 이 안에서는 `hermes -p default chat --cli`처럼 실행합니다. 셸 명령에는 `/workspace/nextapp` 같은 Linux 경로를 사용하세요. [Windows 경로 자동 변환](docs/runtime-integrations.md#windows-경로-자동-변환)은 지원하는 도구의 경로 인자에 적용됩니다.
+
+### 스킬을 사용하는 예
+
+Hermes 대화창에서 `/dev`를 입력하면 직접 호출할 수 있는 스킬이 표시됩니다. 자연어로 요청해도 됩니다.
+
+| 요청 예시 | 관련 스킬 |
+|---|---|
+| “주문 기능의 요구사항과 구현 상태를 정리해 줘.” | `/dev-docs-feature` |
+| “이 학습 노트를 기술 블로그 글로 다듬어 줘.” | [`/dev-docs-author`](docs/document-author.md) |
+| “변경한 API의 명세와 Postman 컬렉션을 갱신해 줘.” | `/dev-api-docs` |
+| “현재 변경분에서 회귀 위험과 누락된 테스트를 찾아줘.” | `/dev-change-review` |
+| “검증한 변경으로 dev 대상 PR을 만들어 줘.” | `/dev-git-publish` |
+
+DevKit이 기본으로 로드하는 스킬은 `dev-session-policy` 하나입니다. 같은 세션·프로젝트·작업 트리·브랜치·모듈에서 근거가 유효하면 확인한 스킬과 코드 관례를 재사용합니다. 설정이나 관련 구현이 바뀌면 영향을 받는 부분을 다시 확인합니다. [전체 스킬 목록](custom-skills/README.md)에서 Git 초기화, 워크트리 관리, Jira 등 나머지 사용법을 볼 수 있습니다.
+
+분석만 요청하면 바로 조사합니다. 변경 전에는 **구현 계획**과 **사용 스킬**을 확인하고 선택 화면에서 **작업 진행**, **작업 보류**, **추가 요구사항** 중 하나를 고릅니다. 추가 요구사항을 입력하면 계획을 수정하고 다시 승인을 받습니다. 같은 승인 범위의 구현과 재검증은 이어서 진행합니다.
+
+Git 게시나 브랜치 삭제는 따로 요청해야 합니다. Kanban 기록도 요청할 때만 남깁니다. [승인과 재사용 기준](docs/session-approval.md)은 에이전트의 작업 절차이며 파일 쓰기 권한 자체를 제한하지는 않습니다.
+
+## UpdateKit 실행
+
+실제 파일명은 [update-devkit.ps1](update-devkit.ps1)입니다. PR 병합 후 Windows PowerShell에서 다음 명령으로 예상 동작부터 확인하세요.
+
+```powershell
+Set-Location D:\workspace\hermes-agent-devkit
+git status --short --branch
 .\update-devkit.ps1 -CheckOnly
-.\update-devkit.ps1
-# 로컬 브랜치만 확인하거나 적용할 때
-.\update-devkit.ps1 -Branch <현재-브랜치> -NoPull -CheckOnly
-# 최신 공식 기본 이미지 확인 및 캐시 없이 재빌드, 강제 교체
-.\update-devkit.ps1 -ForceRebuild
 ```
 
-| 변경 내용 | 기본 실행 결과 |
+기본 대상은 `origin/dev`입니다. 현재 브랜치가 `dev`이고 미커밋·미추적 변경이 없어야 합니다. `-CheckOnly`는 원격 추적 정보를 갱신하고 예상 동작을 출력합니다. 작업 트리 병합, 이미지 빌드, 컨테이너 변경과 마운트 이력 저장은 생략합니다.
+
+| 마지막 `[CHECK]` 출력 | 적용할 때 일어나는 일 |
 |---|---|
-| 변경 없음, 일반 문서, 마운트한 스킬 문서 또는 공통 정책만 변경 | 빌드 생략, 기존 컨테이너와 실행 중인 CLI 유지 |
-| 동일한 설정으로 중지된 컨테이너 | 기존 컨테이너 시작 |
-| 실제 적용되는 환경변수나 서비스 설정 변경 | 이미지가 같으면 빌드 생략, Compose가 변경을 반영할 때 교체 |
-| 이미지 입력 변경, 태그 누락 또는 이미지 불일치 | `build --pull` 후 이미지나 설정이 바뀌면 교체 |
+| `container=reuse` | 실행 중인 컨테이너와 CLI를 유지합니다. |
+| `container=start existing` | 중지된 기존 컨테이너를 시작합니다. |
+| `container=create` | 컨테이너를 처음 만듭니다. |
+| `container=configuration changed; recreate` | 환경 변수 등 서비스 설정이 바뀌어 컨테이너를 교체합니다. |
+| `container=recreate if image changes` | 빌드한 이미지가 달라지면 교체합니다. |
+| `container=force-recreate` | 캐시 없이 다시 빌드하고 강제로 교체합니다. |
+| `Re-evaluate after pull` | 원격의 업데이트 스크립트나 Compose 정의가 변경되어 적용 중에 다시 판단합니다. |
 
-스킬 파일은 마운트를 통해 반영된다. 목록이나 세션 시작 정책을 다시 읽으려면 새 CLI 세션을 연다. 이미지에 복사하는 `custom-skills/_lib/process_execution.py`는 빌드 대상이다. 이미지 입력은 Git 트리와 Compose 빌드 설정을 기준으로 비교한다. 소스 변경이 없어도 공식 Hermes 이미지의 최신 버전을 받으려면 `-ForceRebuild`를 사용한다.
-
-`-CheckOnly`는 원격 추적 정보를 갱신하고 예상 동작만 출력한다. 작업 트리 병합, 빌드, 컨테이너 변경 및 마운트 이력 기록을 생략한다. 원격에서 업데이트 절차나 Compose 정의가 변경되면 적용 시 재판정이 필요하다고 안내한다. `-NoPull`과 함께 쓰면 원격 조회도 생략한다.
-
-빌드나 교체 전 읽기 전용 설정 확인에 실패하면 기존 컨테이너를 교체하지 않는다. 기존 `-SkipVerify` 등 호환 인수로 데이터 보호를 생략할 수 없다. GitHub 인증, JDK/pnpm 버전 검사, 기능별 검증은 업데이트에서 실행하지 않는다.
-
-`/opt/data`의 named volume/host bind, Windows Workspace/Temp, 외부 읽기 전용 마운트 및 사용자 마운트는 기존 식별자와 권한을 보존한다. 알 수 없는 마운트 유형, 중복 대상 또는 실제 Workspace 불일치는 자동 변경하지 않는다.
-
-기존 Orchestrator/Coder/Reviewer 프로필과 미완료 이관 기록은 자동으로 이동하지 않는다. 과거 환경에서 처음 전환하는 경우에만 [수동 이관 안내](docs/devkit-migration.md)를 따른다.
-
-### 마운트 진단 이력
-
-업데이터는 `%LOCALAPPDATA%\HermesAgentDevKit\update-history\<UTC 시각>-<GUID>\`에 실행별 `before.json`과 `after.json`을 기록하고 실제 저장 경로를 출력한다. `before.json`은 적용 전에, `after.json`은 Compose 기동 확인 후 컨테이너를 조회했을 때 기록한다. 빌드나 사전 검사에서 중단되면 `before.json`만 남을 수 있다. 성공·실패 후에도 이력을 자동 삭제하거나 다음 실행으로 덮어쓰지 않는다.
-
-기록에는 마운트 필드, 기존 비교 함수의 서명, 컨테이너·이미지 ID와 UTC 시각만 포함한다. `after.json`의 `comparison`에는 대소문자를 구분한 일치 여부와 `before_only` / `after_only` 차이가 들어가며 불일치 행은 콘솔에도 표시한다. 전체 inspect, 환경변수, 인증 값, Compose 설정은 저장하지 않는다. 마운트의 호스트 경로는 포함되므로 이력은 필요한 범위에서 공유한다.
-
-저장 위치를 바꾸려면 실행할 PowerShell 세션에서 `HERMES_DEVKIT_UPDATE_HISTORY_ROOT` 환경변수에 절대 경로를 지정한다. 이력 저장 실패는 경고로 안내하며 기존 마운트 판정과 업데이트 성공·실패 처리는 그대로 유지한다. 이력 수집은 과거 실행의 마운트를 복원하거나 마운트 불일치를 자동 수정하지 않는다.
-
-## 보존과 복구
-
-- 모델·OAuth·메모리·세션·Kanban DB·프로젝트 파일·기존 알림 기록은 삭제하지 않는다.
-- 기본 스킬 등록만 기존 설정에 반영한다. 변경 전 설정은 private backup에 보관한다.
-- 이전 역할 프로필 archive와 backup, 마이그레이션 journal은 그대로 유지한다.
-- 오류가 발생해도 반복 재생성하거나 데이터를 삭제하지 않는다. `docker compose logs`와 마운트 이력을 확인한다.
-
-이전 역할을 명시적으로 이관할 때는 `docs/devkit-migration.md`를 사용한다. 일상 업데이트에 이관 명령은 필요하지 않다.
-
-## GitHub 게시 설정 (필요한 경우만)
-
-기존 Git 작성자와 `/opt/data/gh`의 인증을 유지한다. 신규 환경이라 Git 작성자 또는 GitHub 인증이 필요한 경우에만 컨테이너에서 설정한다.
+`Build=True`는 빌드가 필요하다는 뜻입니다. 교체 가능성이 있다면 실행 중인 작업을 끝내고 다음 명령을 실행하세요.
 
 ```powershell
-docker exec -it --user hermes hermes-dev sh
+.\update-devkit.ps1
 ```
+
+기본 실행은 `git merge --ff-only`로 원격 변경을 반영합니다. 완료 메시지의 `UPDATED_TO`와 `git rev-parse HEAD`를 비교하세요. 마운트된 스킬과 공통 정책은 보통 이미지 빌드 없이 반영됩니다. 새 정책을 사용하려면 Hermes 대화를 새로 시작하세요.
+
+### 필요한 경우에만 쓰는 옵션
+
+| 목적 | PowerShell 명령 |
+|---|---|
+| 로컬 설정만 확인 | `.\update-devkit.ps1 -NoPull -CheckOnly` |
+| 현재 로컬 브랜치의 커밋만 적용 | `.\update-devkit.ps1 -Branch (git branch --show-current) -NoPull` |
+| 강제 교체 전 확인 | `.\update-devkit.ps1 -ForceRebuild -CheckOnly` |
+| 최신 기본 이미지를 받아 캐시 없이 빌드하고 강제 교체 | `.\update-devkit.ps1 -ForceRebuild` |
+
+`-NoPull`은 Git 동기화만 생략합니다. 이미지 입력이 달라졌거나 빌드 기록·로컬 이미지가 없으면 빌드할 수 있습니다. 기존 컨테이너를 교체하기 전 읽기 전용 설정 검사가 실패하면 교체를 중단합니다. 이전 역할 프로필을 사용하던 환경은 [수동 이관 안내](docs/devkit-migration.md)를 확인하세요.
+
+## 스킬 효율 측정
+
+실행 중인 컨테이너를 대상으로 **Windows PowerShell의 DevKit 루트**에서 실행하세요. 스크립트가 결과를 Windows에 직접 저장하므로 컨테이너에서 `docker cp`를 실행할 필요가 없습니다.
+
+### 한 번 측정하고 비교하기
+
+기본 명령은 `.\tools\metrics\measure-devkit.ps1`이며 최근 7일을 집계합니다. 14일 단위로 보고 싶다면 아래처럼 기간을 지정하세요. 기본 측정과 예약 측정은 새 모델 요청을 보내지 않습니다.
+
+```powershell
+.\tools\metrics\measure-devkit.ps1 -Days 14
+```
+
+콘솔에 표시된 실행 폴더에서 `summary.md`와 `comparison.md`를 엽니다. 같은 기간으로 두 번 이상 측정하면 직전 정상 결과와 비교할 수 있습니다. 결과는 DevKit 루트의 `metrics/`에 누적되고 Git과 Docker 빌드에서 제외됩니다.
+
+| 확인하려는 내용 | 파일과 해석 |
+|---|---|
+| 자동 로딩 정책과 스킬 목록의 크기 | `summary.md`의 **세션 정책 파일(B)**, **스킬 색인(B)**을 확인합니다. 두 값의 단위는 바이트입니다. |
+| 토큰 사용량 | `metrics.json`의 `usage.total_tokens`는 입력·출력과 캐시 읽기·쓰기를 합친 값입니다. |
+| 반복 조회가 줄었는지 | `metrics.json`의 `usage.body_reads`와 `usage.body_repeats`를 비교합니다. 참조 파일은 `reference_reads`와 `reference_repeats`로 분리합니다. |
+| 기간별 추세 | `metrics/history.csv`의 정상 실행을 같은 기간·비슷한 업무량 기준으로 비교하세요. 기간이 겹치는 값을 합산하지 마세요. |
+| 마지막 정상 결과 | `metrics/latest.json`에 유지됩니다. `partial`이면 이번 실행 폴더의 `metrics.json`에서 `missing`을 확인하세요. |
+
+예를 들어 아래 명령은 최근 정상 측정 5회의 세션 수, 정책 파일 크기, 본문 조회와 반복 요청 수를 보여 줍니다.
+
+```powershell
+Import-Csv .\metrics\history.csv |
+    Where-Object { $_.status -eq 'ok' } |
+    Select-Object -Last 5 -Property utc, days, sessions, policy_bytes, body_reads, body_repeats
+```
+
+사용량은 해당 기간에 **시작한 CLI 세션**을 집계합니다. 반복 횟수는 같은 세션에서 같은 파일을 두 번째부터 요청한 횟수입니다. 자동 로드와 일반 파일 읽기는 집계에서 제외하며, 실패한 요청이나 짧은 응답도 포함될 수 있습니다.
+
+### 매주 자동 측정하기
+
+다음 명령은 Windows 작업 스케줄러에 `HermesDevKit-Metrics`를 등록하고 상태를 확인합니다. 매주 월요일 오전 9시(PC 현지 시각)에 실행되며 Docker Desktop과 컨테이너가 실행 중이어야 합니다.
+
+```powershell
+.\tools\metrics\measure-devkit.ps1 -InstallSchedule -Days 7
+.\tools\metrics\measure-devkit.ps1 -ScheduleStatus
+```
+
+예약을 해제할 때는 `.\tools\metrics\measure-devkit.ps1 -RemoveSchedule`을 실행합니다. 기존 보고서는 남습니다.
+
+### 실제 모델로 조회 시간 측정하기
+
+**이 명령은 요금이나 구독 한도를 소모할 수 있습니다.** 스킬을 읽지 않는 요청과 본문을 한 번 읽는 요청을 한 쌍으로 비교합니다. `-Repeat 5`는 최대 10개의 새 대화를 시작합니다.
+
+```powershell
+.\tools\metrics\measure-devkit.ps1 -Benchmark -Skill dev-project-pattern -Repeat 5
+```
+
+`benchmark.json`의 `skill_ms`는 스킬 조회 시간, `elapsed_ms`는 전체 요청 시간입니다. 입력 토큰 차이에는 질문과 모델 처리 차이도 포함되므로 스킬 자체의 정확한 토큰 비용으로 해석하지 마세요. [상세 측정 기준](docs/devkit-metrics.md)에서 비교 방법과 누락 원인을 확인할 수 있습니다.
+
+## MCP 연결
+
+Context7은 기본으로 등록합니다. IntelliJ IDEA와 DataGrip은 각 IDE에서 **MCP Server**를 켜고 **Streamable HTTP** 주소에 표시된 포트를 [환경 변수](#선택-연동)에 지정하세요. 두 IDE를 함께 사용하면 포트를 구분합니다. 설정을 적용한 다음 PowerShell에서 사용하는 서버만 검사하세요.
+
+```powershell
+docker exec --user hermes hermes-dev hermes -p default mcp list
+docker exec --user hermes hermes-dev hermes -p default mcp test context7
+```
+
+| 선택 연동 | PowerShell 연결 검사 | DevKit이 허용하는 도구 |
+|---|---|---|
+| IntelliJ IDEA | `docker exec --user hermes hermes-dev hermes -p default mcp test jetbrains` | 코드 분석 6개와 DB 연결·구조 조회 7개 |
+| DataGrip | `docker exec --user hermes hermes-dev hermes -p default mcp test datagrip` | DB 연결·구조 조회 7개 |
+
+`mcp list`에서 선택한 도구 수를, `mcp test`에서 연결과 도구 검색 성공 여부를 확인합니다. 테스트에는 서버가 제공하는 전체 도구가 보일 수 있습니다. 두 IDE의 자동 등록 설정은 **DB 연결 확인과 구조 조회**만 지원하며 행 조회나 SQL·DDL 실행 도구는 제외합니다.
+
+새 대화에서 “DataGrip에 등록된 Oracle 연결에서 TUNING 스키마의 테이블 이름만 확인해 줘”처럼 대상 IDE와 스키마를 지정하세요. [IDE별 설정과 연결 진단](docs/runtime-integrations.md#jetbrains-mcp)을 참고하세요.
+
+## GitHub 게시 준비
+
+커밋이나 PR을 게시할 때만 설정합니다. Windows PowerShell에서 대상 프로젝트의 셸로 들어갑니다.
+
+```powershell
+docker exec -it --user hermes --workdir /workspace/nextapp hermes-dev bash
+```
+
+**컨테이너 셸**에서 기존 작성자와 GitHub 인증을 먼저 확인합니다.
 
 ```bash
-git config --global user.name "$HERMES_GIT_USER_NAME"
-git config --global user.email "$HERMES_GIT_USER_EMAIL"
+git config --get user.name
+git config --get user.email
+gh auth status
+```
+
+프로젝트별 작성자가 이미 있다면 유지하세요. 작성자 정보가 없고 `.env`에 두 값을 설정했다면 필요한 항목만 실행합니다. GitHub 로그인은 인증이 없을 때만 진행하세요.
+
+```bash
+[ -n "$HERMES_GIT_USER_NAME" ] && git config --global user.name "$HERMES_GIT_USER_NAME"
+[ -n "$HERMES_GIT_USER_EMAIL" ] && git config --global user.email "$HERMES_GIT_USER_EMAIL"
 gh auth login --hostname github.com --git-protocol https --web
 ```
 
-위 이름·이메일은 .env에서 비어 있지 않게 설정한 경우의 예시다. 기존 프로젝트별 설정이 있으면 그 설정을 우선한다. 토큰을 소스나 .env에 기록하지 않는다.
+컨테이너의 기본 저장 위치는 Git 설정이 `/opt/data/gitconfig`, GitHub CLI 인증이 `/opt/data/gh`입니다. `exit`로 PowerShell에 돌아옵니다.
 
-## Hermes 공식 기능
+## 문제 해결
 
-[Context7 기본 MCP와 Windows 경로 자동 변환](docs/runtime-integrations.md)은 컨테이너를 업데이트하고 새 세션에서 사용한다. 기본 작업 폴더에서는 `D:\workspace\demo`를 경로 인자로 지정하면 `/workspace/demo`가 적용된다. 반대로 JetBrains MCP의 `projectPath`에 `/workspace/demo`를 지정하면 `D:/workspace/demo`가 전달된다. 셸 명령문 자체는 변환하지 않는다.
+| 증상 | 먼저 확인할 내용 |
+|---|---|
+| `Cannot connect to the Docker daemon` | 컨테이너 안이라면 `exit`로 나옵니다. Windows에서 Docker Desktop을 시작하고 `docker version`에 서버 정보가 표시되는지 확인하세요. |
+| `DevKit has local changes` 또는 `Expected branch` | DevKit 루트에서 `git status --short --branch`로 변경 파일과 브랜치를 확인합니다. 로컬 작업을 보존한 뒤 다시 실행하세요. |
+| `Local commits/divergence detected` | `git log --oneline --left-right HEAD...origin/dev`로 로컬 커밋과 원격 변경을 확인하세요. UpdateKit은 분기된 이력을 자동으로 합치지 않습니다. |
+| 컨테이너가 준비되지 않음 | PowerShell에서 `docker ps -a`와 `docker logs --tail 100 hermes-dev`를 확인하세요. 로그를 공유할 때는 인증 정보와 개인 경로를 가리세요. |
+| IDE 연결 시 `403` 또는 시간 초과 | IDE 실행 상태, 실제 포트, `/stream` 경로와 [Host 헤더 진단](docs/runtime-integrations.md#허용-도구와-문제-해결)을 확인하세요. |
+| 측정 결과가 갱신되지 않음 | 컨테이너와 예약 상태를 확인하고 최신 실행 폴더의 `status.json` 또는 `metrics.json`을 확인하세요. |
 
-[JetBrains MCP](docs/runtime-integrations.md#jetbrains-mcp)는 선택 사항이다. `.env`의 `JETBRAINS_MCP_PORT`에 IntelliJ 내장 MCP 서버의 Streamable HTTP 포트를 지정하면 코드 분석 도구 6개와 [DB 연결 확인 및 구조 조회 도구 7개](docs/runtime-integrations.md#데이터베이스-구조-조회)를 함께 등록한다. [DataGrip](docs/runtime-integrations.md#datagrip-연결)은 `DATAGRIP_MCP_PORT`에 별도 포트를 지정하며 같은 DB 도구 7개만 허용한다. 두 IDE는 각각 또는 동시에 사용할 수 있다. SQL 실행과 데이터 행 조회 도구는 제외한다.
+### 마운트가 달라졌다는 경고가 뜰 때
 
-Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 작업 분배기 비활성화만 유지한다. DevKit 자동완성 필터는 마운트된 `custom-skills/<카테고리>/` 아래의 DevKit 스킬만 대상으로 한다. 공식 스킬과 다른 경로에 설치한 스킬은 Hermes의 기존 표시·호출 규칙을 따른다. 새 Hermes 버전에서 자동완성 필터를 적용할 수 없으면 이미지 빌드에 경고를 기록하고 Hermes 기본 목록을 사용한다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
-
-질문과 선택지의 색상은 Hermes의 활성 스킨을 따른다. DevKit은 질문을 청록색으로, 추천 항목을 녹색으로 고정하지 않는다. 기본 승인 UI는 DevKit의 유지 기능이다. 승인 본문 렌더링은 호환되지 않으면 원본 파일을 보존하고 경고하며, 실제 승인 결과 판단은 변경하지 않는다.
-
-## 세션 내 분석 재사용과 스킬 측정
-
-같은 세션에서 프로젝트 루트·작업 트리·브랜치·모듈이 같고 근거가 유효하면 확인한 스킬 본문과 프로젝트 관례를 재사용한다. 변경된 설정과 관련 구현은 다시 확인한다. [재사용 기준](docs/session-approval.md#프로젝트-분석-재사용-확인)에 따라 승인·권한·현재 Git 상태와 테스트 결과는 별도로 확인한다.
-
-Windows PowerShell에서 다음 명령으로 실행 중인 DevKit의 프롬프트 크기와 최근 7일의 CLI 사용량을 수집한다. 기본 측정에는 모델 요청이 없다.
+컨테이너 사용을 멈추고 UpdateKit이 출력한 이력 폴더의 `before.json`과 `after.json`을 비교하세요. `comparison.before_only`와 `comparison.after_only`에서 원본·대상 경로와 읽기 전용 여부를 확인합니다. 빌드나 교체 전 검사에서 중단됐다면 `before.json`만 남을 수 있습니다.
 
 ```powershell
-.\tools\metrics\measure-devkit.ps1
+Get-ChildItem "$env:LOCALAPPDATA\HermesAgentDevKit\update-history" -Directory |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 3 -Property FullName
 ```
 
-결과는 DevKit 루트의 `metrics/`에 누적하며 Git과 Docker 빌드에서 제외한다. [측정값 해석과 주간 예약 방법](docs/devkit-metrics.md)을 참고한다.
+이력 저장 위치는 PowerShell 환경 변수 `HERMES_DEVKIT_UPDATE_HISTORY_ROOT`에 지정한 절대 경로로 변경할 수 있습니다. 이력에는 호스트 경로가 포함됩니다. 기록은 자동 복구용 백업이 아닙니다. 모델 인증·메모리·세션·Kanban 기록이 있는 `/opt/data` 볼륨을 삭제하거나 강제 재생성을 반복하지 마세요.
 
-## 검증
+## 개발자 참고 자료
 
-CI는 `.github/workflows/verify.yml` 하나다. 스킬을 추가하거나 수정한 PR에서는 이름과 자동완성 표시 설정을 검증한다. 런타임 관련 변경이나 수동 실행에서는 Docker 이미지 빌드, 승인 UI, 실제 Hermes 자동완성·에이전트 스킬 조회, PowerShell 마운트·업데이트도 검증한다. 문서 문구·전체 회귀·일일 최신 Hermes 검사와 개별 기능별 CI는 실행하지 않는다. 보존된 테스트는 실제 관련 기능을 변경할 때 직접 실행한다. CI 통과를 사용자 Windows PC의 정상 업데이트나 실제 모델 응답 확인과 동일하게 보고하지 않는다.
+- [스킬 이름과 기존 설정 전환](docs/naming-migration.md) · [승인 화면과 검증 절차](docs/session-approval.md)
+- [CI 검증 범위](docs/validation-history.md) · [실제 워크플로](.github/workflows/verify.yml)
+- [빌드와 테스트 검증 기준](shared/references/verification-level-policy.md) · [Maven 실행 환경](shared/references/maven-runtime.md)
 
-Maven/Gradle 표준 실행기는 `/opt/devkit/scripts/verification/`에 있다. Node 프로젝트는 기존 npm/pnpm/Yarn/Bun 환경을 사용하며 `dev-node-dependencies`의 격리·캐시 도구는 필요한 경우 선택한다. 기본 Node/npm을 제공하고 pnpm은 선택적으로 설치한다. Yarn/Bun은 해당 실행 환경이 있을 때 사용한다. DevKit을 위한 잠금 파일 마이그레이션은 필요하지 않다. 시간·외부 서비스에 의존하는 검증은 `--no-reuse`로 캐시를 우회한다. 실행되지 않은 테스트나 미확인 결과를 PASS라고 보고하지 않는다.
-
-상세 전환 경계는 `docs/devkit-migration.md`, 검증 이동 내역은 `docs/validation-history.md`를 참고한다.
+Java 프로젝트는 기존 JDK와 Maven·Gradle 설정을 따릅니다. Windows 마운트에서 빌드 결과와 캐시를 분리할 때는 `/opt/devkit/scripts/verification/`의 실행기를 사용합니다. Node 프로젝트는 기존 패키지 관리자와 잠금 파일을 유지합니다.
