@@ -1,0 +1,33 @@
+<div class="bc-note">
+  <div class="bc-grid">
+    <div class="bc-index">
+      <strong>이 글의 목차</strong>
+      <div class="toc">
+        <a href="#bc-part01"><b>01</b> 입력값 확인</a>
+        <a href="#bc-part02"><b>02</b> 저장 요청</a>
+      </div>
+    </div>
+    <div class="bc-text">
+      <div class="topic">프론트엔드 / JavaScript</div>
+      <div class="deck">입력한 제목이 서버에 전달되는 시점</div>
+      <p>새 제목을 입력했는데 새로고침하면 왜 원래대로 돌아올까요?</p>
+      <h2 id="bc-part01"><span>01</span>입력칸에 지금 어떤 값이 있을까요?</h2>
+      <p>먼저 제목 입력칸에 <code>HTML5</code>를 입력해 보세요.</p>
+      <div class="bc-example">
+        <div class="bc-caption"><b>제목 읽기</b>JavaScript</div>
+        <pre><code><span class="bc-c7adff">const</span> title = document.querySelector('input[name="title"]').value;
+console.log(title);</code></pre>
+      </div>
+      <p>콘솔에는 <code>HTML5</code>가 찍힙니다. 아직 서버에는 요청을 보내지 않았죠.</p>
+      <h2 id="bc-part02"><span>02</span>저장 요청은 언제 보낼까요?</h2>
+      <p>이 예제에서는 저장 버튼을 누를 때 변경한 제목을 서버로 보냅니다.</p>
+      <div class="legend">동작별 확인 위치</div>
+      <div class="wide"><table>
+        <thead><tr><th>동작</th><th>확인 위치</th></tr></thead>
+        <tbody><tr><td>입력</td><td>입력칸</td></tr><tr><td>저장</td><td>Network 탭</td></tr></tbody>
+      </table></div>
+      <p class="bc-break">이제 요청 본문에 새 제목이 담겼는지 확인해 보세요.</p>
+      <blockquote><p>응답을 받지 못해도 서버에서는 이미 저장을 마쳤을 수 있습니다.</p></blockquote>
+    </div>
+  </div>
+</div>
