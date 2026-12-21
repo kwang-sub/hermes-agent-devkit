@@ -118,6 +118,7 @@ services:
       JIRA_VERIFY_SSL: ${JIRA_VERIFY_SSL:-true}
 
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
+      JETBRAINS_MCP_PORT: ${JETBRAINS_MCP_PORT:-}
 
 
       # Native Hermes messaging configuration; no DevKit notification bridge.

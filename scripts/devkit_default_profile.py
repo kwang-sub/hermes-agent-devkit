@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import stat
@@ -236,6 +237,47 @@ def configure_context7(config: dict) -> None:
         servers['context7'] = authenticated if os.getenv('CONTEXT7_API_KEY', '').strip() else anonymous
 
 
+def jetbrains_server(port: int) -> dict:
+    return {
+        'url': f'http://host.docker.internal:{port}/stream',
+        'connect_timeout': 5, 'timeout': 30, 'lazy': True,
+        'tools': {
+            'include': ['get_project_modules', 'get_project_dependencies',
+                        'get_symbol_info', 'search_symbol', 'analyze_calls', 'get_file_problems'],
+            'resources': False, 'prompts': False,
+        },
+    }
+
+
+def configure_jetbrains(config: dict) -> None:
+    servers = config.get('mcp_servers')
+    if not isinstance(servers, dict):
+        return
+    # Only replace or remove an unchanged DevKit entry.
+    if 'jetbrains' in servers:
+        current = servers['jetbrains']
+        if not isinstance(current, dict):
+            return
+        match = re.fullmatch(r'http://host\.docker\.internal:([0-9]{1,5})/stream', str(current.get('url')))
+        if not match or current != jetbrains_server(int(match[1])):
+            return
+        del servers['jetbrains']
+
+    port = os.getenv('JETBRAINS_MCP_PORT', '').strip()
+    if not port:
+        return
+    if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
+        print('[WARN] JETBRAINS_MCP_PORT는 1~65535 사이의 숫자여야 합니다. 연동을 건너뜁니다.', file=sys.stderr)
+        return
+    server = jetbrains_server(int(port))
+    for name, existing in servers.items():
+        if str(name).casefold() == 'jetbrains' or (
+            isinstance(existing, dict) and str(existing.get('url', '')).rstrip('/') == server['url']
+        ):
+            return
+    servers['jetbrains'] = server
+
+
 def desired(doc: dict, skills_root: str) -> dict:
     result = copy.deepcopy(doc)
     before = fields(doc)
@@ -267,6 +309,7 @@ def desired(doc: dict, skills_root: str) -> dict:
     # Native, supported switch. No model override or task lifecycle mutation.
     kanban['dispatch_in_gateway'] = False
     configure_context7(result)
+    configure_jetbrains(result)
     if os.getenv('HERMES_HOST_WORKSPACE_PATH'):
         plugins = result.setdefault('plugins', {})
         if isinstance(plugins, dict):

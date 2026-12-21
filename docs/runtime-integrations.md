@@ -10,6 +10,36 @@
 - 외부 연결을 사용하지 않으려면 해당 서버 설정에서 `enabled: false`를 지정한다. 기본 항목을 삭제하기만 하면 다음 초기화 때 다시 등록된다.
 - 컨테이너에서 `hermes mcp list`로 등록 상태를 확인한다. 새 세션에서 공개 라이브러리 하나를 식별하고 반환된 ID로 문서를 조회해 실제 연결을 확인한다. 등록 상태만으로 조회 성공을 판단하지 않는다.
 
+## JetBrains MCP
+
+Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값은 꺼짐이다. 별도 프록시나 Hermes 소스 패치를 설치하지 않는다.
+
+### 연결
+
+1. IntelliJ IDEA 2025.2 이상에서 대상 프로젝트를 열고 설정에서 `MCP Server`를 검색한다. 내장 MCP Server 플러그인을 켜고 `Enable MCP Server`를 선택한다. 명령 실행 자동 승인 옵션은 끈 상태로 둔다.
+2. 수동 설정에서 **Streamable HTTP** 구성을 복사해 `http://127.0.0.1:64342/stream`처럼 끝나는 주소의 포트를 확인한다. 아래 숫자는 예시다. SSE 전용 주소는 지원하지 않는다.
+3. 기존 DevKit `.env`에 한 줄을 추가한다.
+
+   ```dotenv
+   JETBRAINS_MCP_PORT=64342
+   ```
+
+4. 병합 후 `dev`에서 진행 중인 작업을 마무리하고 PowerShell로 `.\update-devkit.ps1`을 실행한다. 재생성된 컨테이너에서 `hermes mcp list`로 `jetbrains` 등록을 확인한 뒤 새 세션을 연다.
+5. 다음 예시의 프로젝트 경로와 파일을 실제 값으로 바꿔 요청한다. IntelliJ 프로젝트 창의 모듈 목록과 결과가 일치하는지 확인한다.
+
+   > JetBrains MCP의 get_project_modules로 D:/workspace/demo의 모듈을 조회해 줘. 이어서 get_file_problems로 src/main/java/example/App.java의 오류만 확인해 줘. 도구를 사용할 수 없으면 그 이유를 알려 줘.
+
+`projectPath`에는 IDE가 연 Windows 절대 경로(`D:/workspace/demo`), `filePath`에는 프로젝트 상대 경로를 쓴다. 컨테이너의 `/workspace/demo`를 IDE에 넘기지 않는다. 외부 MCP 인자는 자동 변환하지 않는다.
+
+### 허용 도구와 문제 해결
+
+- 프로젝트 구조는 `get_project_modules`, `get_project_dependencies`로, 코드 분석은 `search_symbol`, `get_symbol_info`, `analyze_calls`, `get_file_problems`로 제한한다. IDE 버전에 따라 일부가 없을 수 있다. 도구가 보이지 않으면 IDE의 Exposed Tools에서 활성 상태와 Router-only 설정을 확인한다.
+- 이 제한은 DevKit이 생성한 Hermes 서버 설정에만 적용된다. 다른 클라이언트나 IDE 자체의 권한은 바뀌지 않는다. IDE에서 불필요한 도구 노출도 끄는 것을 권장한다.
+- 컨테이너는 `http://host.docker.internal:<포트>/stream`으로 접속한다. 연결이 안 되면 IDE 실행 여부와 포트를 확인하고 컨테이너 안에서 `curl -v --max-time 5 http://host.docker.internal:64342/stream`으로 도달 여부를 확인한다. HTTP 응답은 실제 도구 호출 성공을 보장하지 않는다. IDE가 로컬 연결만 허용해 접근이 막힌 경우 포트를 외부에 공개하지 않는다.
+- 포트를 바꾸거나 변수를 삭제한 뒤에는 컨테이너를 다시 생성한다. 잘못된 포트는 경고 후 연동을 해제한다. 자동 생성한 원본과 일치하는 항목만 갱신·삭제한다. 직접 수정하거나 비활성화한 항목은 직접 관리한다. 같은 URL이 다른 이름으로 등록돼 있으면 추가하지 않는다.
+
+[JetBrains 공식 설정](https://www.jetbrains.com/help/idea/mcp-server.html) · [Docker Desktop 호스트 연결](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+
 ## Windows 경로 자동 변환
 
 Docker 이미지에 포함된 `devkit-paths` 플러그인이 도구 실행 직전에 경로 인자를 변환한다. 작업 폴더와 Windows 임시 폴더의 원본·대상은 Compose 마운트와 같은 값을 사용한다. 사용자가 추가로 입력할 환경변수는 없다.
@@ -30,7 +60,7 @@ Docker 이미지에 포함된 `devkit-paths` 플러그인이 도구 실행 직�
 
 ## 업데이트 후 확인
 
-1. 새 세션에서 `hermes plugins list`와 `hermes mcp list`로 두 항목을 확인한다.
+1. 새 세션에서 `hermes plugins list`와 `hermes mcp list`로 활성화한 항목을 확인한다.
 2. 기존 프로젝트 README를 Windows 경로로 읽고 Linux 경로의 내용과 비교한다. 터미널에서는 같은 작업 폴더를 지정한 뒤 `pwd`로 확인한다.
 3. 기존 임시 이미지의 경로를 사용해 이미지 분석을 확인한다. CLI에 이미지를 붙여 넣는 단계 자체는 Hermes 기본 동작을 사용한다.
 4. 네트워크가 허용된 환경에서 공개 문서 조회를 확인한다. 이미지 안의 자동 검사는 외부 연결이나 실제 사용자 파일 없이 실행된다.
