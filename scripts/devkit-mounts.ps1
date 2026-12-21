@@ -166,10 +166,12 @@ function New-PreservedMountOverride {
     $Volumes = @{}
     $Entries = New-Object System.Collections.ArrayList
     $Index = 0
-    foreach ($Mount in $Mounts) {
+    # Inspect order is unstable. Keep generated volume keys and override order deterministic.
+    foreach ($Mount in ($Mounts | Sort-Object -Property Destination -CaseSensitive)) {
         $Entry = @{ type = [string]$Mount.Type; target = [string]$Mount.Destination; read_only = (-not [bool]$Mount.RW) }
         if ($Mount.Type -eq 'volume') {
             $Key = "devkit_preserved_$Index"
+            $Index++
             $Volumes[$Key] = @{ external = $true; name = [string]$Mount.Name }
             $Entry.source = $Key
             $Entry.volume = @{ nocopy = $true }
@@ -182,7 +184,6 @@ function New-PreservedMountOverride {
             }
         }
         [void]$Entries.Add($Entry)
-        $Index++
     }
     return @{ services = @{ hermes = @{ working_dir = $Workspace; volumes = @($Entries.ToArray()) } }; volumes = $Volumes }
 }
