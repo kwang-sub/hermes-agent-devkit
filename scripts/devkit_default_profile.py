@@ -240,6 +240,8 @@ def configure_context7(config: dict) -> None:
 def jetbrains_server(port: int) -> dict:
     return {
         'url': f'http://host.docker.internal:{port}/stream',
+        # Docker routes to the Windows host. IntelliJ serves a loopback HTTP authority.
+        'headers': {'Host': f'127.0.0.1:{port}'},
         'connect_timeout': 5, 'timeout': 30, 'lazy': True,
         'tools': {
             'include': ['get_project_modules', 'get_project_dependencies',
@@ -259,7 +261,13 @@ def configure_jetbrains(config: dict) -> None:
         if not isinstance(current, dict):
             return
         match = re.fullmatch(r'http://host\.docker\.internal:([0-9]{1,5})/stream', str(current.get('url')))
-        if not match or current != jetbrains_server(int(match[1])):
+        if not match:
+            return
+        expected = jetbrains_server(int(match[1]))
+        # Upgrade the unmodified pre-Host entry from #225, keeping custom headers intact.
+        if 'headers' not in current:
+            del expected['headers']
+        if current != expected:
             return
         del servers['jetbrains']
 
