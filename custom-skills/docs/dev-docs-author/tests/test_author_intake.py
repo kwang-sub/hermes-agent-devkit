@@ -68,6 +68,14 @@ class AuthorIntakeTests(unittest.TestCase):
             self.assertIn(token, self.skill)
         self.assertIn("templates/author-questions.json", self.intake)
 
+    def test_followup_intake_is_distinct_from_url_handoff(self):
+        review = self.intake.split("## 3.")[1]
+        self.assertLess(review.index("현재 시안 URL"), review.index("별도 `clarify`"))
+        self.assertIn("URL을 전달하지 못했다면 선택을 요청하지 않는다", review)
+        self.assertIn("적용·수정·보류", review)
+        self.assertIn("새 회차와 URL", review)
+        self.assertIn("중복 질문하지 않는다", review)
+
     def test_locked_or_partial_answers_do_not_complete_intake(self):
         for token in ("outcome=submitted", "status=answered", "user_response", "timed_out",
                       "locked answers", "skipped", "unanswered", "cancelled", "undelivered",
@@ -83,7 +91,7 @@ class AuthorIntakeTests(unittest.TestCase):
     def test_blog_uses_original_inventory_and_preview_before_delivery(self):
         blog = read("references/blog-writing.md")
         self.assertLess(blog.index("원본과 대조"), blog.index("## 블로그 HTML 시안"))
-        for token in ("하위 개념", "비교표", "시안 제시 / 사용자 선택 대기", "직접 열리는 독립 HTML"):
+        for token in ("하위 개념", "비교표", "시안 제시 / 사용자 선택 대기", "검증한 `mock-review` URL로만 제시"):
             self.assertIn(token, blog)
         review = read("references/review-checklist.md")
         self.assertIn("--expected-sources", review)

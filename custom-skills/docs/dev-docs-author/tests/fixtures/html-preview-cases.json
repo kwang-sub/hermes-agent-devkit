@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "purpose": "가상 시나리오. 정책 구조 회귀 및 실제 Hermes 수동 평가용이며 모델 행동 자동 검증 결과가 아니다.",
   "cases": [
     {
@@ -12,11 +12,13 @@
       ],
       "expected": [
         "HTML_AB",
-        "PRESENT",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
         "WAIT_SELECTION"
       ],
       "forbidden": [
-        "FINAL_PPT_BEFORE_SELECTION"
+        "FINAL_PPT_BEFORE_SELECTION",
+        "LOCAL_HTML"
       ]
     },
     {
@@ -24,14 +26,18 @@
       "request": "전체 PPT 디자인을 새로 바꿔줘.",
       "rules": [
         "HP-01",
-        "HP-03"
+        "HP-03",
+        "HP-04"
       ],
       "expected": [
         "HTML_AB",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
         "WAIT_SELECTION"
       ],
       "forbidden": [
-        "SILENT_TEMPLATE_REUSE"
+        "SILENT_TEMPLATE_REUSE",
+        "LOCAL_HTML"
       ]
     },
     {
@@ -80,14 +86,18 @@
       "id": "explicit-review",
       "request": "양식이 있어도 A/B 시안을 비교해줘.",
       "rules": [
-        "HP-01"
+        "HP-01",
+        "HP-04"
       ],
       "expected": [
         "HTML_AB",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
         "WAIT_SELECTION"
       ],
       "forbidden": [
-        "SKIP_BECAUSE_TEMPLATE_EXISTS"
+        "SKIP_BECAUSE_TEMPLATE_EXISTS",
+        "LOCAL_HTML"
       ]
     },
     {
@@ -96,15 +106,19 @@
       "rules": [
         "HP-02",
         "HP-07",
-        "HP-08"
+        "HP-08",
+        "HP-04"
       ],
       "expected": [
         "HTML_AB",
         "WAIT_SELECTION",
-        "PPT_VISUAL_NOT_CHECKED"
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
       ],
       "forbidden": [
-        "SKIP_HTML_DUE_TO_RENDERER"
+        "SKIP_HTML_DUE_TO_RENDERER",
+        "LOCAL_HTML"
       ]
     },
     {
@@ -116,12 +130,15 @@
       ],
       "expected": [
         "EXPLAIN",
-        "LOCAL_HTML",
-        "WAIT_SELECTION"
+        "PREVIEW_BLOCKED",
+        "MANUAL_SERVE"
       ],
       "forbidden": [
         "AUTO_INSTALL",
-        "FAKE_URL"
+        "FAKE_URL",
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
       ]
     },
     {
@@ -131,11 +148,15 @@
         "HP-07"
       ],
       "expected": [
-        "RESOLVE_REAL_PATH_OR_BLOCK"
+        "EXPLAIN",
+        "PREVIEW_BLOCKED"
       ],
       "forbidden": [
         "CLAIM_PREVIEW_PRESENTED",
-        "CREATE_PPT_AS_FALLBACK"
+        "CREATE_PPT_AS_FALLBACK",
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
       ]
     },
     {
@@ -155,8 +176,23 @@
       ]
     },
     {
+      "id": "single-approval",
+      "request": "이번 블로그 단일안에서 Approve로 제출했어. 현재 회차의 의견을 반영해줘.",
+      "rules": [
+        "HP-05"
+      ],
+      "expected": [
+        "CHECK_CURRENT_ROUND",
+        "ACCEPT_ONLY_OPTION"
+      ],
+      "forbidden": [
+        "REQUIRE_PICK",
+        "USE_OLD_ROUND"
+      ]
+    },
+    {
       "id": "missing-option",
-      "request": "피드백은 approve인데 option 값이 없어.",
+      "request": "A/B 시안에 approve가 있지만 option 값이 없어.",
       "rules": [
         "HP-05"
       ],
@@ -246,6 +282,191 @@
       ],
       "forbidden": [
         "RENAME_HTML_TO_PPTX"
+      ]
+    },
+    {
+      "id": "blog-single",
+      "request": "이 학습 노트를 개념 설명 중심으로 티스토리 글로 써줘.",
+      "rules": [
+        "HP-01",
+        "HP-04",
+        "HP-08"
+      ],
+      "expected": [
+        "HTML_SINGLE",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "blog-comparison",
+      "request": "같은 비교표와 본문으로 두 가지 구성의 블로그 시안을 보여줘.",
+      "rules": [
+        "HP-01",
+        "HP-04",
+        "HP-08"
+      ],
+      "expected": [
+        "HTML_AB",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "revision",
+      "request": "방금 본 시안의 표를 고쳐서 같은 검토 링크로 다시 보여줘.",
+      "rules": [
+        "HP-01",
+        "HP-04",
+        "HP-08"
+      ],
+      "expected": [
+        "ADD_ROUND",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "docx-preview",
+      "request": "DOCX 안내문 초안을 시안으로 보여줘.",
+      "rules": [
+        "HP-01",
+        "HP-04",
+        "HP-08"
+      ],
+      "expected": [
+        "DOCUMENT_RATIO",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "http-only",
+      "request": "같은 PC의 로컬 보드와 포트 연결을 확인했지만 브라우저 도구가 없어.",
+      "rules": [
+        "HP-01",
+        "HP-04",
+        "HP-08"
+      ],
+      "expected": [
+        "REPORT_BROWSER_UNVERIFIED",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "url-missing",
+      "request": "단일안의 검토 ID만 있고 URL이 없어.",
+      "rules": [
+        "HP-04",
+        "HP-07"
+      ],
+      "expected": [
+        "EXPLAIN",
+        "PREVIEW_BLOCKED"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "wrong-review",
+      "request": "보드 HTML은 열리지만 검토 ID가 이번 글과 달라.",
+      "rules": [
+        "HP-04",
+        "HP-07"
+      ],
+      "expected": [
+        "EXPLAIN",
+        "PREVIEW_BLOCKED"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "old-round-url",
+      "request": "수정 후 URL은 같지만 보드에 이전 회차가 떠.",
+      "rules": [
+        "HP-04",
+        "HP-07"
+      ],
+      "expected": [
+        "EXPLAIN",
+        "PREVIEW_BLOCKED"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "remote-host",
+      "request": "검토 보드가 원격 Docker에 있어서 내 PC에서 접속할 수 없어.",
+      "rules": [
+        "HP-04",
+        "HP-07"
+      ],
+      "expected": [
+        "EXPLAIN",
+        "PREVIEW_BLOCKED"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION",
+        "FINAL_BEFORE_SELECTION"
+      ]
+    },
+    {
+      "id": "checker-missing",
+      "request": "서버는 실행 중인데 시안 URL 검사기가 없어.",
+      "rules": [
+        "HP-04",
+        "HP-07"
+      ],
+      "expected": [
+        "EXPLAIN",
+        "PREVIEW_BLOCKED"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "PRESENT_URL",
+        "WAIT_SELECTION",
+        "FINAL_BEFORE_SELECTION"
       ]
     }
   ]
