@@ -1,7 +1,7 @@
 ---
 name: dev-infra-topology
 description: 앱과 DB가 실행되는 위치와 접속 경로를 확인하고 환경·DB 플랫폼 전환을 계획한다.
-version: 0.3.0
+version: 0.3.1
 author: local
 platforms: [linux]
 metadata:
@@ -13,6 +13,8 @@ metadata:
 ---
 
 # dev-infra-topology
+
+IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 프로젝트에 등록된 연결과 실제 접속 성공을 구분한다. IDE의 localhost가 애플리케이션 컨테이너에서 같은 DB를 가리킨다고 가정하지 않는다.
 
 애플리케이션과 데이터베이스의 **실행 위치와 연결 구조**를 확인한다.
 

@@ -128,6 +128,19 @@ class JetBrainsTests(unittest.TestCase):
                 self.assertEqual(config['mcp_servers'], {key: entry})
 
 
+    def test_skills_reference_the_mounted_metadata_guide(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = Path('shared/references/jetbrains-db-metadata.md')
+        text = (root / guide).read_text(encoding='utf-8')
+        for name in profile.jetbrains_server(64342)['tools']['include'][len(profile.JETBRAINS_CODE_TOOLS):]:
+            self.assertIn(f'`{name}`', text)
+        for skill in ('dev-session-policy', 'dev-db-schema', 'dev-db-query', 'dev-db-performance',
+                      'dev-db-migration', 'dev-spring-data', 'dev-infra-topology', 'dev-project-pattern'):
+            with self.subTest(skill=skill):
+                path, = (root / 'custom-skills').glob(f'*/{skill}/SKILL.md')
+                self.assertIn(f'/opt/data/{guide.as_posix()}', path.read_text(encoding='utf-8'))
+
+
 class PathTests(unittest.TestCase):
     def setUp(self):
         import importlib.util
@@ -166,6 +179,40 @@ class PathTests(unittest.TestCase):
                     self.assertEqual(args['path'], original)
         self.assertEqual(self.hook('terminal', {'workdir': 'D:/workspace', 'command': 'pwd'}),
                          {'action': 'modify', 'args': {'workdir': '/projects'}})
+
+    def test_host_project_argument_only(self):
+        args = {'projectPath': '/projects/nextapp', 'filePath': 'src/App.java',
+                'queryText': 'select /projects/nextapp', 'connectionId': 'db'}
+        result = self.hook('mcp__jetbrains__list_database_connections', args)
+        self.assertEqual(result, {'action': 'modify', 'args': {'projectPath': 'D:/Workspace/nextapp'}})
+        self.assertEqual(args['projectPath'], '/projects/nextapp')
+        for tool in ('mcp__jetbrains_remote__read', 'mcp__context7__query-docs', 'terminal'):
+            self.assertIsNone(self.hook(tool, args))
+        for value in ('D:/Workspace/demo', 'src/demo', 'https://example.org', None):
+            self.assertIsNone(self.hook('mcp__jetbrains__get_file_problems', {'projectPath': value}))
+        self.assertIsNone(self.hook('mcp__jetbrains__get_file_problems', {'filePath': 'src/App.java'}))
+
+    def test_bidirectional_mounts_without_plugin(self):
+        from devkit_mount_paths import to_container, to_host
+        for source, target in [('D:/Workspace', '/projects'),
+                               ('D:/Workspace/한글 프로젝트', '/projects/한글 프로젝트'),
+                               ('C:/Users/me/AppData/Local/Temp/demo', '/mnt/c/Users/me/AppData/Local/Temp/demo')]:
+            self.assertEqual(to_container(source), target)
+            self.assertEqual(to_host(target), source)
+        self.assertEqual(to_host('file:///projects/a%20b'), 'D:/Workspace/a b')
+        os.environ['HERMES_WINDOWS_TEMP_CONTAINER_PATH'] = '/projects/cache'
+        self.assertEqual(to_host('/projects/cache/a'), 'C:/Users/me/AppData/Local/Temp/a')
+        with self.assertRaises(ValueError):
+            to_host('/projects/cache/a', writing=True)
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(to_host('/projects/demo'))
+
+    def test_host_path_escape_and_unmapped_container_path(self):
+        for path in ('/projects-old', '/Projects/demo', '/projects/../secret', '/etc',
+                     'file:///projects/%2e%2e/x', '/projects/D:/secret', r'/projects/..\secret'):
+            with self.subTest(path=path):
+                result = self.hook('mcp__jetbrains__list_database_connections', {'projectPath': path})
+                self.assertEqual(result['action'], 'block')
 
     def test_only_structured_arguments(self):
         for tool, args in [('terminal', {'command': 'echo D:/Workspace'}),
@@ -212,12 +259,17 @@ class ImageTests(unittest.TestCase):
             subprocess.run([sys.executable, '-c', """
 from hermes_cli.plugins import discover_plugins, _dispatch_pre_tool_call_hooks
 from tools.mcp.handlers import _make_tool_filter
+from tools.mcp.schema import mcp_prefixed_tool_name
 from tools.mcp.transport import _load_mcp_config
 discover_plugins(force=True)
 blocked, args = _dispatch_pre_tool_call_hooks('read_file', {'path': 'D:/workspace/src/App.java'})
 assert not blocked and args['path'] == '/workspace/src/App.java', (blocked, args)
 blocked, args = _dispatch_pre_tool_call_hooks('read_file', {'path': 'E:/unmounted'})
 assert blocked, 'unmounted drive was accepted'
+for tool in ('list_database_connections', 'get_file_problems'):
+    original = {'projectPath': '/workspace/nextapp', 'filePath': 'src/App.java'}
+    blocked, args = _dispatch_pre_tool_call_hooks(mcp_prefixed_tool_name('jetbrains', tool), original)
+    assert not blocked and args == {'projectPath': 'D:/workspace/nextapp', 'filePath': 'src/App.java'}, (blocked, args)
 config = _load_mcp_config()['context7']
 allowed = _make_tool_filter('context7', config)
 assert allowed('resolve-library-id') and allowed('query-docs') and not allowed('unexpected')

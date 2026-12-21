@@ -29,7 +29,7 @@ Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값�
 
    > JetBrains MCP의 get_project_modules로 D:/workspace/demo의 모듈을 조회해 줘. 이어서 get_file_problems로 src/main/java/example/App.java의 오류만 확인해 줘. 도구를 사용할 수 없으면 그 이유를 알려 줘.
 
-`projectPath`에는 IDE가 연 Windows 절대 경로(`D:/workspace/demo`), `filePath`에는 프로젝트 상대 경로를 쓴다. 컨테이너의 `/workspace/demo`를 IDE에 넘기지 않는다. 외부 MCP 인자는 자동 변환하지 않는다.
+`projectPath`에는 IDE가 연 Windows 절대 경로(`D:/workspace/demo`), `filePath`에는 프로젝트 상대 경로를 쓴다. 컨테이너에서 `projectPath`로 `/workspace/demo`를 전달하면 호출 전에 `D:/workspace/demo`로 변환된다. 이미 Windows 경로이면 유지한다.
 
 ### 허용 도구와 문제 해결
 
@@ -70,9 +70,13 @@ IntelliJ의 테이블 정의와 결과를 대조한다. 실제 연결 확인이 
 
 **기존 설정 전환** — 기존 자동 생성 설정과 일치하는 6개 또는 11개 도구 목록은 13개로 갱신한다. 직접 변경한 설정과 별칭은 유지한다. DB 도구 노출을 원하지 않으면 IntelliJ의 Exposed Tools에서 해당 도구를 끈다. JetBrains 연동 전체를 해제하려면 포트를 제거하고 업데이트한다.
 
+### 기존 스킬 연계
+
+DB 쿼리·스키마·성능·마이그레이션, Spring Data, 인프라 구성과 프로젝트 패턴 스킬이 [공통 조회 절차](../shared/references/jetbrains-db-metadata.md)를 참조한다. 세션 정책도 동일한 범위를 안내한다. 이 지침은 모델의 도구 선택을 돕는다. 셸 자체의 DB 접근을 기술적으로 차단하지는 않는다.
+
 ## Windows 경로 자동 변환
 
-Docker 이미지에 포함된 `devkit-paths` 플러그인이 도구 실행 직전에 경로 인자를 변환한다. 작업 폴더와 Windows 임시 폴더의 원본·대상은 Compose 마운트와 같은 값을 사용한다. 사용자가 추가로 입력할 환경변수는 없다.
+[공통 모듈](../scripts/devkit_mount_paths.py)의 `to_container`와 `to_host`가 마운트 경로를 양방향으로 변환한다. Hermes 플러그인 없이도 Python에서 불러올 수 있다. `devkit-paths`는 도구별로 변환할 인자와 방향을 선택한다. 작업 폴더와 Windows 임시 폴더의 원본·대상은 Compose 마운트와 같은 값을 사용한다. 사용자가 추가로 입력할 환경변수는 없다.
 
 | 입력 예시 | 기본 설정에서 도구에 전달되는 값 |
 |---|---|
@@ -84,7 +88,9 @@ Docker 이미지에 포함된 `devkit-paths` 플러그인이 도구 실행 직�
 
 대상은 `read_file`, `write_file`, `patch`, `search_files`의 `path`, `terminal`의 `workdir`, `vision_analyze`의 `image_url`, `video_analyze`의 `video_url`이다. 마운트 밖의 Windows 경로, UNC 공유 경로, 드라이브 상대 경로와 상위 이동이 있는 Windows 경로는 거절한다. 임시 폴더는 Docker에서도 읽기 전용이다.
 
-명령 문자열과 패치 본문, 파일 내용, 외부 MCP 인자는 바꾸지 않는다. 예를 들어 터미널에서는 작업 디렉터리에 Windows 경로를 지정하고 명령에는 `git status`처럼 상대 경로를 사용한다. 변환은 접근 권한을 부여하지 않는다. 실제 파일 접근은 기존 승인과 마운트 권한을 따른다.
+호스트 방향은 `jetbrains` 서버의 `projectPath`에만 적용한다. `/workspace/nextapp`은 기본 설정에서 `D:/workspace/nextapp`이 된다. Windows 마운트가 구성된 경우 매핑할 수 없는 컨테이너 절대 경로나 상위 이동은 거절한다. 다른 호스트 연동은 `HOST_FIELDS`에 서버와 필드를 명시해야 한다.
+
+명령 문자열과 패치 본문, 파일 내용, SQL, 상대 경로인 `filePath`, 다른 MCP 인자는 바꾸지 않는다. 예를 들어 터미널에서는 작업 디렉터리에 Windows 경로를 지정하고 명령에는 `git status`처럼 상대 경로를 사용한다. 변환은 접근 권한을 부여하지 않는다. 실제 파일 접근은 기존 승인과 마운트 권한을 따른다.
 
 사용을 중단하려면 기본 프로필의 `plugins.disabled`에 `devkit-paths`를 추가하고 `plugins.enabled`에서 해당 이름을 뺀 뒤 새 세션을 연다. 다른 플러그인 목록은 보존한다.
 
@@ -94,3 +100,4 @@ Docker 이미지에 포함된 `devkit-paths` 플러그인이 도구 실행 직�
 2. 기존 프로젝트 README를 Windows 경로로 읽고 Linux 경로의 내용과 비교한다. 터미널에서는 같은 작업 폴더를 지정한 뒤 `pwd`로 확인한다.
 3. 기존 임시 이미지의 경로를 사용해 이미지 분석을 확인한다. CLI에 이미지를 붙여 넣는 단계 자체는 Hermes 기본 동작을 사용한다.
 4. 네트워크가 허용된 환경에서 공개 문서 조회를 확인한다. 이미지 안의 자동 검사는 외부 연결이나 실제 사용자 파일 없이 실행된다.
+5. IntelliJ에 열린 프로젝트에서 `projectPath`를 컨테이너 절대 경로로 지정해 `list_database_connections`를 호출한다. 첫 요청에서 올바른 프로젝트가 선택되는지 확인한다. 연결이 여러 개라면 대상 연결과 스키마를 지정해 테이블 목록을 IDE와 비교한다.

@@ -142,7 +142,7 @@ gh auth login --hostname github.com --git-protocol https --web
 
 ## Hermes 공식 기능
 
-[Context7 기본 MCP와 Windows 경로 자동 변환](docs/runtime-integrations.md)은 컨테이너를 업데이트하고 새 세션에서 사용한다. 기본 작업 폴더에서는 `D:\workspace\demo`를 경로 인자로 지정하면 `/workspace/demo`가 적용된다. 셸 명령문 자체는 변환하지 않는다.
+[Context7 기본 MCP와 Windows 경로 자동 변환](docs/runtime-integrations.md)은 컨테이너를 업데이트하고 새 세션에서 사용한다. 기본 작업 폴더에서는 `D:\workspace\demo`를 경로 인자로 지정하면 `/workspace/demo`가 적용된다. 반대로 JetBrains MCP의 `projectPath`에 `/workspace/demo`를 지정하면 `D:/workspace/demo`가 전달된다. 셸 명령문 자체는 변환하지 않는다.
 
 [JetBrains MCP](docs/runtime-integrations.md#jetbrains-mcp)는 선택 사항이다. `.env`의 `JETBRAINS_MCP_PORT`에 IntelliJ 내장 MCP 서버의 Streamable HTTP 포트를 지정하면 코드 분석 도구 6개와 [DB 연결 확인 및 구조 조회 도구 7개](docs/runtime-integrations.md#데이터베이스-구조-조회)를 함께 등록한다. SQL 실행과 데이터 행 조회 도구는 제외한다.
 
