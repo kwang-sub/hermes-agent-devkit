@@ -47,7 +47,7 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
 
     def test_version_and_public_entry_stay_compatible(self):
         self.assertIn("name: dev-docs-author\n", self.skill)
-        self.assertIn("version: 0.8.0\n", self.skill)
+        self.assertIn("version: 0.8.1\n", self.skill)
         self.assertIn("requires_tools: [terminal, skill_view]", self.skill)
         self.assertIn("사람이 실제 업무에서 사용하는 말", self.skill)
         self.assertIn("사실과 의미는 바꾸지 않는다", self.skill)
@@ -92,11 +92,32 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
                       "웹 px를 그대로 PPT pt로 취급하지 않는다", "애니메이션·호버·스크롤"):
             self.assertIn(value, self.preview)
 
-    def test_fallback_is_deliverable_html_not_silent_ppt(self):
-        for value in ("self-contained 로컬 HTML", "실제 bind 경로 또는 첨부 경로",
-                      "시안 제공 미완료", "피드백 저장 버튼을 가짜로 만들지 않는다"):
-            self.assertIn(value, self.preview)
+    def test_all_routes_require_a_verified_link_before_selection(self):
+        for doc in (self.skill, self.preview, self.routing, read("references/blog-writing.md")):
+            self.assertIn("시안 제공 미완료", doc)
+            self.assertNotRegex(doc, r"또는 (?:접근 가능한 )?로컬 HTML|로컬 HTML로 (?:제공|제시)|"
+                                     r"직접 열리는 독립 HTML|URL 또는 실제 열 수 있는 HTML 경로")
         self.assertIn("선택을 받지 않은 전체 PPT로 대체하지 않는다", self.routing)
+        sample = re.search(r"```text\n(.*?)\n```", self.preview, re.S).group(1).splitlines()
+        self.assertRegex(sample[0], r"^\[.+\]\(<검증한 native URL>\)$")
+        self.assertIn("검토 ID", sample[1])
+        self.assertIn("현재 회차", sample[1])
+        self.assertEqual(sample[-1], "시안 제시 / 사용자 선택 대기")
+
+    def test_single_preview_is_one_real_native_decision(self):
+        sample = json.loads(re.search(r"```json\n(.*?)\n```", self.preview, re.S).group(1))
+        self.assertEqual(sample["preset"], "design")
+        block, = sample["blocks"]
+        self.assertEqual(block["type"], "decision")
+        option, = block["options"]
+        self.assertEqual(option["id"], "a")
+        self.assertNotIn("{{", option["html"])
+        markup = MockMarkup(option["html"])
+        self.assertIn(("id", "article-view"), markup.attributes)
+        self.assertIn("code", markup.tags)
+        self.assertIn("h2", markup.tags)
+        self.assertGreaterEqual(markup.tags.count("p"), 2)
+        self.assertIn(block["title"], markup.text)
 
     def test_no_automatic_install_or_external_publish(self):
         self.assertIn("도구 설치, 권한 변경, 컨테이너 재시작, 외부 전송", self.preview)
@@ -116,6 +137,23 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
         for flag in ("--wake", "--allow-live-demo", "--no-design", "--off-brand", "--prototype"):
             self.assertNotIn(flag, argv)
 
+    def test_revisions_use_native_round_and_validate_stdin_before_handoff(self):
+        section = self.preview.split("## HP-04:")[1].split("## HP-05:")[0]
+        _, revised, verify = re.findall(r"```bash\n(.*?)\n```", section, re.S)
+        argv = shlex.split(revised.replace("\\\n", " "))
+        self.assertEqual(argv[:4], ["hermes", "mockreview", "add-round", "$REVIEW_ID"])
+        self.assertEqual(argv[argv.index("--decisions") + 1], "$DECISIONS")
+        self.assertEqual(argv[argv.index("--project") + 1], "$PROJECT")
+        self.assertIn("--no-allow-live-demo", argv)
+        self.assertFalse({"--mode", "--no-wake", "--wake", "--allow-reask", "--off-brand"} & set(argv))
+        self.assertEqual(shlex.split(verify), [
+            "printf", r"%s\n", "$REVIEW_JSON", "|", "python3",
+            "$SKILL_DIR/scripts/check_preview_url.py", "--options", "$OPTIONS",
+            "--decisions", "$DECISIONS",
+        ])
+        self.assertIn("--options 1", section)
+        self.assertIn("--options 2", section)
+
     def test_actual_schema_and_project_are_required(self):
         for value in ("실제 스키마 또는 CLI 도움말", "대상 문서 프로젝트의 실제 Linux 절대 경로",
                       "DevKit 설치 폴더를 대상 문서의 프로젝트로 잘못 쓰지 않는다",
@@ -127,6 +165,12 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
                       "문서·회차가 다르거나", "이전 회차", "Git 게시"):
             self.assertIn(value, self.preview)
         self.assertIn("현재 후보에 대한 선택 확인 전 전체 PPT 제작 보류", self.preview)
+
+    def test_single_approval_and_revision_follow_board_controls(self):
+        self.assertIn("단일안은 보드에서 Pick이 표시되지 않는다", self.preview)
+        self.assertIn("복수안은 유효한 `option` 없이", self.preview)
+        self.assertIn("`settled`", self.preview)
+        self.assertIn("`revised`", self.preview)
 
     def test_editable_ppt_reuses_selected_html(self):
         for value in ("선택한 HTML/CSS", "기본 카드 템플릿으로 다시 작성하지 않는다",
@@ -240,7 +284,7 @@ class ManualScenarioContractTests(unittest.TestCase):
         cls.cases = cls.fixture["cases"]
 
     def test_scenarios_are_manual_not_runtime_proof(self):
-        self.assertEqual(self.fixture["version"], 1)
+        self.assertEqual(self.fixture["version"], 2)
         self.assertIn("모델 행동 자동 검증 결과가 아니다", self.fixture["purpose"])
         self.assertGreaterEqual(len(self.cases), 16)
 
@@ -251,6 +295,27 @@ class ManualScenarioContractTests(unittest.TestCase):
             for key in ("request", "rules", "expected", "forbidden"):
                 self.assertTrue(case[key])
             self.assertFalse(set(case["expected"]).intersection(case["forbidden"]))
+
+    def test_handoff_cases_separate_verified_links_from_blocked_delivery(self):
+        cases = {case["id"]: case for case in self.cases}
+        delivered = {"new-ppt", "major-redesign", "explicit-review", "no-renderer",
+                     "blog-single", "blog-comparison", "revision", "docx-preview", "http-only"}
+        blocked = {"no-board", "no-access", "url-missing", "wrong-review", "old-round-url",
+                   "remote-host", "checker-missing"}
+        for name in delivered:
+            with self.subTest(name=name):
+                case = cases[name]
+                self.assertEqual(case["expected"][-3:],
+                                 ["VERIFY_CURRENT_URL", "PRESENT_URL", "WAIT_SELECTION"])
+                self.assertIn("LOCAL_HTML", case["forbidden"])
+        for name in blocked:
+            with self.subTest(name=name):
+                case = cases[name]
+                self.assertIn("PREVIEW_BLOCKED", case["expected"])
+                self.assertTrue({"LOCAL_HTML", "PRESENT_URL", "WAIT_SELECTION"} <= set(case["forbidden"]))
+        self.assertIn("MANUAL_SERVE", cases["no-board"]["expected"])
+        self.assertIn("ADD_ROUND", cases["revision"]["expected"])
+        self.assertIn("REPORT_BROWSER_UNVERIFIED", cases["http-only"]["expected"])
 
     def test_manual_cases_cover_all_policy_rules(self):
         declared = set(re.findall(r"(?m)^## (HP-\d+):", read("references/html-preview.md")))
