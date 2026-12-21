@@ -46,25 +46,29 @@ Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값�
 IntelliJ의 Database 창에 등록된 데이터소스를 기존 `jetbrains` 서버로 조회한다. 별도 MCP 서버나 DevKit용 DB 계정 설정은 필요 없다. 팀에서 허용한 개발용 데이터소스를 사용한다. 이 기능은 개별 연결이나 스키마의 접근 권한을 제한하지 않으므로 IDE에 연결된 계정의 권한과 노출 범위를 먼저 확인한다.
 
 1. 위의 JetBrains MCP 연결을 설정하고 IntelliJ에서 대상 프로젝트와 데이터소스를 확인한다. 필요한 스키마를 선택하고 메타데이터를 동기화한다.
-2. 기존 `JETBRAINS_MCP_PORT` 값을 유지하고 DevKit `.env`에 `JETBRAINS_MCP_DB_METADATA=true`를 추가한다. DB 주소, 사용자명, 비밀번호는 복사하지 않는다.
+2. 기존 `JETBRAINS_MCP_PORT` 값만 유지한다. 기존 `JETBRAINS_MCP_DB_METADATA`는 값이 `false`여도 더 이상 적용되지 않으므로 삭제해도 된다. DB 주소, 사용자명, 비밀번호는 복사하지 않는다.
 3. 진행 중인 작업을 저장하고 PowerShell에서 `.\update-devkit.ps1`을 실행한 뒤 새 Hermes 세션을 연다. 변경된 환경변수를 반영할 때 컨테이너가 교체될 수 있다.
-4. 컨테이너에서 `hermes mcp list`로 `jetbrains`가 `11 selected`인지 확인한다. `hermes mcp test jetbrains`는 IDE가 제공하는 전체 도구를 보여주므로 11개보다 많을 수 있다. 아래 도구가 검색되지 않으면 IDE 버전과 Exposed Tools 설정을 확인한다.
+4. 컨테이너에서 `hermes mcp list`로 `jetbrains`가 `13 selected`인지 확인한다. `hermes mcp test jetbrains`는 IDE가 제공하는 전체 도구를 보여주므로 13개보다 많을 수 있다. 아래 도구가 검색되지 않으면 IDE 버전과 Exposed Tools 설정을 확인한다.
 
-| 추가 도구 | 용도 |
+| DB 도구 | 용도 |
 |---|---|
 | `list_database_connections` | 프로젝트의 데이터소스 이름, 식별자, DBMS 확인 |
 | `list_database_schemas` | 대상 연결에서 선택한 스키마 확인 |
 | `list_schema_object_kinds` | 해당 DBMS의 테이블·뷰 등 객체 종류 코드 확인 |
 | `list_schema_objects` | 지정한 스키마의 객체 목록 조회 |
 | `get_database_object_description` | 특정 객체의 컬럼, 타입, 키, 인덱스 확인 |
+| `test_database_connection` | 지정한 연결의 접속 상태와 드라이버 정보 확인 |
+| `introspect_schema` | 지정한 스키마의 메타데이터를 IDE에 불러오거나 갱신 |
 
 **실제 호출 확인** — 아래 이름은 예시다. 대상 데이터소스와 스키마를 명시하고, 같은 이름이 여럿이면 식별자가 확인될 때까지 조회를 중단한다.
 
 > JetBrains MCP로 개발용 local-dev 연결의 dbo 스키마에서 ORDERS 테이블의 컬럼, 기본 키, 인덱스를 확인해 줘. 데이터 행과 SQL 실행 이력은 조회하지 말고 실제 호출한 도구명과 결과만 정리해 줘.
 
-IntelliJ의 테이블 정의와 결과를 대조한다. 메타데이터가 오래됐거나 조회되지 않으면 IDE에서 해당 스키마를 동기화하고 다시 확인한다. 자동 생성 설정은 SQL 실행, 결과와 행 미리보기, 쿼리 이력, 연결 편집, 스키마 강제 갱신 및 범용 실행 도구를 허용하지 않는다.
+IntelliJ의 테이블 정의와 결과를 대조한다. 실제 연결 확인이 필요할 때만 `test_database_connection`을 사용한다. 메타데이터가 오래됐거나 아직 로드되지 않았다면 대상 스키마에만 `introspect_schema`를 호출한다. 도구 등록만으로 DB에 접속하거나 전체 스키마를 동기화하지 않는다.
 
-**해제** — 변수를 삭제하거나 `false`로 바꾸고 업데이트하면 기존 코드 분석 도구 6개만 남는다. 사용자가 직접 변경한 서버 설정이나 별칭은 자동 전환 대상에서 제외된다.
+**권한 범위** — DevKit이 등록하는 JetBrains 도구로는 SELECT와 DDL을 포함한 임의 SQL 실행, 행 미리보기, 쿼리 이력 조회, 연결 편집 및 범용 도구 실행을 지원하지 않는다. 연결 확인과 메타데이터 갱신 과정에서 IDE나 드라이버가 자체 조회를 수행할 수 있다. 다른 클라이언트나 터미널의 DB 접근 권한은 별도로 관리한다.
+
+**기존 설정 전환** — 기존 자동 생성 설정과 일치하는 6개 또는 11개 도구 목록은 13개로 갱신한다. 직접 변경한 설정과 별칭은 유지한다. DB 도구 노출을 원하지 않으면 IntelliJ의 Exposed Tools에서 해당 도구를 끈다. JetBrains 연동 전체를 해제하려면 포트를 제거하고 업데이트한다.
 
 ## Windows 경로 자동 변환
 
