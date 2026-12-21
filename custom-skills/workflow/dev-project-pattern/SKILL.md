@@ -1,7 +1,7 @@
 ---
 name: dev-project-pattern
 description: 관련 소스·빌드·테스트를 살펴 프로젝트가 이미 쓰는 구조와 구현 관례를 찾는다. 데이터 작업의 범위에 따라 모델링·스키마·쿼리·성능 검토를 구분한다.
-version: 0.2.1
+version: 0.2.2
 author: local
 platforms: [linux]
 metadata:
@@ -13,6 +13,8 @@ metadata:
 ---
 
 # DevKit 프로젝트 패턴 탐색
+
+IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 기존 DDL과 IDE에서 확인한 스키마를 구분하고 명명·키·인덱스 관례를 비교한다.
 
 모델링·스키마·SQL·성능 작업을 구분할 때 [해당 지침](references/data-feature.md)을 먼저 확인한다.
 

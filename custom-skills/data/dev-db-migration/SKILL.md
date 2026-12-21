@@ -1,7 +1,7 @@
 ---
 name: dev-db-migration
 description: 스키마 변경을 기존 Flyway·Liquibase 관례에 맞는 마이그레이션 파일로 작성하고 검증한다.
-version: 0.3.1
+version: 0.3.2
 author: local
 platforms: [linux]
 metadata:
@@ -13,6 +13,8 @@ metadata:
 ---
 
 # dev-db-migration
+
+IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 대상 객체와 변경 전 구조를 확인하고 마이그레이션 파일과의 차이를 기록한다. IntelliJ 연결을 통한 DDL 적용은 하지 않는다.
 
 DB physicalization / 마이그레이션 기능이다. `/opt/data/shared/references/development-contract.md`를 따른다. 현재 세션이 구현과 자체 검토를 수행하며 독립 Reviewer·Worker를 요구하지 않는다.
 

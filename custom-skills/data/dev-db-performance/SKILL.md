@@ -1,7 +1,7 @@
 ---
 name: dev-db-performance
 description: 실행계획·실제 처리 행 수·잠금·통계를 분석해 쿼리 병목을 진단한다.
-version: 0.1.0
+version: 0.1.1
 author: local
 platforms: [linux]
 metadata:
@@ -13,6 +13,8 @@ metadata:
 ---
 
 # dev-db-performance
+
+IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 기존 인덱스의 컬럼 순서와 조건식을 비교한다. 메타데이터만으로 실행계획이나 성능 개선을 단정하지 않는다.
 
 성능 튜닝은 index/hint 추가부터 시작하지 않고 측정과 실행계획 근거부터 시작한다.
 

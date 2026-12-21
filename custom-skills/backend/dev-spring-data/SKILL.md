@@ -1,7 +1,7 @@
 ---
 name: dev-spring-data
 description: Spring Data JPA의 단순 조회는 메서드 쿼리, 복잡한 동적 조회는 QueryDSL로 구현한다.
-version: 0.2.0
+version: 0.2.1
 author: local
 platforms: [linux]
 metadata:
@@ -13,6 +13,8 @@ metadata:
 ---
 
 # dev-spring-data
+
+IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 스키마·테이블·컬럼·기본 키와 엔티티 매핑을 대조한다. IDE가 반환하지 않은 속성은 불일치로 판정하지 않는다.
 
 JPA/Spring Data JPA/QueryDSL 관련 영속성 작업에 적용하는 스킬이다.
 
