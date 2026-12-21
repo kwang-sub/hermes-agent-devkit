@@ -43,6 +43,44 @@ class Context7Tests(unittest.TestCase):
         self.assertFalse(cfg['mcp_servers']['other']['enabled'])
 
 
+class JetBrainsTests(unittest.TestCase):
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='')
+    def test_boot_enable_change_and_remove(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'config.yaml'
+            profile.configure(root)
+            original = profile.mapping(path)
+            self.assertNotIn('jetbrains', original['mcp_servers'])
+            for port in ('64342', '64343'):
+                os.environ['JETBRAINS_MCP_PORT'] = port
+                profile.configure(root)
+                server = profile.mapping(path)['mcp_servers']['jetbrains']
+                self.assertEqual(server['url'], f'http://host.docker.internal:{port}/stream')
+                self.assertFalse(server['tools']['resources'] or server['tools']['prompts'])
+                self.assertFalse(profile.configure(root)['default_config_changed'])
+            os.environ['JETBRAINS_MCP_PORT'] = ''
+            profile.configure(root)
+            self.assertEqual(profile.mapping(path), original)
+
+    def test_invalid_port_does_not_keep_stale_endpoint(self):
+        for value in ('0', '-1', '65536', '64342/other', '123@other'):
+            with self.subTest(value=value), patch.dict(os.environ, JETBRAINS_MCP_PORT=value):
+                config = {'mcp_servers': {'jetbrains': profile.jetbrains_server(64342)}}
+                profile.configure_jetbrains(config)
+                self.assertEqual(config['mcp_servers'], {})
+
+    def test_preserve_user_servers_and_aliases(self):
+        disabled = dict(profile.jetbrains_server(64342), enabled=False)
+        alias = {'url': 'http://host.docker.internal:64343/stream/'}
+        for key, entry in [('jetbrains', disabled), ('JetBrains', {'command': 'custom'}),
+                           ('idea', alias), ('jetbrains', {'url': 'http://localhost:54321/sse'})]:
+            with self.subTest(key=key), patch.dict(os.environ, JETBRAINS_MCP_PORT='64343'):
+                config = {'mcp_servers': {key: entry}}
+                profile.configure_jetbrains(config)
+                self.assertEqual(config['mcp_servers'], {key: entry})
+
+
 class PathTests(unittest.TestCase):
     def setUp(self):
         import importlib.util
@@ -120,7 +158,7 @@ class ImageTests(unittest.TestCase):
         import subprocess
         import sys
         with tempfile.TemporaryDirectory() as tmp:
-            env = dict(os.environ, HERMES_HOME=tmp, HERMES_HOST_WORKSPACE_PATH='D:/workspace',
+            env = dict(os.environ, HERMES_HOME=tmp, HERMES_HOST_WORKSPACE_PATH='D:/workspace', JETBRAINS_MCP_PORT='64342',
                        HERMES_CONTAINER_WORKSPACE_PATH='/workspace', CONTEXT7_API_KEY='')
             with patch.dict(os.environ, env):
                 profile.configure(Path(tmp))
@@ -136,6 +174,15 @@ assert blocked, 'unmounted drive was accepted'
 config = _load_mcp_config()['context7']
 allowed = _make_tool_filter('context7', config)
 assert allowed('resolve-library-id') and allowed('query-docs') and not allowed('unexpected')
+idea = _load_mcp_config()['jetbrains']
+assert idea['url'] == 'http://host.docker.internal:64342/stream'
+allowed = _make_tool_filter('jetbrains', idea)
+for name in ('get_project_modules', 'get_project_dependencies', 'get_symbol_info',
+             'get_file_problems', 'analyze_calls', 'search_symbol'):
+    assert allowed(name), name
+for name in ('execute_terminal_command', 'execute_run_configuration', 'apply_patch',
+             'rename_refactoring', 'execute_sql_query', 'build_project', 'tool', 'unknown'):
+    assert not allowed(name), name
 """], env=env, check=True, timeout=60)
 
 
