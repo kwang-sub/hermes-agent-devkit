@@ -36,6 +36,12 @@ function global:git {
     [void]$global:FixtureCalls.Add('git '+($A -join ' '))
     switch ($A[0]) {
         'rev-parse' { if ($A[1] -eq '--show-toplevel') {$global:FixtureRoot} else {'fixture-sha'} }
+        'ls-tree' {
+            if ($A -contains 'custom-skills' -or $A -contains 'shared' -or $A -notcontains 'custom-skills/_lib/process_execution.py') {
+                throw 'Mounted and image-backed skills were not distinguished'
+            }
+            if ($global:FixtureMode -eq 'image-input') { 'changed-tree' } else { 'same-tree' }
+        }
         'status' { if ($global:FixtureMode -eq 'dirty') {' M user-file.txt'} }
         'branch' { 'refactor/devkit-only-runtime' }
         default { throw 'Unexpected Git mutation in readonly fixture' }
@@ -61,9 +67,16 @@ function global:docker {
         }
         $Id=if ($global:FixtureRecreated) {'fixture-after'} else {'fixture-before'}
         $Image=if ($global:FixtureRecreated) {$global:FixtureNewDigest} else {$global:FixtureLegacyDigest}
+        $Labels=@{secret='never-store-label-secret'}
+        if ($global:FixtureMode -in @('reuse','stopped','env-change','check','force','image-input','tag-missing')) {
+            if (-not $global:FixtureRecreated) { $Image=$global:FixtureOldDigest }
+            $Labels['io.hermes-devkit.build-inputs']=$global:SavedKey
+            $Labels['com.docker.compose.config-hash']='a'*64
+        }
+        $Running=$global:FixtureMode -ne 'stopped' -or $global:FixtureStarted
         ConvertTo-Json -InputObject @([pscustomobject]@{
-            Id=$Id;Image=$Image;Mounts=$Mounts;State=[pscustomobject]@{Running=$true}
-            Config=[pscustomobject]@{WorkingDir='/workspace';Env=@('TOKEN=never-store-env-secret','GATEWAY_MULTIPLEX_PROFILES=true');Labels=@{secret='never-store-label-secret'}}
+            Id=$Id;Image=$Image;Mounts=$Mounts;State=[pscustomobject]@{Running=$Running}
+            Config=[pscustomobject]@{WorkingDir='/workspace';Env=@('TOKEN=never-store-env-secret','GATEWAY_MULTIPLEX_PROFILES=true');Labels=$Labels}
         }) -Depth 10 -Compress
         return
     }
@@ -73,7 +86,7 @@ function global:docker {
             $global:LASTEXITCODE=1; return
         }
         if ($A[-1] -ne 'hermes-dev:0.1.0') { throw "Unexpected image lookup: $($A[-1])" }
-        if (-not $global:FixtureBuildComplete -and $global:FixtureMode -eq 'image-missing-before-build') {
+        if (-not $global:FixtureBuildComplete -and $global:FixtureMode -in @('image-missing-before-build','tag-missing')) {
             $global:LASTEXITCODE=1; return
         }
         if ($global:FixtureBuildComplete -and $global:FixtureMode -eq 'image-missing-after-build') {
@@ -84,22 +97,31 @@ function global:docker {
         return
     }
     if ($A[0] -eq 'compose') {
+        if ($A -contains '--hash=hermes') {
+            if ($global:FixtureMode -eq 'env-change') { 'hermes '+('b'*64) } else { 'hermes '+('a'*64) }
+            return
+        }
         if ($A -contains '--format') {
             [pscustomobject]@{services=[pscustomobject]@{hermes=[pscustomobject]@{
-                container_name='fixture-hermes';working_dir='/workspace';image='hermes-dev:0.1.0';
+                container_name='fixture-hermes';build=@{context='.'};working_dir='/workspace';image='hermes-dev:0.1.0';
                 environment=[pscustomobject]@{HERMES_CONTAINER_CUSTOM_SKILLS_PATH='/opt/custom-skills'};
                 volumes=@([pscustomobject]@{target='/opt/data'},[pscustomobject]@{target='/workspace'})
             }}} | ConvertTo-Json -Depth 10 -Compress
         }
         if ($A -contains 'build') {
             Assert-FixtureBeforeEvidence
+            $Override=Get-Content -LiteralPath $A[[Array]::IndexOf($A,'build')-1] -Raw | ConvertFrom-Json
+            $Key=$Override.services.hermes.build.labels.'io.hermes-devkit.build-inputs'
+            if ($Key -notmatch '^[0-9a-f]{64}$') { throw 'Image build key missing' }
+            if ($global:FixtureMode -eq 'normal') { $global:SavedKey=$Key }
             if ($global:FixtureMode -eq 'build-fail') {$global:LASTEXITCODE=1}
             else {$global:FixtureBuildComplete=$true}
         }
         if ($A -contains 'up') {
             Assert-FixtureBeforeEvidence
             if ($A -notcontains '--wait' -or $A -notcontains '--no-build') { throw 'Compose readiness or no-build flag missing' }
-            $global:FixtureRecreated=$true
+            $global:FixtureStarted=$true
+            $global:FixtureRecreated=$A -notcontains '--no-recreate'
             if ($global:FixtureMode -eq 'boot-fail') { $global:LASTEXITCODE=1 }
         }
         return
@@ -124,6 +146,7 @@ function global:docker {
     throw 'Unexpected Docker command in updater fixture'
 }
 function Run-Fixture([string]$Mode,[bool]$Fail) {
+    $global:FixtureStarted=$false
     $global:FixtureMode=$Mode; $global:FixtureRecreated=$false; $global:FixtureBuildComplete=$false; $global:FixtureCalls.Clear()
     $global:FixtureRunHistory=Join-Path $FixtureHistoryRoot ($Mode+'-'+[Guid]::NewGuid().ToString('N'))
     if ($Mode -like 'history-unavailable*') { [IO.File]::WriteAllText($global:FixtureRunHistory,'owned test blocker') }
@@ -132,7 +155,7 @@ function Run-Fixture([string]$Mode,[bool]$Fail) {
     $global:FixtureCaughtMessage=''
     $Caught=$false
     try {
-        & (Join-Path $Root 'update-devkit.ps1') -Container 'fixture-hermes' -Branch 'refactor/devkit-only-runtime' -NoPull -SkipGitHubAuth | Out-Null
+        & (Join-Path $Root 'update-devkit.ps1') -Container 'fixture-hermes' -Branch 'refactor/devkit-only-runtime' -NoPull -CheckOnly:($Mode -eq 'check') -ForceRebuild:($Mode -eq 'force') -SkipGitHubAuth | Out-Null
     }
     catch { $Caught=$true; $global:FixtureCaughtMessage=$_.Exception.Message; Write-Host "[FIXTURE] $Mode -> $($_.Exception.Message)" }
     if ($Caught -ne $Fail) { throw "Unexpected updater result: $Mode (failed=$Caught)" }
@@ -156,12 +179,32 @@ try {
     $FirstHistory=$global:FixtureRunHistory
     if (@($Calls | Where-Object {$_ -like '* build --pull'}).Count -ne 1) { throw 'Latest was not built exactly once' }
     if (@($Calls | Where-Object {$_ -like 'docker run *'}).Count -ne 1) { throw 'Expected one read-only configuration preflight' }
-    if (@($Calls | Where-Object {$_ -like '* up -d --force-recreate --no-build --wait --wait-timeout *'}).Count -ne 1) { throw 'Expected one recreation and readiness wait' }
+    if (@($Calls | Where-Object {$_ -like '* up -d --no-build --wait --wait-timeout *'}).Count -ne 1) { throw 'Expected one recreation and readiness wait' }
     if (@($Calls | Where-Object {$_ -like '* image inspect *'}).Count -ne 1) { throw 'Expected one new-image lookup' }
     if (@($Calls | Where-Object {$_ -like '* image inspect *' + $global:FixtureLegacyDigest}).Count) {
         throw 'Obsolete container image was queried despite a usable tagged image'
     }
     if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 2) { throw 'Unexpected container inspection count' }
+    foreach ($Mode in @('reuse','stopped')) {
+        $Calls=Run-Fixture $Mode $false
+        if (@($Calls | Where-Object {$_ -like '* build --pull*' -or $_ -like 'docker run *'}).Count -or
+            @($Calls | Where-Object {$_ -like '* up -d --no-recreate --no-build --wait *'}).Count -ne 1 -or
+            (Read-FixtureEvidence 'after').container_id -ne 'fixture-before') { throw "Existing runtime not reused: $Mode" }
+    }
+    $Calls=Run-Fixture 'check' $false
+    if (@($Calls | Where-Object {$_ -match ' build --pull| up -d|docker run|git merge'}).Count -or
+        @(Get-ChildItem $global:FixtureRunHistory).Count) { throw 'Check-only mode changed state' }
+    $Calls=Run-Fixture 'env-change' $false
+    if ($global:FixtureBuildComplete -or -not $global:FixtureRecreated -or
+        @($Calls | Where-Object {$_ -like 'docker run *'}).Count -ne 1) { throw 'Config change needs preflight and Compose up only' }
+    foreach ($Mode in @('image-input','tag-missing','force')) {
+        $Calls=Run-Fixture $Mode $false
+        if (-not $global:FixtureBuildComplete -or -not $global:FixtureRecreated) { throw "Missing build: $Mode" }
+    }
+    if (-not ($Calls -like '* build --pull --no-cache') -or -not ($Calls -like '* up -d --force-recreate *')) {
+        throw 'Force rebuild must refresh the image and replace the container'
+    }
+    Write-Host '[PASS] Reuse, stopped runtime, check-only, config-only, image change, missing tag and forced rebuild'
     [void](Run-Fixture 'desktop-bind-aliases' $false)
     $Before=Read-FixtureEvidence 'before'
     $After=Read-FixtureEvidence 'after'

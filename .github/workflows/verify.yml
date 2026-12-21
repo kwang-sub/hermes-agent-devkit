@@ -18,6 +18,7 @@ on:
       - 'scripts/init-devkit.ps1'
       - 'scripts/test_devkit_mounts.ps1'
       - 'scripts/test_update_devkit.ps1'
+      - 'scripts/test_update_compose.sh'
       - 'scripts/test_devkit_default_profile.py'
       - 'scripts/test_devkit_naming_migration.py'
       - 'scripts/test_devkit_boot_barrier.py'
@@ -70,6 +71,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check container reuse with real Docker Compose
+        run: bash scripts/test_update_compose.sh
       - name: Build the DevKit image
         run: docker build --pull -t devkit-ci .
       - name: Approval UI, skill registration and slash suggestions
