@@ -7,6 +7,7 @@ from unittest.mock import patch
 import devkit_default_profile as profile
 
 
+@patch.dict(os.environ, JETBRAINS_MCP_PORT='', DATAGRIP_MCP_PORT='')
 class Context7Tests(unittest.TestCase):
     def test_boot_and_key_rotation(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, CONTEXT7_API_KEY=''):
@@ -43,6 +44,7 @@ class Context7Tests(unittest.TestCase):
         self.assertFalse(cfg['mcp_servers']['other']['enabled'])
 
 
+@patch.dict(os.environ, DATAGRIP_MCP_PORT='')
 class JetBrainsTests(unittest.TestCase):
     @patch.dict(os.environ, JETBRAINS_MCP_PORT='64342')
     def test_default_tools_and_legacy_upgrade(self):
@@ -127,6 +129,49 @@ class JetBrainsTests(unittest.TestCase):
                 profile.configure_jetbrains(config)
                 self.assertEqual(config['mcp_servers'], {key: entry})
 
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='64342', DATAGRIP_MCP_PORT='64343')
+    def test_independent_db_only_endpoint_and_swapped_ports(self):
+        expected = ['list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
+                    'list_schema_objects', 'get_database_object_description', 'test_database_connection',
+                    'introspect_schema']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for idea_port, db_port in [('64342', '64343'), ('64343', '64342'), ('', '64342')]:
+                os.environ.update(JETBRAINS_MCP_PORT=idea_port, DATAGRIP_MCP_PORT=db_port)
+                profile.configure(root)
+                servers = profile.mapping(root / 'config.yaml')['mcp_servers']
+                if idea_port:
+                    self.assertEqual(servers['jetbrains'], profile.jetbrains_server(int(idea_port)))
+                else:
+                    self.assertNotIn('jetbrains', servers)
+                db = servers['datagrip']
+                self.assertEqual(db['url'], f'http://host.docker.internal:{db_port}/stream')
+                self.assertEqual(db['headers'], {'Host': f'127.0.0.1:{db_port}'})
+                self.assertEqual(db['tools'], {'include': expected, 'resources': False, 'prompts': False})
+                self.assertFalse(profile.configure(root)['default_config_changed'])
+
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='64342', DATAGRIP_MCP_PORT='64343')
+    def test_datagrip_disabled_invalid_or_colliding_removes_only_managed_endpoint(self):
+        for value in ('', '0', '65536', '64342', '64343/stream', '123@other'):
+            with self.subTest(port=value):
+                config = {'mcp_servers': {}}
+                profile.configure_jetbrains(config)
+                self.assertIn('datagrip', config['mcp_servers'])
+                with patch.dict(os.environ, DATAGRIP_MCP_PORT=value):
+                    profile.configure_jetbrains(config)
+                self.assertEqual(config['mcp_servers'], {'jetbrains': profile.jetbrains_server(64342)})
+
+    @patch.dict(os.environ, JETBRAINS_MCP_PORT='64342', DATAGRIP_MCP_PORT='64343')
+    def test_datagrip_preserves_custom_servers_without_disabling_intellij(self):
+        limited = profile.jetbrains_server(64343, db_only=True)
+        limited['tools']['include'] = ['list_database_connections']
+        for name, entry in [('datagrip', limited), ('DataGrip', {'command': 'custom'}),
+                            ('datagrip', dict(profile.jetbrains_server(64343, db_only=True), enabled=False)),
+                            ('another', {'url': 'http://host.docker.internal:64343/stream/'})]:
+            with self.subTest(name=name):
+                config = {'mcp_servers': {name: entry}}
+                profile.configure_jetbrains(config)
+                self.assertEqual(config['mcp_servers'], {name: entry, 'jetbrains': profile.jetbrains_server(64342)})
 
     def test_skills_reference_the_mounted_metadata_guide(self):
         root = Path(__file__).resolve().parents[1]
@@ -186,7 +231,8 @@ class PathTests(unittest.TestCase):
         result = self.hook('mcp__jetbrains__list_database_connections', args)
         self.assertEqual(result, {'action': 'modify', 'args': {'projectPath': 'D:/Workspace/nextapp'}})
         self.assertEqual(args['projectPath'], '/projects/nextapp')
-        for tool in ('mcp__jetbrains_remote__read', 'mcp__context7__query-docs', 'terminal'):
+        self.assertEqual(self.hook('mcp__datagrip__list_database_connections', args), result)
+        for tool in ('mcp__datagrip_remote__read', 'mcp__jetbrains_remote__read', 'mcp__context7__query-docs', 'terminal'):
             self.assertIsNone(self.hook(tool, args))
         for value in ('D:/Workspace/demo', 'src/demo', 'https://example.org', None):
             self.assertIsNone(self.hook('mcp__jetbrains__get_file_problems', {'projectPath': value}))
@@ -211,8 +257,9 @@ class PathTests(unittest.TestCase):
         for path in ('/projects-old', '/Projects/demo', '/projects/../secret', '/etc',
                      'file:///projects/%2e%2e/x', '/projects/D:/secret', r'/projects/..\secret'):
             with self.subTest(path=path):
-                result = self.hook('mcp__jetbrains__list_database_connections', {'projectPath': path})
-                self.assertEqual(result['action'], 'block')
+                for server in ('jetbrains', 'datagrip'):
+                    result = self.hook(f'mcp__{server}__list_database_connections', {'projectPath': path})
+                    self.assertEqual(result['action'], 'block')
 
     def test_only_structured_arguments(self):
         for tool, args in [('terminal', {'command': 'echo D:/Workspace'}),
@@ -253,7 +300,7 @@ class ImageTests(unittest.TestCase):
         import sys
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, HERMES_HOME=tmp, HERMES_HOST_WORKSPACE_PATH='D:/workspace', JETBRAINS_MCP_PORT='64342',
-                       HERMES_CONTAINER_WORKSPACE_PATH='/workspace', CONTEXT7_API_KEY='')
+                       DATAGRIP_MCP_PORT='64343', HERMES_CONTAINER_WORKSPACE_PATH='/workspace', CONTEXT7_API_KEY='')
             with patch.dict(os.environ, env):
                 profile.configure(Path(tmp))
             subprocess.run([sys.executable, '-c', """
@@ -266,9 +313,10 @@ blocked, args = _dispatch_pre_tool_call_hooks('read_file', {'path': 'D:/workspac
 assert not blocked and args['path'] == '/workspace/src/App.java', (blocked, args)
 blocked, args = _dispatch_pre_tool_call_hooks('read_file', {'path': 'E:/unmounted'})
 assert blocked, 'unmounted drive was accepted'
-for tool in ('list_database_connections', 'get_file_problems'):
+for server, tool in [('jetbrains', 'list_database_connections'), ('jetbrains', 'get_file_problems'),
+                     ('datagrip', 'list_database_connections')]:
     original = {'projectPath': '/workspace/nextapp', 'filePath': 'src/App.java'}
-    blocked, args = _dispatch_pre_tool_call_hooks(mcp_prefixed_tool_name('jetbrains', tool), original)
+    blocked, args = _dispatch_pre_tool_call_hooks(mcp_prefixed_tool_name(server, tool), original)
     assert not blocked and args == {'projectPath': 'D:/workspace/nextapp', 'filePath': 'src/App.java'}, (blocked, args)
 config = _load_mcp_config()['context7']
 allowed = _make_tool_filter('context7', config)
@@ -280,21 +328,26 @@ request = httpx.Request('POST', idea['url'], headers=idea['headers'])
 assert request.url.host == 'host.docker.internal'
 assert request.headers['host'] == '127.0.0.1:64342'
 assert 'Host' not in config.get('headers', {})
+db = _load_mcp_config()['datagrip']
+assert db['url'] == 'http://host.docker.internal:64343/stream'
+assert db['headers'] == {'Host': '127.0.0.1:64343'}
+assert len(db['tools']['include']) == 7
+db_allowed = _make_tool_filter('datagrip', db)
 allowed = _make_tool_filter('jetbrains', idea)
 for name in ('get_project_modules', 'get_project_dependencies', 'get_symbol_info',
              'get_file_problems', 'analyze_calls', 'search_symbol'):
-    assert allowed(name), name
+    assert allowed(name) and not db_allowed(name), name
 assert len(idea['tools']['include']) == 13
 for name in ('list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
              'list_schema_objects', 'get_database_object_description', 'test_database_connection',
              'introspect_schema'):
-    assert allowed(name), name
+    assert allowed(name) and db_allowed(name), name
 for name in ('execute_terminal_command', 'execute_run_configuration', 'apply_patch',
              'rename_refactoring', 'execute_sql_query', 'build_project', 'tool', 'unknown',
              'execute_tool', 'execute_cross_db_query', 'preview_table_data', 'fetch_query_result',
              'list_recent_sql_queries', 'cancel_sql_query', 'create_database_connection',
              'edit_database_connection', 'delete_database_connection'):
-    assert not allowed(name), name
+    assert not allowed(name) and not db_allowed(name), name
 """], env=env, check=True, timeout=60)
 
 

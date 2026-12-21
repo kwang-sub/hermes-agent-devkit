@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static sample/routing contracts only. Kotlin execution is a separate Maven CI job."""
+"""Static sample/routing contracts only. Kotlin verification is an optional Maven run."""
 from pathlib import Path
 import re
 import unittest
@@ -80,16 +80,16 @@ class ReferenceSampleContractTest(unittest.TestCase):
         pom = ET.parse(SAMPLES / 'kotlin/pom.xml')
         self.assertEqual('17', pom.findtext('m:properties/m:java.version', namespaces=ns))
         self.assertEqual('${sample.build.directory}', pom.findtext('m:build/m:directory', namespaces=ns))
-        workflow = self.text(ROOT / '.github/workflows/reference-samples.yml')
-        self.assertIn('sample.build.directory', workflow)
-        self.assertIn('generated-openapi.json', workflow)
-        self.assertNotIn('-DskipTests', workflow)
+        guide = self.text(SAMPLES / 'README.md')
+        self.assertIn('-Dsample.build.directory=/tmp/devkit-sample-target verify', guide)
+        self.assertNotIn('-DskipTests', guide)
 
     def test_runtime_tests_cover_persistence_and_actual_generated_document(self):
         tests = SAMPLES / 'kotlin/src/test/kotlin/com/example/samples'
         self.assertIn('entityManager.clear()', self.text(tests / 'JpaConverterTest.kt'))
         self.assertIn('createNativeQuery', self.text(tests / 'JpaConverterTest.kt'))
         api = self.text(tests / 'ErrorAndOpenApiIntegrationTest.kt')
+        self.assertIn('generated-openapi.json', api)
         self.assertIn('/v3/api-docs', api)
         self.assertIn('OpenAPIV3Parser', api)
         self.assertIn('isMethodNotAllowed', api)

@@ -14,7 +14,7 @@ metadata:
 
 # DevKit 프로젝트 패턴 탐색
 
-IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 기존 DDL과 IDE에서 확인한 스키마를 구분하고 명명·키·인덱스 관례를 비교한다.
+IntelliJ 또는 DataGrip에서 DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 기존 DDL과 IDE에서 확인한 스키마를 구분하고 명명·키·인덱스 관례를 비교한다.
 
 모델링·스키마·SQL·성능 작업을 구분할 때 [해당 지침](references/data-feature.md)을 먼저 확인한다.
 

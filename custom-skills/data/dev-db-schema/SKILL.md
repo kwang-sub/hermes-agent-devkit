@@ -14,7 +14,7 @@ metadata:
 
 # dev-db-schema
 
-IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 기존 테이블의 컬럼, 타입, 제약, 인덱스를 확인한 뒤 현행 구조와 설계안을 구분한다. 기존 구조 조회만 요청한 경우에는 신규 설계 승인이 필요하지 않다.
+IntelliJ 또는 DataGrip에서 DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 기존 테이블의 컬럼, 타입, 제약, 인덱스를 확인한 뒤 현행 구조와 설계안을 구분한다. 기존 구조 조회만 요청한 경우에는 신규 설계 승인이 필요하지 않다.
 
 `dev-data-modeling`에서 **APPROVED**된 논리 의미를 구현 단계 마이그레이션 단계가 관계형/물리 스키마로 구체화할 때 사용하는 support 기능이다. DBA 논리 modeling 기능이 아니다.
 

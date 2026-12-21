@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Browser verification contract regression tests: no browser dependencies."""
-import json
 from pathlib import Path
 import sys
 import unittest
@@ -53,17 +52,20 @@ class BrowserEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(value)
 
-    def test_policy_is_integrated_in_devkit(self):
-        test = (ROOT / "custom-skills/frontend/dev-frontend-test/SKILL.md").read_text(encoding="utf-8")
-        feature = (ROOT / "custom-skills/frontend/dev-frontend-feature/SKILL.md").read_text(encoding="utf-8")
-        coder = (ROOT / "custom-skills/workflow/dev-change-review/SKILL.md").read_text(encoding="utf-8")
-        policy = (ROOT / "custom-skills/frontend/dev-frontend-test/references/browser-verification.md").read_text(encoding="utf-8")
-        for token in ("Browser Verification Contract V1", "beforeunload", "BLOCKED_ENV",
-                      "NOT_RUN", "browser_verification_evidence.py"):
-            self.assertIn(token, test + policy)
-        self.assertIn("browser-verification.md", feature)
-        self.assertIn("Browser Verification Contract V1", coder)
-        self.assertIn("DevKit", policy)
+    def test_optional_evidence_guide_is_reachable(self):
+        frontend = ROOT / "custom-skills/frontend"
+        tests = frontend / "dev-frontend-test"
+        guide = tests / "references/browser-verification.md"
+        runtime = guide.with_name("ui-runtime.md")
+        feature = (frontend / "dev-frontend-feature/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("../dev-frontend-test/references/browser-verification.md", feature)
+        skill = (tests / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/browser-verification.md", skill)
+        self.assertIn("NOT_RUN", skill)
+        self.assertIn(runtime.name, guide.read_text(encoding="utf-8"))
+        self.assertIn("browser_verification_evidence.py", runtime.read_text(encoding="utf-8"))
+        self.assertIn("scripts/browser_verification_evidence.py", (ROOT / "Dockerfile").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

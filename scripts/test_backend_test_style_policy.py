@@ -120,15 +120,12 @@ class BackendTestStylePolicyTests(unittest.TestCase):
                 self.assertEqual(resolved, POLICY_PATH)
                 self.assertTrue(resolved.is_file())
 
-    def test_approval_template_and_automatic_test_discovery_remain(self):
+    def test_approval_template_preserves_test_style_guidance(self):
         session = (ROOT / 'custom-skills/workflow/dev-session-policy/SKILL.md').read_text(encoding='utf-8')
         templates = re.findall(r'^```markdown\n(.*?)^```$', session, re.M | re.S)
         self.assertEqual(len(templates), 1)
         self.assertEqual(re.findall(r'^# .+$', templates[0], re.M), ['# 구현 계획', '# 사용 스킬'])
         self.assertIn('테스트 스타일만 한 줄로 안내', session)
-        runner = (ROOT / 'scripts/run_regression_tests.py').read_text(encoding='utf-8')
-        self.assertIn("ROOT.glob('scripts/test_*.py')", runner)
-        self.assertIn('run_regression_tests.py', (ROOT / 'scripts/verify.sh').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

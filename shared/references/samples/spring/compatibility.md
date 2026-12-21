@@ -8,7 +8,7 @@
 
 ## 검증과 한계
 
-- CI `Reference sample contracts`: Kotlin 컴파일 + AES/Argon2 + 실제 Hibernate Converter 생성·H2 저장·flush/clear·재조회 + MockMvc + 실제 `/v3/api-docs` 생성/파싱.
+- [선택적 Maven 검증](README.md#선택적-검증) 시 Kotlin을 컴파일하고 AES/Argon2, Hibernate 변환기 생성, H2 저장과 재조회, MockMvc 응답, `/v3/api-docs` 생성과 파싱을 검사한다.
 - Python `test_reference_samples.py`: 문서·경로·선택적 스킬 연결·샘플 범위의 정적 계약 검사. 실제 에이전트 행동 테스트가 아니다.
 - 401/403 샘플은 처리기 호출·직렬화 단위 검사다. 운영 SecurityFilterChain 전체 인증 시나리오를 검증한 것은 아니다.
 - Oracle/MSSQL/PostgreSQL 등 실제 운영 DB, 키 저장소/KMS, 키 교체·데이터 마이그레이션, 부하·성능, Java/Python 포팅은 프로젝트별 추가 검증이 필요하다.
@@ -18,11 +18,11 @@
 
 ## 확인한 공식 근거
 
-- Jakarta Persistence 변환 계약: https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2.html (개념 참고; 샘플의 실제 provider/API 버전은 BOM과 CI 결과 기준)
+- Jakarta Persistence 변환 계약: https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2.html (개념 참고; 샘플의 실제 provider/API 버전은 BOM과 Maven 검증 결과 기준)
 - Oracle JDK 17 Cipher/GCM: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/crypto/Cipher.html
 - Argon2 라이브러리와 배열 정리 예시: https://github.com/phxql/argon2-jvm
 - Spring Security 비밀번호 저장: https://docs.spring.io/spring-security/reference/6.5/features/authentication/password-storage.html
 - springdoc Boot 호환 표: https://springdoc.org/v2/faq.html
 - OpenAPI 응답/미디어 타입/예시 규격: https://spec.openapis.org/oas/v3.1.1.html
 
-CI 성공 여부는 해당 커밋의 run과 산출물을 확인한다. 이 문서 자체를 PASS 증거로 사용하지 않는다.
+실행 여부는 해당 커밋의 Maven 실행 기록과 테스트 결과에서 확인한다. 이 문서 자체를 PASS 증거로 사용하지 않는다.

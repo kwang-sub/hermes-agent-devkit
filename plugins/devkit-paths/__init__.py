@@ -7,7 +7,7 @@ CONTAINER_FIELDS = {
 }
 
 # Remote servers must explicitly opt in. Never infer a host from a field name alone.
-HOST_FIELDS = {'jetbrains': 'projectPath'}
+HOST_FIELDS = {'jetbrains': 'projectPath', 'datagrip': 'projectPath'}
 
 
 def before_tool(tool_name='', args=None, **kwargs):

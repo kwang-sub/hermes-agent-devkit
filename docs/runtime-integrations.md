@@ -12,9 +12,9 @@
 
 ## JetBrains MCP
 
-Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값은 꺼짐이다. 별도 프록시나 Hermes 소스 패치를 설치하지 않는다.
+Windows의 IntelliJ IDEA와 DataGrip을 Docker Desktop의 Hermes에 각각 연결할 수 있다. 기본값은 꺼짐이다. 별도 프록시나 Hermes 소스 패치를 설치하지 않는다.
 
-### 연결
+### IntelliJ 연결
 
 1. IntelliJ IDEA 2025.2 이상에서 대상 프로젝트를 열고 설정에서 `MCP Server`를 검색한다. 내장 MCP Server 플러그인을 켜고 `Enable MCP Server`를 선택한다. 명령 실행 자동 승인 옵션은 끈 상태로 둔다.
 2. 수동 설정에서 **Streamable HTTP** 구성을 복사해 `http://127.0.0.1:64342/stream`처럼 끝나는 주소의 포트를 확인한다. 아래 숫자는 예시다. SSE 전용 주소는 지원하지 않는다.
@@ -33,22 +33,33 @@ Windows의 IntelliJ IDEA와 Docker Desktop의 Hermes를 연결한다. 기본값�
 
 ### 허용 도구와 문제 해결
 
-- 기본 도구 중 프로젝트 구조는 `get_project_modules`, `get_project_dependencies`로, 코드 분석은 `search_symbol`, `get_symbol_info`, `analyze_calls`, `get_file_problems`로 제한한다. IDE 버전에 따라 일부가 없을 수 있다. 도구가 보이지 않으면 IDE의 Exposed Tools에서 활성 상태와 Router-only 설정을 확인한다.
+- IntelliJ에서 프로젝트 구조는 `get_project_modules`, `get_project_dependencies`로, 코드 분석은 `search_symbol`, `get_symbol_info`, `analyze_calls`, `get_file_problems`로 제한한다. IDE 버전에 따라 일부가 없을 수 있다. 도구가 보이지 않으면 IDE의 Exposed Tools에서 활성 상태와 Router-only 설정을 확인한다.
 - 이 제한은 DevKit이 생성한 Hermes 서버 설정에만 적용된다. 다른 클라이언트나 IDE 자체의 권한은 바뀌지 않는다. IDE에서 불필요한 도구 노출도 끄는 것을 권장한다.
-- Docker 접속 주소는 `http://host.docker.internal:<포트>/stream`이다. IntelliJ가 로컬 호스트 이름을 검사하므로 JetBrains 요청의 HTTP 헤더에는 `Host: 127.0.0.1:<포트>`를 지정한다. 기존 자동 생성 설정은 업데이트 시 이 헤더를 추가한다. 직접 관리하는 서버는 해당 헤더를 직접 지정한다.
+- Docker 접속 주소는 `http://host.docker.internal:<포트>/stream`이다. IDE가 로컬 호스트 이름을 검사하므로 두 서버 요청의 HTTP 헤더에는 `Host: 127.0.0.1:<포트>`를 지정한다. 기존 자동 생성 설정은 업데이트 시 이 헤더를 추가한다. 직접 관리하는 서버는 해당 헤더를 직접 지정한다.
 - 연결이 안 되면 IDE 실행 여부와 포트를 확인하고 컨테이너에서 `curl -v --max-time 5 -H "Host: 127.0.0.1:64342" http://host.docker.internal:64342/stream`으로 검사한다. 실제 포트를 두 곳에 모두 적용한다. 헤더 없이 요청하면 403이 반환될 수 있다. HTTP 200은 경로 확인용이며 실제 연동은 위의 MCP 테스트와 모듈 조회로 확인한다. 외부에 포트를 공개할 필요는 없다.
 - 포트를 바꾸거나 변수를 삭제한 뒤에는 컨테이너를 다시 생성한다. 잘못된 포트는 경고 후 연동을 해제한다. 자동 생성한 원본과 일치하는 항목만 갱신·삭제한다. 직접 수정하거나 비활성화한 항목은 직접 관리한다. 같은 URL이 다른 이름으로 등록돼 있으면 추가하지 않는다.
 
 [JetBrains 공식 설정](https://www.jetbrains.com/help/idea/mcp-server.html) · [Docker Desktop 호스트 연결](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
 
+### DataGrip 연결
+
+1. [DataGrip의 MCP Server 설정](https://www.jetbrains.com/help/datagrip/mcp-server.html)에서 서버를 활성화하고 Streamable HTTP 주소의 포트를 확인한다. 명령 실행 자동 승인은 끈다. IntelliJ가 없어도 연결할 수 있다.
+2. 기존 `.env`에 `DATAGRIP_MCP_PORT`만 추가한다. 다음은 두 IDE를 함께 쓰는 예시다. 각 IDE가 실제로 표시한 포트를 사용한다.
+
+   ```dotenv
+   JETBRAINS_MCP_PORT=64342
+   DATAGRIP_MCP_PORT=64343
+   ```
+
+3. 진행 중인 세션을 저장한 뒤 PowerShell에서 `.\update-devkit.ps1`을 실행한다. 환경변수가 바뀌면 컨테이너가 교체될 수 있다. 컨테이너에서 `hermes mcp list`와 `hermes mcp test datagrip`을 확인하고 새 세션을 연다.
+4. 두 변수가 같으면 자동 등록 시 IntelliJ가 우선하며 DataGrip 등록은 경고 후 건너뛴다. 같은 URL을 쓰는 사용자 서버가 있으면 해당 서버를 보존하고 중복 등록하지 않는다. 직접 만든 서버의 권한은 별도로 확인한다. 한 IDE만 해제하려면 해당 포트만 제거하고 업데이트한다.
+
 ### 데이터베이스 구조 조회
 
-IntelliJ의 Database 창에 등록된 데이터소스를 기존 `jetbrains` 서버로 조회한다. 별도 MCP 서버나 DevKit용 DB 계정 설정은 필요 없다. 팀에서 허용한 개발용 데이터소스를 사용한다. 이 기능은 개별 연결이나 스키마의 접근 권한을 제한하지 않으므로 IDE에 연결된 계정의 권한과 노출 범위를 먼저 확인한다.
+IntelliJ의 `jetbrains`는 코드 분석 6개와 아래 DB 도구 7개를 허용한다. DataGrip의 `datagrip`은 아래 7개만 허용한다. 두 서버 모두 리소스와 프롬프트는 비활성화한다. 별도 DB 계정이나 비밀번호를 DevKit에 복사하지 않는다. 이 설정은 개별 데이터소스나 스키마를 제한하지 않으므로 각 IDE에서 계정과 공개 범위를 확인한다.
 
-1. 위의 JetBrains MCP 연결을 설정하고 IntelliJ에서 대상 프로젝트와 데이터소스를 확인한다. 필요한 스키마를 선택하고 메타데이터를 동기화한다.
-2. 기존 `JETBRAINS_MCP_PORT` 값만 유지한다. 기존 `JETBRAINS_MCP_DB_METADATA`는 값이 `false`여도 더 이상 적용되지 않으므로 삭제해도 된다. DB 주소, 사용자명, 비밀번호는 복사하지 않는다.
-3. 진행 중인 작업을 저장하고 PowerShell에서 `.\update-devkit.ps1`을 실행한 뒤 새 Hermes 세션을 연다. 변경된 환경변수를 반영할 때 컨테이너가 교체될 수 있다.
-4. 컨테이너에서 `hermes mcp list`로 `jetbrains`가 `13 selected`인지 확인한다. `hermes mcp test jetbrains`는 IDE가 제공하는 전체 도구를 보여주므로 13개보다 많을 수 있다. 아래 도구가 검색되지 않으면 IDE 버전과 Exposed Tools 설정을 확인한다.
+- `hermes mcp list`에서 설정한 서버별로 `13 selected`와 `7 selected`를 확인한다. `hermes mcp test`는 서버가 제공하는 전체 도구를 보여줄 수 있다. 허용한 도구가 검색되지 않으면 IDE 버전과 Exposed Tools 설정을 확인한다.
+- 두 IDE의 프로젝트는 다를 수 있다. 대상 IDE에서 프로젝트와 데이터소스를 확인하고 필요한 스키마만 선택한다. 같은 이름의 연결이 있어도 다른 IDE로 재시도하지 않는다.
 
 | DB 도구 | 용도 |
 |---|---|
@@ -62,13 +73,13 @@ IntelliJ의 Database 창에 등록된 데이터소스를 기존 `jetbrains` 서�
 
 **실제 호출 확인** — 아래 이름은 예시다. 대상 데이터소스와 스키마를 명시하고, 같은 이름이 여럿이면 식별자가 확인될 때까지 조회를 중단한다.
 
-> JetBrains MCP로 개발용 local-dev 연결의 dbo 스키마에서 ORDERS 테이블의 컬럼, 기본 키, 인덱스를 확인해 줘. 데이터 행과 SQL 실행 이력은 조회하지 말고 실제 호출한 도구명과 결과만 정리해 줘.
+> DataGrip에서 개발용 local-dev 연결의 dbo 스키마에서 ORDERS 테이블의 컬럼, 기본 키, 인덱스를 확인해 줘. 데이터 행과 SQL 실행 이력은 조회하지 말고 실제 호출한 도구명과 결과만 정리해 줘.
 
-IntelliJ의 테이블 정의와 결과를 대조한다. 실제 연결 확인이 필요할 때만 `test_database_connection`을 사용한다. 메타데이터가 오래됐거나 아직 로드되지 않았다면 대상 스키마에만 `introspect_schema`를 호출한다. 도구 등록만으로 DB에 접속하거나 전체 스키마를 동기화하지 않는다.
+지정한 IDE의 테이블 정의와 결과를 대조한다. 실제 연결 확인이 필요할 때만 `test_database_connection`을 사용한다. 메타데이터가 오래됐거나 아직 로드되지 않았다면 대상 스키마에만 `introspect_schema`를 호출한다. 도구 등록만으로 DB에 접속하거나 전체 스키마를 동기화하지 않는다.
 
 **권한 범위** — DevKit이 등록하는 JetBrains 도구로는 SELECT와 DDL을 포함한 임의 SQL 실행, 행 미리보기, 쿼리 이력 조회, 연결 편집 및 범용 도구 실행을 지원하지 않는다. 연결 확인과 메타데이터 갱신 과정에서 IDE나 드라이버가 자체 조회를 수행할 수 있다. 다른 클라이언트나 터미널의 DB 접근 권한은 별도로 관리한다.
 
-**기존 설정 전환** — 기존 자동 생성 설정과 일치하는 6개 또는 11개 도구 목록은 13개로 갱신한다. 직접 변경한 설정과 별칭은 유지한다. DB 도구 노출을 원하지 않으면 IntelliJ의 Exposed Tools에서 해당 도구를 끈다. JetBrains 연동 전체를 해제하려면 포트를 제거하고 업데이트한다.
+**기존 설정 전환** — IntelliJ의 기존 자동 생성 설정과 일치하는 6개 또는 11개 도구 목록은 13개로 갱신한다. 직접 변경한 설정과 별칭은 유지한다. DB 도구 노출을 원하지 않으면 IntelliJ의 Exposed Tools에서 해당 도구를 끈다. 이전 `JETBRAINS_MCP_DB_METADATA` 설정은 사용하지 않는다.
 
 ### 기존 스킬 연계
 
@@ -88,7 +99,7 @@ DB 쿼리·스키마·성능·마이그레이션, Spring Data, 인프라 구성�
 
 대상은 `read_file`, `write_file`, `patch`, `search_files`의 `path`, `terminal`의 `workdir`, `vision_analyze`의 `image_url`, `video_analyze`의 `video_url`이다. 마운트 밖의 Windows 경로, UNC 공유 경로, 드라이브 상대 경로와 상위 이동이 있는 Windows 경로는 거절한다. 임시 폴더는 Docker에서도 읽기 전용이다.
 
-호스트 방향은 `jetbrains` 서버의 `projectPath`에만 적용한다. `/workspace/nextapp`은 기본 설정에서 `D:/workspace/nextapp`이 된다. Windows 마운트가 구성된 경우 매핑할 수 없는 컨테이너 절대 경로나 상위 이동은 거절한다. 다른 호스트 연동은 `HOST_FIELDS`에 서버와 필드를 명시해야 한다.
+호스트 방향은 `jetbrains`와 `datagrip` 서버의 `projectPath`에만 적용한다. `/workspace/nextapp`은 기본 설정에서 `D:/workspace/nextapp`이 된다. Windows 마운트가 구성된 경우 매핑할 수 없는 컨테이너 절대 경로나 상위 이동은 거절한다. 다른 호스트 연동은 `HOST_FIELDS`에 서버와 필드를 명시해야 한다.
 
 명령 문자열과 패치 본문, 파일 내용, SQL, 상대 경로인 `filePath`, 다른 MCP 인자는 바꾸지 않는다. 예를 들어 터미널에서는 작업 디렉터리에 Windows 경로를 지정하고 명령에는 `git status`처럼 상대 경로를 사용한다. 변환은 접근 권한을 부여하지 않는다. 실제 파일 접근은 기존 승인과 마운트 권한을 따른다.
 
@@ -100,4 +111,4 @@ DB 쿼리·스키마·성능·마이그레이션, Spring Data, 인프라 구성�
 2. 기존 프로젝트 README를 Windows 경로로 읽고 Linux 경로의 내용과 비교한다. 터미널에서는 같은 작업 폴더를 지정한 뒤 `pwd`로 확인한다.
 3. 기존 임시 이미지의 경로를 사용해 이미지 분석을 확인한다. CLI에 이미지를 붙여 넣는 단계 자체는 Hermes 기본 동작을 사용한다.
 4. 네트워크가 허용된 환경에서 공개 문서 조회를 확인한다. 이미지 안의 자동 검사는 외부 연결이나 실제 사용자 파일 없이 실행된다.
-5. IntelliJ에 열린 프로젝트에서 `projectPath`를 컨테이너 절대 경로로 지정해 `list_database_connections`를 호출한다. 첫 요청에서 올바른 프로젝트가 선택되는지 확인한다. 연결이 여러 개라면 대상 연결과 스키마를 지정해 테이블 목록을 IDE와 비교한다.
+5. 연결한 IDE마다 해당 프로젝트에서 `projectPath`를 컨테이너 절대 경로로 지정해 `list_database_connections`를 호출한다. 첫 요청에서 올바른 프로젝트가 선택되는지 확인한다. 연결이 여러 개라면 대상 연결과 스키마를 지정해 테이블 목록을 IDE와 비교한다.

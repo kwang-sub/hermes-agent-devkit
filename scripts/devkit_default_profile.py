@@ -245,27 +245,31 @@ JETBRAINS_SCHEMA_TOOLS = (
     'list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
     'list_schema_objects', 'get_database_object_description',
 )
+JETBRAINS_DB_TOOLS = (*JETBRAINS_SCHEMA_TOOLS, 'test_database_connection', 'introspect_schema')
+IDE_PORTS = {'jetbrains': 'JETBRAINS_MCP_PORT', 'datagrip': 'DATAGRIP_MCP_PORT'}
 
 
-def jetbrains_server(port: int) -> dict:
+def jetbrains_server(port: int, *, db_only: bool = False) -> dict:
+    tools = JETBRAINS_DB_TOOLS if db_only else JETBRAINS_CODE_TOOLS + JETBRAINS_DB_TOOLS
     return {
         'url': f'http://host.docker.internal:{port}/stream',
-        # Docker routes to the Windows host. IntelliJ serves a loopback HTTP authority.
+        # Docker routes to the Windows host. Each IDE expects its loopback authority.
         'headers': {'Host': f'127.0.0.1:{port}'},
         'connect_timeout': 5, 'timeout': 30, 'lazy': True,
-        'tools': {
-            'include': [*JETBRAINS_CODE_TOOLS, *JETBRAINS_SCHEMA_TOOLS,
-                        'test_database_connection', 'introspect_schema'],
-            'resources': False, 'prompts': False,
-        },
+        'tools': {'include': list(tools), 'resources': False, 'prompts': False},
     }
 
 
-def _managed_jetbrains_server(current: dict, port: int) -> bool:
-    # Accept only exact DevKit defaults, including the original pre-Host entry.
-    expected = jetbrains_server(port)
+def _managed_jetbrains_server(name: str, current: dict) -> bool:
+    match = re.fullmatch(r'http://host\.docker\.internal:([0-9]{1,5})/stream', str(current.get('url')))
+    if not match:
+        return False
+    expected = jetbrains_server(int(match[1]), db_only=name == 'datagrip')
     if current == expected:
         return True
+    # Only IntelliJ had legacy defaults. Never upgrade DataGrip to code tools.
+    if name != 'jetbrains':
+        return False
     expected['tools']['include'] = [*JETBRAINS_CODE_TOOLS, *JETBRAINS_SCHEMA_TOOLS]
     if current == expected:
         return True
@@ -279,31 +283,25 @@ def configure_jetbrains(config: dict) -> None:
     servers = config.get('mcp_servers')
     if not isinstance(servers, dict):
         return
-    # Only replace or remove an unchanged DevKit entry.
-    if 'jetbrains' in servers:
-        current = servers['jetbrains']
-        if not isinstance(current, dict):
-            return
-        match = re.fullmatch(r'http://host\.docker\.internal:([0-9]{1,5})/stream', str(current.get('url')))
-        if not match:
-            return
-        if not _managed_jetbrains_server(current, int(match[1])):
-            return
-        del servers['jetbrains']
+    # Release both managed endpoints before resolving aliases or swapped ports.
+    for name in IDE_PORTS:
+        current = servers.get(name)
+        if isinstance(current, dict) and _managed_jetbrains_server(name, current):
+            del servers[name]
 
-    port = os.getenv('JETBRAINS_MCP_PORT', '').strip()
-    if not port:
-        return
-    if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
-        print('[WARN] JETBRAINS_MCP_PORT는 1~65535 사이의 숫자여야 합니다. 연동을 건너뜁니다.', file=sys.stderr)
-        return
-    server = jetbrains_server(int(port))
-    for name, existing in servers.items():
-        if str(name).casefold() == 'jetbrains' or (
-            isinstance(existing, dict) and str(existing.get('url', '')).rstrip('/') == server['url']
-        ):
-            return
-    servers['jetbrains'] = server
+    for name, variable in IDE_PORTS.items():
+        port = os.getenv(variable, '').strip()
+        if not port or any(str(key).casefold() == name for key in servers):
+            continue
+        if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
+            print(f'[WARN] {variable} must be a port between 1 and 65535. Skipping {name}.', file=sys.stderr)
+            continue
+        server = jetbrains_server(int(port), db_only=name == 'datagrip')
+        if any(isinstance(entry, dict) and str(entry.get('url', '')).rstrip('/') == server['url']
+               for entry in servers.values()):
+            print(f'[WARN] {variable} is already in use by another MCP server. Skipping {name}.', file=sys.stderr)
+            continue
+        servers[name] = server
 
 
 def desired(doc: dict, skills_root: str) -> dict:

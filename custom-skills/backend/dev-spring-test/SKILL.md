@@ -73,7 +73,7 @@ N+1 가능성에 대한 실행 근거
 
 ## 공통 샘플을 참고한 변경의 검증
 
-Converter·암호화·예외·OpenAPI 샘플이 실제 사용된 경우에만 `/opt/data/shared/references/samples/spring/README.md`, `ADAPTATION.md`, `compatibility.md` 및 해당 테스트를 읽는다. 기존 프로젝트 구성·테스트 프레임워크가 샘플보다 우선한다. Java/Python 등에 포팅했다면 그 환경에서 실제 테스트하고 Kotlin CI PASS를 전용하지 않는다.
+Converter·암호화·예외·OpenAPI 샘플이 실제 사용된 경우에만 `/opt/data/shared/references/samples/spring/README.md`, `ADAPTATION.md`, `compatibility.md` 및 해당 테스트를 읽는다. 기존 프로젝트 구성·테스트 프레임워크가 샘플보다 우선한다. Java/Python 등에 포팅했다면 그 환경에서 실제 테스트하고 Kotlin 샘플 검증 결과를 대신 사용하지 않는다.
 
 - 암호화: null/빈 값, 기존 저장값, tamper/wrong key, 등록된 Converter 주입, flush/clear 후 재조회, 다른 필드 수정 뒤 재저장.
 - 해싱: 명시적 원문 해싱·일치 검증, 재해시 경계, 성공/예외 시 민감 배열 정리.

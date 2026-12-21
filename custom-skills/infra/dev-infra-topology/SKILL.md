@@ -14,7 +14,7 @@ metadata:
 
 # dev-infra-topology
 
-IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 프로젝트에 등록된 연결과 실제 접속 성공을 구분한다. IDE의 localhost가 애플리케이션 컨테이너에서 같은 DB를 가리킨다고 가정하지 않는다.
+IntelliJ 또는 DataGrip에서 DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 프로젝트에 등록된 연결과 실제 접속 성공을 구분한다. IDE의 localhost가 애플리케이션 컨테이너에서 같은 DB를 가리킨다고 가정하지 않는다.
 
 애플리케이션과 데이터베이스의 **실행 위치와 연결 구조**를 확인한다.
 
@@ -220,7 +220,7 @@ dev-project-pattern / dev-db-migration
 
 ## 기존 보안 상태와 신규 위반 구분
 
-기존 프로젝트는 Preserve First다. Bootstrap에서 이미 추적 중인 secret/hardcoded 실행 환경 값을 발견해도 `WARN + CONTINUE`가 기본이다. Infrastructure 작업이 그 기존 상태를 자동 마이그레이션 범위로 확장하지 않는다.
+기존 프로젝트의 설정을 보존한다. Git이 추적 중인 비밀 정보나 하드코딩된 환경 값은 실제 값을 노출하지 않고 위치와 유형만 알린다. 별도 요청 없이 변경 범위에 포함하지 않는다.
 
 반면 **이번 작업이 새로 생성하거나 수정하는 설정**에는 애플리케이션 설정 security 계약을 적용한다.
 
