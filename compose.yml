@@ -119,6 +119,7 @@ services:
 
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
       JETBRAINS_MCP_PORT: ${JETBRAINS_MCP_PORT:-}
+      DATAGRIP_MCP_PORT: ${DATAGRIP_MCP_PORT:-}
 
 
       # Native Hermes messaging configuration; no DevKit notification bridge.

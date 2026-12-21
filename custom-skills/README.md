@@ -82,4 +82,4 @@
 
 새 스킬은 해당 주제 폴더에 `dev-구분-스킬명/SKILL.md`로 추가한다. 사용자가 직접 요청할 작업이나 산출물을 제공하면 `metadata.hermes.slash_suggest`를 `true`로, 세션이 필요에 따라 사용하는 지침이나 기본 정책이면 `false`로 지정한다. 예를 들어 `dev-api-spec`은 API 명세 작성 명령으로 표시하고, `dev-spring-test`는 필요할 때 세션이 선택한다.
 
-[capability-lifecycle.json](capability-lifecycle.json)은 작업별 시작 스킬과 고위험 변경의 승인 요건을 담는다. 공통 Python 도우미는 `_lib/`, 스킬이 참고하는 공통 자료는 `references/`에 둔다.
+작업별 진입점은 위 목록과 각 스킬의 설명을 따른다. DB 마이그레이션과 인프라 전환은 변경 대상과 영향을 명시하고 [세션 승인 절차](workflow/dev-session-policy/SKILL.md)를 적용한다. Python 실행 도우미는 `_lib/`, 공통 자료는 [공유 참조 폴더](../shared/references/)에 둔다.

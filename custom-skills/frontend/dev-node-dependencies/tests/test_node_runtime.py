@@ -301,7 +301,8 @@ def test_dependency_fingerprint_change_invalidates_linux_node_modules() -> None:
         result = run_runtime(workspace, env, [str(fake_pnpm), "run", "build"])
 
         assert result.returncode == 2
-        assert "current package.json/pnpm-lock.yaml/pnpm-workspace.yaml fingerprint" in result.stderr
+        assert "NODE_RUNTIME_STATUS=BLOCKED" in result.stderr
+        assert "dependencies are not restored for the current project dependency fingerprint" in result.stderr
         assert not (isolated / "node_modules").exists()
 
 
@@ -323,7 +324,8 @@ def test_pnpm_workspace_policy_change_invalidates_linux_node_modules() -> None:
         result = run_runtime(workspace, env, [str(fake_pnpm), "run", "build"])
 
         assert result.returncode == 2
-        assert "current package.json/pnpm-lock.yaml/pnpm-workspace.yaml fingerprint" in result.stderr
+        assert "NODE_RUNTIME_STATUS=BLOCKED" in result.stderr
+        assert "dependencies are not restored for the current project dependency fingerprint" in result.stderr
         assert not (isolated / "node_modules").exists()
 
 

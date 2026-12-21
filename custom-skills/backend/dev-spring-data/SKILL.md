@@ -14,7 +14,7 @@ metadata:
 
 # dev-spring-data
 
-IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 스키마·테이블·컬럼·기본 키와 엔티티 매핑을 대조한다. IDE가 반환하지 않은 속성은 불일치로 판정하지 않는다.
+IntelliJ 또는 DataGrip에서 DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 스키마·테이블·컬럼·기본 키와 엔티티 매핑을 대조한다. IDE가 반환하지 않은 속성은 불일치로 판정하지 않는다.
 
 JPA/Spring Data JPA/QueryDSL 관련 영속성 작업에 적용하는 스킬이다.
 

@@ -14,7 +14,7 @@ metadata:
 
 # dev-db-query
 
-IntelliJ DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 테이블 목록은 스키마와 객체 종류를 한정해 조회한다. 쿼리는 컬럼명·타입·조인 키를 대조해 정적으로 검토하고 실제 행이나 결과 건수를 추정하지 않는다.
+IntelliJ 또는 DataGrip에서 DB 구조 확인이 필요하면 `/opt/data/shared/references/jetbrains-db-metadata.md`를 먼저 읽는다. 테이블 목록은 스키마와 객체 종류를 한정해 조회한다. 쿼리는 컬럼명·타입·조인 키를 대조해 정적으로 검토하고 실제 행이나 결과 건수를 추정하지 않는다.
 
 SQL syntax보다 쿼리 목적과 결과 semantics를 먼저 확정한다.
 

@@ -10,6 +10,8 @@
 - Jira 인수 조건은 영문과 한국어 필드를 함께 찾습니다. 이전에 변수를 비워 두거나 생략한 환경에서 영문만 찾으려면 `JIRA_ACCEPTANCE_CRITERIA_FIELDS=Acceptance Criteria`를 명시하세요.
 - 시간 제한의 단위는 초입니다. Git 설정과 빌드 캐시는 영속 볼륨 아래에 둡니다.
 
+[IntelliJ와 DataGrip 연결](runtime-integrations.md#jetbrains-mcp)은 선택 사항이다. 각각 `JETBRAINS_MCP_PORT`와 `DATAGRIP_MCP_PORT`에 서로 다른 Streamable HTTP 포트를 입력한다. 비워 둔 IDE는 자동 등록하지 않는다.
+
 ## Compose 기본값
 
 | 변수 | 생략 시 적용값 |

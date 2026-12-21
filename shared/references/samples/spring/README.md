@@ -25,7 +25,7 @@ Kotlin은 한 구현 예시다. Java에는 기존 Java/Spring 구조로, Python�
 
 ## 선택적 검증
 
-DevKit는 이를 자동 설치·실행하지 않는다. CI 또는 승인된 임시 검증 공간에서만 실행한다. `pom.xml`은 이 샘플의 고정 회귀 기준이며 대상 프로젝트의 의존성 파일을 교체하는 근거가 아니다.
+DevKit는 이를 자동 설치·실행하지 않는다. 승인된 임시 검증 공간에서 실행한다. `pom.xml`은 이 샘플의 고정 회귀 기준이며 대상 프로젝트의 의존성 파일을 교체하는 근거가 아니다.
 
 ```bash
 mvn --batch-mode -f shared/references/samples/spring/kotlin/pom.xml \
@@ -33,7 +33,7 @@ mvn --batch-mode -f shared/references/samples/spring/kotlin/pom.xml \
   -Dsample.build.directory=/tmp/devkit-sample-target verify
 ```
 
-샘플 CI는 실제 Kotlin 컴파일, AES/Argon2, H2/Hibernate 저장·재조회, MockMvc 오류 응답, 생성된 `/v3/api-docs` 파싱과 응답 예시 검증을 수행한다. 보고서는 `reference-sample-evidence` 산출물다. 경로/지침 정합성은 별도 Python 정적 테스트로 확인하며 둘을 혼동하지 않는다. 운영 DB·실제 키·사용자 설정을 읽지 않는다.
+위 Maven 명령은 Kotlin 컴파일, AES/Argon2, H2/Hibernate 저장·재조회, MockMvc 오류 응답, 생성된 `/v3/api-docs` 파싱과 응답 예시 검증을 수행한다. 문서와 참조 경로는 저장소 루트에서 `python3 scripts/test_reference_samples.py`로 따로 검사한다. 운영 DB·실제 키·사용자 설정을 읽지 않는다.
 
 ## 적용 전 기록
 

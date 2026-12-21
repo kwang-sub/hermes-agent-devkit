@@ -109,9 +109,9 @@ def make_linked_worktree(repo: Path, base: Path) -> Path:
     return linked
 
 
-def run_gradle(repo: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def run_gradle(repo: Path, env: dict[str, str], *options: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(HERMES_JAVA), "./gradlew", "test", "--tests", "*SmfpLog*"],
+        [str(HERMES_JAVA), "./gradlew", *options, "test", "--tests", "*SmfpLog*"],
         cwd=repo,
         env=env,
         text=True,
@@ -182,6 +182,29 @@ def test_cache_miss_downloads_and_runs_exact_distribution() -> None:
         assert managed.is_file(), managed
         assert_common_arguments(log.read_text(encoding="utf-8"), gradle_root)
         assert not (repo / ".gradle-home").exists()
+
+
+def test_project_cache_is_stable_per_workspace_and_respects_override() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        repo, env, log, _ = make_repo(base)
+        other = shutil.copytree(repo, base / "other" / repo.name)
+        root = base / "cache"
+        env["HERMES_GRADLE_PROJECT_CACHE_ROOT"] = str(root)
+
+        def cache_path(workspace: Path, *options: str) -> Path:
+            result = run_gradle(workspace, env, *options)
+            assert result.returncode == 0, result.stderr
+            args = log.read_text(encoding="utf-8").splitlines()
+            assert args.count("--project-cache-dir") == 1 and "test" in args, args
+            return Path(args[args.index("--project-cache-dir") + 1])
+
+        first = cache_path(repo)
+        assert first.is_dir() and first.parent == root
+        assert cache_path(repo) == first
+        assert cache_path(other) != first
+        custom = base / "custom-cache"
+        assert cache_path(repo, "--project-cache-dir", str(custom)) == custom
 
 
 def test_cache_hit_runs_without_source_archive() -> None:
@@ -273,6 +296,7 @@ def main() -> int:
         test_linked_worktree_uses_primary_toolchain_without_local_metadata,
         test_non_git_project_uses_nearest_hermes_toolchain,
         test_cache_miss_downloads_and_runs_exact_distribution,
+        test_project_cache_is_stable_per_workspace_and_respects_override,
         test_cache_hit_runs_without_source_archive,
         test_crlf_wrapper_properties_are_supported,
         test_checksum_mismatch_fails_closed,
