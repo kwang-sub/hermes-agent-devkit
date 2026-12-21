@@ -2,7 +2,14 @@
 
 `dev-docs-author`는 문서의 내용·문체·검토와 시안 선택 흐름을 담당한다. v0.2.0부터 신규·재디자인 PPT는 HTML 시안을 먼저 제시하고 선택 후 PPTX를 제작한다. 실제 파일 작업은 설치·검증된 `microsoft-office`, `pdf` 또는 지원 기능을 확인한 `tabella`를 사용한다. 설치된 스킬과 실행 도구를 확인한 뒤 해당 기능만 사용하며, `humanizer`는 선택 사항이다.
 
-## 블로그 작성과 단순 변환 (v0.4.0)
+## 블로그 작성과 단순 변환 (v0.5.0)
+
+티스토리 게시용 요청은 기본적으로 Book Club A+ 본문을 만든다. 스킨 HTML과 A+ 및 가운데 정렬 CSS가 이미 적용된 환경을 가정한다. 글쓰기 HTML 모드에는 생성한 본문만 넣는다. 스킨을 교체하거나 발행하지 않는다.
+
+- 자연스러운 존댓말로 현상과 원인, 필요한 조치를 짧은 문단으로 나눈다. 실습은 독자가 확인할 수 있게 안내한다. 의미가 이어지는 두 문장을 억지로 끊지 않는다.
+- [본문 예시](../custom-skills/docs/dev-docs-author/templates/bookclub-post.html)처럼 본문과 소제목은 가운데, 코드·표·목차·절차 목록은 왼쪽으로 표시된다. 번호 디자인과 가로폭, 접이식 목차는 공통 스킨이 처리한다. 다른 스킨이나 문체를 지정하면 사용자 요청을 따른다.
+- Pandoc은 선택 사항이다. 기본 경로가 실패하면 같은 승인 범위에서 설치된 markdown-it, Python의 markdown-it-py, 직접 HTML 작성 순으로 진행한다. 특정 도구를 필수로 요청한 경우에는 지정 도구만 사용한다.
+- [게시 전 검사](../custom-skills/docs/dev-docs-author/references/review-checklist.md)에 따라 최종 HTML에서 코드를 추출해 원고와 비교한다. 비교 성공과 코드 실행 성공을 구별한다.
 
 - `/dev-docs-author @file:docs/학습.md 코드도 문제가 없다면 티스토리 기재 가능한 HTML로 문서화해줘` — 코드 확인 후 독자의 질문을 중심으로 제목·도입·사례·결론을 구성한다. 원본은 유지하고 `학습-블로그.md`와 제목을 분리한 `학습-티스토리.html`을 제공한다.
 - `/dev-docs-author @file:docs/학습.md 원문 그대로 티스토리 HTML로 변환해줘` — 내용과 순서를 유지하고 형식만 변환한다.
@@ -27,6 +34,8 @@ hermes skills install --help
 hermes mcp list
 command -v pandoc
 command -v mmdc
+node -p "require.resolve('markdown-it')"
+python3 -c "import markdown_it; print(markdown_it.__version__)"
 ```
 
 | 목적 | 선택할 도구와 확인 수준 |
@@ -129,6 +138,7 @@ HTML·decisions JSON은 시안 검토용 중간 자료다. 새로운 자동 실�
 
 ```bash
 python3 custom-skills/docs/dev-docs-author/tests/test_document_policy.py
+python3 custom-skills/docs/dev-docs-author/tests/test_bookclub.py
 python3 custom-skills/docs/dev-docs-author/tests/test_html_preview_policy.py
 ```
 
