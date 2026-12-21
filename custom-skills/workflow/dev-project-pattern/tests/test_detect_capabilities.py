@@ -278,6 +278,35 @@ def test_fingerprint_changes_only_when_manifest_evidence_changes() -> None:
         assert fourth["fingerprint"] != third["fingerprint"]
 
 
+def test_detection_includes_evidence_and_tracks_lockfile_changes() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        write(repo / "ui/package.json", '{"dependencies":{"react":"19"}}')
+        first = MODULE.detect(repo)
+        evidence = MODULE.fingerprint(repo)
+        assert {key: first[key] for key in evidence} == evidence
+
+        lock = repo / "ui/yarn.lock"
+        write(lock, "react@19.0.0")
+        second = MODULE.fingerprint(repo)
+        assert "ui/yarn.lock" in second["inputs"]
+        assert second["fingerprint"] != first["fingerprint"]
+        write(lock, "react@19.1.0")
+        assert MODULE.fingerprint(repo)["fingerprint"] != second["fingerprint"]
+        lock.unlink()
+        assert MODULE.fingerprint(repo) == evidence
+
+
+def test_fingerprint_does_not_identify_workspace_or_project_rules() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        first, second = Path(tmp) / "first", Path(tmp) / "second"
+        for repo in (first, second):
+            write(repo / "build.gradle", 'plugins { id "java" }')
+        write(first / "AGENTS.md", "Use test")
+        write(second / "AGENTS.md", "Use check")
+        assert MODULE.fingerprint(first) == MODULE.fingerprint(second)
+
+
 if __name__ == "__main__":
     test_spring_only()
     test_kotlin_only()
@@ -294,4 +323,6 @@ if __name__ == "__main__":
     test_multiple_database_vendors_remain_candidates()
     test_monorepo_detection_is_manifest_bounded()
     test_fingerprint_changes_only_when_manifest_evidence_changes()
+    test_detection_includes_evidence_and_tracks_lockfile_changes()
+    test_fingerprint_does_not_identify_workspace_or_project_rules()
     print("[PASS] Stack capability detector tests")

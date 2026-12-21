@@ -150,6 +150,18 @@ Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용�
 
 질문과 선택지의 색상은 Hermes의 활성 스킨을 따른다. DevKit은 질문을 청록색으로, 추천 항목을 녹색으로 고정하지 않는다. 기본 승인 UI는 DevKit의 유지 기능이다. 승인 본문 렌더링은 호환되지 않으면 원본 파일을 보존하고 경고하며, 실제 승인 결과 판단은 변경하지 않는다.
 
+## 세션 내 분석 재사용과 스킬 측정
+
+같은 세션에서 프로젝트 루트·작업 트리·브랜치·모듈이 같고 근거가 유효하면 확인한 스킬 본문과 프로젝트 관례를 재사용한다. 변경된 설정과 관련 구현은 다시 확인한다. [재사용 기준](docs/session-approval.md#프로젝트-분석-재사용-확인)에 따라 승인·권한·현재 Git 상태와 테스트 결과는 별도로 확인한다.
+
+Windows PowerShell에서 다음 명령으로 실행 중인 DevKit의 프롬프트 크기와 최근 7일의 CLI 사용량을 수집한다. 기본 측정에는 모델 요청이 없다.
+
+```powershell
+.\tools\metrics\measure-devkit.ps1
+```
+
+결과는 DevKit 루트의 `metrics/`에 누적하며 Git과 Docker 빌드에서 제외한다. [측정값 해석과 주간 예약 방법](docs/devkit-metrics.md)을 참고한다.
+
 ## 검증
 
 CI는 `.github/workflows/verify.yml` 하나다. 스킬을 추가하거나 수정한 PR에서는 이름과 자동완성 표시 설정을 검증한다. 런타임 관련 변경이나 수동 실행에서는 Docker 이미지 빌드, 승인 UI, 실제 Hermes 자동완성·에이전트 스킬 조회, PowerShell 마운트·업데이트도 검증한다. 문서 문구·전체 회귀·일일 최신 Hermes 검사와 개별 기능별 CI는 실행하지 않는다. 보존된 테스트는 실제 관련 기능을 변경할 때 직접 실행한다. CI 통과를 사용자 Windows PC의 정상 업데이트나 실제 모델 응답 확인과 동일하게 보고하지 않는다.
