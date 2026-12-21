@@ -237,15 +237,24 @@ def configure_context7(config: dict) -> None:
         servers['context7'] = authenticated if os.getenv('CONTEXT7_API_KEY', '').strip() else anonymous
 
 
-def jetbrains_server(port: int) -> dict:
+JETBRAINS_DB_METADATA = (
+    'list_database_connections', 'list_database_schemas', 'list_schema_object_kinds',
+    'list_schema_objects', 'get_database_object_description',
+)
+
+
+def jetbrains_server(port: int, *, db_metadata: bool = False) -> dict:
+    tools = ['get_project_modules', 'get_project_dependencies', 'get_symbol_info',
+             'search_symbol', 'analyze_calls', 'get_file_problems']
+    if db_metadata:
+        tools.extend(JETBRAINS_DB_METADATA)
     return {
         'url': f'http://host.docker.internal:{port}/stream',
         # Docker routes to the Windows host. IntelliJ serves a loopback HTTP authority.
         'headers': {'Host': f'127.0.0.1:{port}'},
         'connect_timeout': 5, 'timeout': 30, 'lazy': True,
         'tools': {
-            'include': ['get_project_modules', 'get_project_dependencies',
-                        'get_symbol_info', 'search_symbol', 'analyze_calls', 'get_file_problems'],
+            'include': tools,
             'resources': False, 'prompts': False,
         },
     }
@@ -263,11 +272,12 @@ def configure_jetbrains(config: dict) -> None:
         match = re.fullmatch(r'http://host\.docker\.internal:([0-9]{1,5})/stream', str(current.get('url')))
         if not match:
             return
-        expected = jetbrains_server(int(match[1]))
-        # Upgrade the unmodified pre-Host entry from #225, keeping custom headers intact.
+        # Recognize both managed modes and the original six-tool entry from #225.
+        old_port = int(match[1])
+        expected = jetbrains_server(old_port)
         if 'headers' not in current:
             del expected['headers']
-        if current != expected:
+        if current != expected and current != jetbrains_server(old_port, db_metadata=True):
             return
         del servers['jetbrains']
 
@@ -277,7 +287,8 @@ def configure_jetbrains(config: dict) -> None:
     if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
         print('[WARN] JETBRAINS_MCP_PORT는 1~65535 사이의 숫자여야 합니다. 연동을 건너뜁니다.', file=sys.stderr)
         return
-    server = jetbrains_server(int(port))
+    db_metadata = os.getenv('JETBRAINS_MCP_DB_METADATA', '').strip().casefold() == 'true'
+    server = jetbrains_server(int(port), db_metadata=db_metadata)
     for name, existing in servers.items():
         if str(name).casefold() == 'jetbrains' or (
             isinstance(existing, dict) and str(existing.get('url', '')).rstrip('/') == server['url']

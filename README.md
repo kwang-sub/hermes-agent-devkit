@@ -144,7 +144,7 @@ gh auth login --hostname github.com --git-protocol https --web
 
 [Context7 기본 MCP와 Windows 경로 자동 변환](docs/runtime-integrations.md)은 컨테이너를 업데이트하고 새 세션에서 사용한다. 기본 작업 폴더에서는 `D:\workspace\demo`를 경로 인자로 지정하면 `/workspace/demo`가 적용된다. 셸 명령문 자체는 변환하지 않는다.
 
-[JetBrains MCP](docs/runtime-integrations.md#jetbrains-mcp)는 선택 사항이다. IntelliJ 내장 MCP 서버의 Streamable HTTP 포트를 `.env`의 `JETBRAINS_MCP_PORT`로 지정하면 프로젝트 구조와 코드 분석 도구만 등록한다.
+[JetBrains MCP](docs/runtime-integrations.md#jetbrains-mcp)는 선택 사항이다. IntelliJ 내장 MCP 서버의 Streamable HTTP 포트를 `.env`의 `JETBRAINS_MCP_PORT`로 지정하면 프로젝트 구조와 코드 분석 도구 6개를 등록한다. [데이터베이스 구조 조회](docs/runtime-integrations.md#데이터베이스-구조-조회)가 필요하면 `JETBRAINS_MCP_DB_METADATA=true`를 추가해 같은 서버에서 메타데이터 조회 도구 5개를 더 사용한다.
 
 Gateway, Kanban, Browser, Security, Dashboard는 Hermes 공식 구현을 사용한다. DevKit은 직접 개발을 위한 기존 작업 분배기 비활성화만 유지한다. DevKit 자동완성 필터는 마운트된 `custom-skills/<카테고리>/` 아래의 DevKit 스킬만 대상으로 한다. 공식 스킬과 다른 경로에 설치한 스킬은 Hermes의 기존 표시·호출 규칙을 따른다. 새 Hermes 버전에서 자동완성 필터를 적용할 수 없으면 이미지 빌드에 경고를 기록하고 Hermes 기본 목록을 사용한다. 기존 카드, 세션, 프로필, 알림 설정은 보존한다.
 
