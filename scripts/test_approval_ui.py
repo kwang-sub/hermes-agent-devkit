@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 import tempfile
 import unittest
+import devkit_approval_render as render
 import devkit_approval_ui as ui
 import patch_hermes_approval_ui as patcher
 
@@ -20,6 +21,29 @@ def entry():
 def reply(kind='choice', value='작업 진행 (Recommended)', outcome='submitted'):
     return {'answers':{'q0':value}, 'answer_meta':{'q0':{'kind':kind}},
             'outcome':outcome, 'devkit_approval':ui.PROTOCOL}
+
+
+class SessionPolicyTests(unittest.TestCase):
+    policy = (ROOT / 'custom-skills/workflow/dev-session-policy/SKILL.md').read_text(encoding='utf-8')
+
+    def test_autoload_size_and_approval_template(self):
+        self.assertLessEqual(len(self.policy.encode('utf-8')), 10_000)
+        brief, = re.findall(r'^```markdown\n(.*?)^```$', self.policy, re.M | re.S)
+        self.assertTrue(render.is_approval_brief(brief))
+
+    def test_policy_question_matches_native_approval_contract(self):
+        payload, = re.findall(r'^```json\n(.*?)^```$', self.policy, re.M | re.S)
+        question, = json.loads(payload)['questions']
+        self.assertTrue(ui.is_approval(question))
+        self.assertEqual(question['choices'], ui.CHOICES)
+        self.assertIs(question['multi_select'], False)
+        for field in ('outcome=submitted', 'status=answered', 'approval.action=proceed', 'approval.approved=true'):
+            self.assertIn(field, self.policy)
+        for kind, choice, action in (('choice', 0, 'proceed'), ('choice', 1, 'hold'), ('other', 0, 'requirements')):
+            answer = reply(kind, question['choices'][choice])
+            decision = ui.approval_result(dict(question, qid='q0'), answer, {'status':'answered'})
+            self.assertEqual(decision['action'], action)
+            self.assertEqual(decision['approved'], action == 'proceed')
 
 
 class ApprovalAdapterTests(unittest.TestCase):

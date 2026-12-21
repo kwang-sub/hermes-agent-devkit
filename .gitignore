@@ -23,3 +23,6 @@ Thumbs.db
 build/
 dist/
 *.egg-info/
+
+# Local measurement reports (keep tools/metrics under version control)
+/metrics/
