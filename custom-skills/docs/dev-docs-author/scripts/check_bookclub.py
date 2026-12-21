@@ -15,12 +15,29 @@ PARENTS = {"bc-note": None, "bc-grid": "bc-note", "bc-index": "bc-grid",
            "bc-text": "bc-grid", "toc": "bc-index"}
 
 
+# Keep framework names intact and allow Korean particles after an identifier.
+TERM = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:[.-][A-Za-z0-9_]+)*(?:\+\+|#)?")
+
+
+def shares_keyword(label, heading):
+    terms = set(TERM.findall(label.casefold()))
+    if terms:
+        return bool(terms.intersection(TERM.findall(heading.casefold())))
+    words = re.findall(r"[가-힣]{2,}", label)
+    return not words or any(word in heading for word in words)
+
+
 class Article(HTMLParser):
     def __init__(self):
         super().__init__()
         self.stack = []
         self.warnings = []
-        self.labels = set()
+        self.labels = []
+        self.titles = []
+        # Keep punctuation in code and link labels out of sentence counts.
+        self.prose = []
+        self.paragraphs = 0
+        self.long_count = 0
         self.capture = None
         self.last_callout = False
         self.ending = None
@@ -77,11 +94,16 @@ class Article(HTMLParser):
             if tag != "p":
                 self.ending = None
             else:
+                self.prose = []
                 self.capture = (tag, self.getpos()[0], [])
+        if self.capture and self.capture[0] == "p" and tag in {"a", "code", "br"}:
+            if not any(t in {"a", "code"} for t, _ in self.stack):
+                self.prose.append({"a": "\uFFFC", "code": "X", "br": " "}[tag])
         if tag == "h2":
             if "bc-text" not in scope:
                 raise ValueError("Heading outside bc-text")
             self.headings.append(props.get("id"))
+            self.capture = (tag, self.getpos()[0], [])
         if tag == "a" and "toc" in scope:
             self.capture = (tag, self.getpos()[0], [])
             self.targets.append(props.get("href"))
@@ -110,6 +132,11 @@ class Article(HTMLParser):
         tag, line, chunks = self.capture
         self.capture = None
         text = " ".join("".join(chunks).split())
+        if tag == "h2":
+            if not text:
+                raise ValueError("Missing heading title")
+            self.titles.append((text, line))
+            return
         if tag == "a":
             if not text:
                 raise ValueError("Missing TOC label")
@@ -117,9 +144,18 @@ class Article(HTMLParser):
                 self.warn("목차 14자 초과", line)
             if text in self.labels:
                 self.warn("목차 중복", line)
-            self.labels.add(text)
+            self.labels.append(text)
             return
+        self.paragraphs += 1
+        prose = "".join(self.prose).strip()
+        # A standalone citation can also interrupt a paragraph. A Korean
+        # particle directly following the link keeps it in the sentence.
+        if re.search(r"[.!?。]\s*\uFFFC(?=\s|$|[·,|/]\s*\uFFFC)", prose):
+            self.warn("문장 뒤 참고 링크를 bc-reference로 분리", line)
+        if len(re.findall(r"[.!?。]+(?=\s|$)", prose)) >= 3:
+            self.warn("한 문단에 세 문장 이상", line)
         if len(text) > 120:
+            self.long_count += 1
             self.warn("문단 120자 초과", line)
         match = re.search(r"(합니다|입니다|습니다|니다|네요|죠|이다|한다)[.!?。]?$", text)
         ending = match.group(1) if match else None
@@ -131,6 +167,8 @@ class Article(HTMLParser):
     def handle_data(self, data):
         if self.capture and self.number is None:
             self.capture[2].append(data)
+            if self.capture[0] == "p" and not any(t in {"a", "code"} for t, _ in self.stack):
+                self.prose.append(data)
         if self.block is not None:
             self.block.append(data)
         if self.number is not None:
@@ -172,6 +210,11 @@ def extract(fragment, warnings=None):
         raise ValueError("Expected one code block per pre")
     if any(group != numbers for group in parser.numbers.values()):
         raise ValueError("Check TOC and heading numbers")
+    if parser.long_count * 10 > parser.paragraphs:
+        parser.warnings.append(f"120자 초과 문단 비율 10% 초과 ({parser.long_count}/{parser.paragraphs})")
+    for label, (heading, line) in zip(parser.labels, parser.titles):
+        if not shares_keyword(label, heading):
+            parser.warn(f"목차 '{label}'와 소제목의 공통 핵심어 확인", line)
     if warnings is not None:
         warnings.extend(parser.warnings)
     return parser.blocks
@@ -181,6 +224,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("html", type=Path)
     cli.add_argument("--expected", type=Path, help="JSON string array of reviewed code blocks")
+    cli.add_argument("--review", action="store_true", help="Return 1 for editorial review warnings")
     args = cli.parse_args()
     try:
         warnings = []
@@ -192,6 +236,8 @@ def main():
     except (ValueError, OSError) as error:
         cli.error(str(error))
     print(json.dumps(blocks, ensure_ascii=False))
+    if args.review and warnings:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

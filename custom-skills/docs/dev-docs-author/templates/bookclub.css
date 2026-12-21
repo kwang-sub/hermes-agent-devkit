@@ -13,6 +13,29 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+/* Book Club의 문단 여백 초기화보다 우선한다. 표, 인용, 코드, 목차는 제외한다. */
+#article-view .bc-note .bc-text > p {
+  margin: 0.85em auto !important;
+  max-width: 42em;
+  line-height: 1.85;
+}
+#article-view .bc-note .bc-text > p.bc-break { margin-top: 1.8em !important; }
+#article-view .bc-note .bc-text > .bc-reference {
+  display: block;
+  margin: 14px auto 26px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #52647a;
+  overflow-wrap: anywhere;
+}
+#article-view .bc-note .bc-reference span { margin-right: 8px; font-weight: 600; }
+#article-view .bc-note .bc-reference a {
+  color: #076f64;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #article-view .bc-note .bc-keypoint strong { color: #00695e; font-size: 1.125em; }
 #article-view .bc-note .bc-callout {
   margin: 26px auto;
