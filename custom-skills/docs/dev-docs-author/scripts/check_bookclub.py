@@ -1,13 +1,15 @@
 """Check a Book Club body fragment and extract code as data. Never execute it."""
 import argparse
 import json
+import re
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 
 
 TAGS = set("div span h2 h3 h4 p a b i strong em del u s pre code kbd blockquote "
-           "ol ul li table caption thead tbody tfoot tr th td br hr img sup sub".split())
+           "details summary ol ul li table caption thead tbody tfoot tr th td br hr img sup sub".split())
 ATTRS = set("id class title alt src href type start colspan rowspan scope width height".split())
 PARENTS = {"bc-note": None, "bc-grid": "bc-note", "bc-index": "bc-grid",
            "bc-text": "bc-grid", "toc": "bc-index"}
@@ -17,6 +19,13 @@ class Article(HTMLParser):
     def __init__(self):
         super().__init__()
         self.stack = []
+        self.warnings = []
+        self.labels = set()
+        self.capture = None
+        self.last_callout = False
+        self.ending = None
+        self.repeat = 0
+        self.summary_seen = None
         self.parts = set()
         self.ids = set()
         self.targets = []
@@ -50,11 +59,31 @@ class Article(HTMLParser):
             if part in self.parts or misplaced:
                 raise ValueError(f"Misplaced or repeated {part}")
             self.parts.add(part)
+        if tag == "details":
+            if "bc-text" not in scope or self.summary_seen is not None:
+                raise ValueError("Expected details directly inside bc-text")
+            self.summary_seen = False
+        if tag == "summary":
+            if parent != "details" or self.summary_seen is not False:
+                raise ValueError("Unexpected summary")
+            self.summary_seen = True
+        elif parent == "details" and not self.summary_seen:
+            raise ValueError("Expected summary first")
+        if "bc-text" in scope:
+            callout = "bc-callout" in classes
+            if callout and self.last_callout:
+                self.warn("연속 강조 영역")
+            self.last_callout = callout
+            if tag != "p":
+                self.ending = None
+            else:
+                self.capture = (tag, self.getpos()[0], [])
         if tag == "h2":
             if "bc-text" not in scope:
                 raise ValueError("Heading outside bc-text")
             self.headings.append(props.get("id"))
         if tag == "a" and "toc" in scope:
+            self.capture = (tag, self.getpos()[0], [])
             self.targets.append(props.get("href"))
         if (parent == "h2" and tag == "span") or (parent == "a" and tag == "b" and self.in_toc()):
             self.number = []
@@ -74,7 +103,34 @@ class Article(HTMLParser):
     def in_toc(self):
         return any("toc" in classes for _, classes in self.stack)
 
+    def warn(self, message, line=None):
+        self.warnings.append(f"{line or self.getpos()[0]}행: {message}")
+
+    def review_text(self):
+        tag, line, chunks = self.capture
+        self.capture = None
+        text = " ".join("".join(chunks).split())
+        if tag == "a":
+            if not text:
+                raise ValueError("Missing TOC label")
+            if len(text) > 14:
+                self.warn("목차 14자 초과", line)
+            if text in self.labels:
+                self.warn("목차 중복", line)
+            self.labels.add(text)
+            return
+        if len(text) > 120:
+            self.warn("문단 120자 초과", line)
+        match = re.search(r"(합니다|입니다|습니다|니다|네요|죠|이다|한다)[.!?。]?$", text)
+        ending = match.group(1) if match else None
+        self.repeat = self.repeat + 1 if ending and ending == self.ending else 1
+        self.ending = ending
+        if self.repeat == 3:
+            self.warn("세 문단의 종결어미 반복", line)
+
     def handle_data(self, data):
+        if self.capture and self.number is None:
+            self.capture[2].append(data)
         if self.block is not None:
             self.block.append(data)
         if self.number is not None:
@@ -85,6 +141,12 @@ class Article(HTMLParser):
     def handle_endtag(self, tag):
         if not self.stack or self.stack.pop()[0] != tag:
             raise ValueError(f"Unbalanced {tag}")
+        if tag == "details":
+            if not self.summary_seen:
+                raise ValueError("Missing summary")
+            self.summary_seen = None
+        if self.capture and tag == self.capture[0]:
+            self.review_text()
         if tag == "code" and self.block is not None:
             self.blocks.append("".join(self.block))
             self.block = None
@@ -96,7 +158,7 @@ class Article(HTMLParser):
         raise ValueError("Expected fragment, not a document")
 
 
-def extract(fragment):
+def extract(fragment, warnings=None):
     parser = Article()
     parser.feed(fragment)
     parser.close()
@@ -110,6 +172,8 @@ def extract(fragment):
         raise ValueError("Expected one code block per pre")
     if any(group != numbers for group in parser.numbers.values()):
         raise ValueError("Check TOC and heading numbers")
+    if warnings is not None:
+        warnings.extend(parser.warnings)
     return parser.blocks
 
 
@@ -119,7 +183,10 @@ def main():
     cli.add_argument("--expected", type=Path, help="JSON string array of reviewed code blocks")
     args = cli.parse_args()
     try:
-        blocks = extract(args.html.read_text(encoding="utf-8"))
+        warnings = []
+        blocks = extract(args.html.read_text(encoding="utf-8"), warnings)
+        for warning in warnings:
+            print(f"경고 {warning}", file=sys.stderr)
         if args.expected and json.loads(args.expected.read_text(encoding="utf-8")) != blocks:
             raise ValueError("Published code differs from reviewed blocks")
     except (ValueError, OSError) as error:
