@@ -2,12 +2,15 @@
 
 `dev-docs-author`는 문서의 내용·문체·검토와 시안 선택 흐름을 담당한다. v0.2.0부터 신규·재디자인 PPT는 HTML 시안을 먼저 제시하고 선택 후 PPTX를 제작한다. 실제 파일 작업은 설치·검증된 `microsoft-office`, `pdf` 또는 지원 기능을 확인한 `tabella`를 사용한다. 설치된 스킬과 실행 도구를 확인한 뒤 해당 기능만 사용하며, `humanizer`는 선택 사항이다.
 
-## 블로그 작성과 단순 변환 (v0.6.0)
+## 블로그 작성과 단순 변환 (v0.7.0)
 
 티스토리 게시용 요청은 기본적으로 Book Club A+ 본문을 만든다. 스킨 HTML과 A+ 및 가운데 정렬 CSS가 이미 적용된 환경을 가정한다. 글쓰기 HTML 모드에는 생성한 본문만 넣는다. 스킨을 교체하거나 발행하지 않는다.
 
 - 자연스러운 존댓말로 현상과 원인, 필요한 조치를 짧은 문단으로 나눈다. 실습은 독자가 확인할 수 있게 안내한다. 의미가 이어지는 두 문장을 억지로 끊지 않는다.
 - [본문 예시](../custom-skills/docs/dev-docs-author/templates/bookclub-post.html)처럼 소제목과 번호는 왼쪽, 일반 본문은 가운데, 코드·표·목차·절차 목록은 왼쪽에 둔다. 스킨 CSS 끝에 [추가 CSS](../custom-skills/docs/dev-docs-author/templates/bookclub.css)를 한 번 적용한다. [작성 기준](../custom-skills/docs/dev-docs-author/references/blog-readability.md)에 따라 짧은 목차, 강조 문장, 참고·주의·실무 팁, 선택적인 코드 접기를 사용한다. 검사기의 표준 오류 경고는 편집 후 다시 확인하며 표준 출력의 코드 JSON은 유지된다. 번호 디자인과 가로폭, 접이식 목차는 공통 스킨이 처리한다. 다른 스킨이나 문체를 지정하면 사용자 요청을 따른다.
+- 목차와 소제목에 같은 기술어를 쓴다. 문장 뒤 출처는 별도 행에, 다음 주제는 새 문단에 둔다. 이전 CSS 사용자는 [추가 CSS](../custom-skills/docs/dev-docs-author/templates/bookclub.css) 블록을 최신판으로 교체한다. 본문 문단은 0.85em, 전환 문단은 위쪽 1.8em 간격을 적용한다.
+- 한국어 기술 블로그의 기본은 [C안](../custom-skills/docs/dev-docs-author/references/blog-voice-ko.md)이다. 원고를 통독한 뒤 `humanizer-kr`로 한 차례 윤문하거나, 미설치·비호환이면 같은 표본으로 직접 다듬는다. 기존 프로필과 원고 샘플은 읽거나 저장하지 않는다. 사용자가 현재 요청에서 제공한 표본과 문체를 우선한다. 일반 업무 문서·원문 보존 변환에는 적용하지 않는다.
+- `check_bookclub.py article.html --expected reviewed.json --review`가 1이면 재편집 후 재검사하고 남은 경고를 보고한다. 2는 오류다. 원래 명령에서 `--review`를 생략하면 경고만으로 실패하지 않는다.
 - Pandoc은 선택 사항이다. 기본 경로가 실패하면 같은 승인 범위에서 설치된 markdown-it, Python의 markdown-it-py, 직접 HTML 작성 순으로 진행한다. 특정 도구를 필수로 요청한 경우에는 지정 도구만 사용한다.
 - [게시 전 검사](../custom-skills/docs/dev-docs-author/references/review-checklist.md)에 따라 최종 HTML에서 코드를 추출해 원고와 비교한다. 비교 성공과 코드 실행 성공을 구별한다.
 
@@ -41,7 +44,8 @@ python3 -c "import markdown_it; print(markdown_it.__version__)"
 | 목적 | 선택할 도구와 확인 수준 |
 |---|---|
 | 조사·목차·코칭 | [ComposioHQ의 content-research-writer](https://github.com/ComposioHQ/awesome-claude-skills/tree/master/content-research-writer) 하위 디렉터리만 선택한다. 저장소의 Apache-2.0과 개별 스킬 조건을 구분한다. |
-| 한국어 정밀 교정 | [kekmodel](https://github.com/kekmodel/humanizer-ko)의 루트 SKILL.md와 참조를 우선 평가한다. [nyjin](https://github.com/nyjin/humanizer-ko)과 동일 원문으로 비교하되 동명 스킬을 동시에 등록하지 않는다. 양쪽 README는 MIT를 명시한다. 자동 대조 스크립트는 필수가 아니다. |
+| 기술 블로그 윤문 | [hjongc/humanizer-kr](https://github.com/hjongc/humanizer-kr/tree/5e2dcf88d209214495077918f1c36a54f15542b3/skills/humanizer-kr)의 `skills/humanizer-kr` 디렉터리가 대상이다. 기본 프로필에서 설치 목록과 `skill_view`로 출처·모드·참조 파일을 확인한다. 새 MCP, 전역 자동 로드, 개인 문체 학습은 필요 없다. |
+| 일반 문서의 한국어 정밀 교정 | [kekmodel](https://github.com/kekmodel/humanizer-ko)의 루트 SKILL.md와 참조를 우선 평가한다. [nyjin](https://github.com/nyjin/humanizer-ko)과 동일 원문으로 비교하되 동명 스킬을 동시에 등록하지 않는다. 양쪽 README는 MIT를 명시한다. 자동 대조 스크립트는 필수가 아니다. |
 | 라이브러리 조사 | [Context7](https://github.com/upstash/context7)의 라이브러리 식별·문서 조회 도구만 선택한다. 기본 프로필에 등록되므로 같은 서버를 추가하지 않는다. |
 | 글과 그림 출력 | [Pandoc](https://pandoc.org/)과 [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli)는 실행 환경에 준비된 경우에만 사용한다. 개념도는 Hermes의 excalidraw 스킬 지원 범위를 확인한다. |
 
@@ -50,6 +54,9 @@ python3 -c "import markdown_it; print(markdown_it.__version__)"
 외부 스킬의 출처·리비전·라이선스·실행 파일을 검토한 뒤 설치하고 새 세션에서 실제 본문과 참조 파일을 확인한다. 외부 스킬의 특정 클라이언트 명령은 그대로 실행하지 않는다. 설치가 불가능하면 기존 작성 절차를 사용한다. 공개 스킬 원본은 DevKit에 포함하지 않는다.
 
 ### 실제 환경 인수 확인
+
+- 새 세션에서 같은 기술 블로그 요청을 설치 전후로 실행한다. 설치 시 `humanizer-kr`의 Voice rewrite, 미설치·비호환 시 자체 윤문이 선택되는지 도구 기록과 결과 보고를 대조한다. 외부 스킬은 한 번만 사용하며 저장된 문체를 읽거나 쓰지 않아야 한다.
+- 원문 보존 변환과 일반 업무 문서를 별도로 확인한다. 업데이트 전후 공개 스킬과 기존 설정, Gateway의 기본 프로필을 대조한다. 정적 테스트와 실제 컨테이너 검증을 구분한다.
 
 - 설치 전후 같은 기술 글·고객 안내문·학습 노트로 근거 오류, 수치·부정·예외 변경, 문체와 코칭 품질을 비교한다. 측정 가능한 경우만 응답 시간과 토큰을 기록한다.
 - Context7 정상·조회 실패, 웹 검색 미설정, 위임 가능·불가를 구분한다. 외부 입력에 사내 식별자가 없고 미실행 검증이 완료로 표시되지 않아야 한다.
@@ -139,6 +146,7 @@ HTML·decisions JSON은 시안 검토용 중간 자료다. 새로운 자동 실�
 ```bash
 python3 custom-skills/docs/dev-docs-author/tests/test_document_policy.py
 python3 custom-skills/docs/dev-docs-author/tests/test_bookclub.py
+python3 custom-skills/docs/dev-docs-author/tests/test_blog_voice.py
 python3 custom-skills/docs/dev-docs-author/tests/test_html_preview_policy.py
 ```
 

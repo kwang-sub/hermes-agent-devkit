@@ -1,5 +1,6 @@
 """Exercise the published fragment contract without executing article content."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -14,6 +15,75 @@ BODY = (ROOT / "templates/bookclub-post.html").read_text(encoding="utf-8")
 
 
 class BookClubTests(unittest.TestCase):
+    def review(self, body):
+        warnings = []
+        extract(body, warnings)
+        return " ".join(warnings)
+
+    def test_reference_is_separate_but_sentence_links_are_allowed(self):
+        link = '<a href="https://react.dev/">React의 목록과 key</a>'
+        sentence = '링크에는 <code>props.topic.id</code>를 씁니다.'
+        next_topic = '<p class="bc-break">타입에 <code>title: string</code>을 씁니다.</p>'
+        def insert(html):
+            return self.review(BODY.replace('<p>', html + next_topic + '<p>', 1))
+        self.assertIn('bc-reference', insert(f'<p>{sentence} <strong>{link}</strong></p>'))
+        self.assertNotIn('bc-reference', insert(f'<p>{sentence}</p><div class="bc-reference">{link}</div>'))
+        self.assertNotIn('bc-reference', insert(f'<p>설명은 {link}에서 확인하세요.</p>'))
+        self.assertNotIn('bc-reference', insert(f'<p>{sentence} {link}에서 확인하세요.</p>'))
+        self.assertIn('bc-reference', insert(f'<p>{sentence} {link} · {link}</p>'))
+
+    def test_reference_between_topics_is_flagged_even_on_one_line(self):
+        combined = ('<p>링크에는 <code>props.topic.id</code>를 씁니다. '
+                    '<strong><a href="https://react.dev/">React의 목록과 key</a>&nbsp;</strong>'
+                    '타입에 <code>title: string</code>을 지정합니다.</p>')
+        self.assertIn("bc-reference", self.review(BODY.replace("<p>", combined + "<p>", 1)))
+
+    def test_heading_uses_technical_keyword(self):
+        def check(label, title):
+            return self.review(BODY.replace("입력값 확인", label).replace("입력값은 어디에서 확인할까요?", title))
+        self.assertIn("공통 핵심어", check("링크와 props", "링크는 어떻게 만들까요?"))
+        self.assertIn("공통 핵심어", check("props", "myprops로 이동"))
+        self.assertIn("공통 핵심어", check("환경 변수", "주소를 바꾸는 방법"))
+        for label, title in [("링크와 props", "<code>props</code>로 주소 만들기"),
+                             ("Next.js", "Next.js의 라우팅"), ("환경 변수", "환경 변수를 읽는 곳")]:
+            self.assertNotIn("공통 핵심어", check(label, title))
+
+    def test_sentence_count_excludes_code_and_versions(self):
+        def insert(text):
+            return self.review(BODY.replace('<p>', f'<p>{text}</p><p>', 1))
+        self.assertIn("세 문장", insert("첫 문장. 두 번째? 세 번째!"))
+        self.assertNotIn("세 문장", insert("Next.js 16.4.6을 씁니다. <code>x. y. z.</code>를 봅니다."))
+
+    def test_long_paragraph_ratio_is_strictly_over_ten_percent(self):
+        def check(count):
+            sample = re.sub(r'<p[^>]*>.*?</p>', '', BODY)
+            paragraphs = '<p>' + '글'*121 + '</p>' + '<p>본문</p>'*(count-1)
+            return self.review(sample.replace('<h2', paragraphs+'<h2', 1))
+        self.assertNotIn("비율", check(10))
+        self.assertIn("1/9", check(9))
+
+    def test_review_exit_codes_and_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            article = Path(tmp) / "post.html"
+            for content, status in [(BODY, 0), (BODY.replace('입력값 확인', 'props'), 1),
+                                    (BODY + '<script></script>', 2)]:
+                article.write_text(content, encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "scripts/check_bookclub.py"), str(article), "--review"],
+                    capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, status, result.stderr)
+                if status != 2:
+                    self.assertEqual(json.loads(result.stdout), extract(content))
+
+    def test_flow_guidance_and_spacing(self):
+        css = (ROOT / "templates/bookclub.css").read_text(encoding="utf-8")
+        for rule in ('> p.bc-break', '0.85em auto !important', '1.8em !important', '.bc-reference'):
+            self.assertIn(rule, css)
+        self.assertIn('class="bc-reference"', BODY)
+        guide = (ROOT / "references/review-checklist.md").read_text(encoding="utf-8")
+        self.assertIn('--review', guide)
+        self.assertIn('재검사', guide)
+
     def test_warnings_leave_json_and_exit_status_intact(self):
         with tempfile.TemporaryDirectory() as tmp:
             article = Path(tmp) / "post.html"
