@@ -79,24 +79,29 @@ docker exec -it --user hermes --workdir /workspace/hermes-agent-devkit hermes-de
 
 ## 업데이트
 
-업데이트 전에 진행 중인 CLI·빌드 작업을 마무리한다. 컨테이너가 재생성된다.
+먼저 `-CheckOnly`로 교체 가능성을 확인한다. 기존 이미지에 빌드 기록이 없으면 최초 업데이트에서 한 번 빌드하고 컨테이너가 교체될 수 있다. 교체 가능성이 있을 때는 실행 중인 CLI와 빌드 작업을 먼저 마무리한다.
 
 ```powershell
+.\update-devkit.ps1 -CheckOnly
 .\update-devkit.ps1
-# 승인된 개발 브랜치 검증:
-# .\update-devkit.ps1 -Branch <현재-브랜치> -NoPull
+# 로컬 브랜치만 확인하거나 적용할 때
+.\update-devkit.ps1 -Branch <현재-브랜치> -NoPull -CheckOnly
+# 최신 공식 기본 이미지 확인 및 캐시 없이 재빌드, 강제 교체
+.\update-devkit.ps1 -ForceRebuild
 ```
 
-```text
-Git fast-forward (로컬 수정 보존)
-→ 기존 마운트 확인 및 보존 override
-→ Docker 이미지 빌드(`--pull`)
-→ 기존 설정 읽기 전용 확인 (1회)
-→ docker compose up --wait (기동 확인)
-→ 마운트 동일성 확인
-```
+| 변경 내용 | 기본 실행 결과 |
+|---|---|
+| 변경 없음, 일반 문서, 마운트한 스킬 문서 또는 공통 정책만 변경 | 빌드 생략, 기존 컨테이너와 실행 중인 CLI 유지 |
+| 동일한 설정으로 중지된 컨테이너 | 기존 컨테이너 시작 |
+| 실제 적용되는 환경변수나 서비스 설정 변경 | 이미지가 같으면 빌드 생략, Compose가 변경을 반영할 때 교체 |
+| 이미지 입력 변경, 태그 누락 또는 이미지 불일치 | `build --pull` 후 이미지나 설정이 바뀌면 교체 |
 
-빌드나 기존 설정 확인이 실패하면 실행 중인 컨테이너를 교체하지 않는다. 새 이미지가 준비되기 전에는 컨테이너를 정지하지 않는다. `-ForceRebuild`는 이미지 빌드 캐시를 사용하지 않는다. 기존 `-SkipVerify` 등 호환 인수로 데이터 보호를 생략할 수 없다. GitHub 인증, JDK/pnpm 버전 검사, 기능별 검증은 업데이트에서 실행하지 않는다.
+스킬 파일은 마운트를 통해 반영된다. 목록이나 세션 시작 정책을 다시 읽으려면 새 CLI 세션을 연다. 이미지에 복사하는 `custom-skills/_lib/process_execution.py`는 빌드 대상이다. 이미지 입력은 Git 트리와 Compose 빌드 설정을 기준으로 비교한다. 소스 변경이 없어도 공식 Hermes 이미지의 최신 버전을 받으려면 `-ForceRebuild`를 사용한다.
+
+`-CheckOnly`는 원격 추적 정보를 갱신하고 예상 동작만 출력한다. 작업 트리 병합, 빌드, 컨테이너 변경 및 마운트 이력 기록을 생략한다. 원격에서 업데이트 절차나 Compose 정의가 변경되면 적용 시 재판정이 필요하다고 안내한다. `-NoPull`과 함께 쓰면 원격 조회도 생략한다.
+
+빌드나 교체 전 읽기 전용 설정 확인에 실패하면 기존 컨테이너를 교체하지 않는다. 기존 `-SkipVerify` 등 호환 인수로 데이터 보호를 생략할 수 없다. GitHub 인증, JDK/pnpm 버전 검사, 기능별 검증은 업데이트에서 실행하지 않는다.
 
 `/opt/data`의 named volume/host bind, Windows Workspace/Temp, 외부 읽기 전용 마운트 및 사용자 마운트는 기존 식별자와 권한을 보존한다. 알 수 없는 마운트 유형, 중복 대상 또는 실제 Workspace 불일치는 자동 변경하지 않는다.
 
@@ -104,7 +109,7 @@ Git fast-forward (로컬 수정 보존)
 
 ### 마운트 진단 이력
 
-업데이터는 `%LOCALAPPDATA%\HermesAgentDevKit\update-history\<UTC 시각>-<GUID>\`에 실행별 `before.json`과 `after.json`을 기록하고 실제 저장 경로를 출력한다. `before.json`은 빌드 전에, `after.json`은 재생성 후 컨테이너를 조회했을 때 기록한다. 빌드나 사전 검사에서 중단되면 `before.json`만 남을 수 있다. 성공·실패 후에도 이력을 자동 삭제하거나 다음 실행으로 덮어쓰지 않는다.
+업데이터는 `%LOCALAPPDATA%\HermesAgentDevKit\update-history\<UTC 시각>-<GUID>\`에 실행별 `before.json`과 `after.json`을 기록하고 실제 저장 경로를 출력한다. `before.json`은 적용 전에, `after.json`은 Compose 기동 확인 후 컨테이너를 조회했을 때 기록한다. 빌드나 사전 검사에서 중단되면 `before.json`만 남을 수 있다. 성공·실패 후에도 이력을 자동 삭제하거나 다음 실행으로 덮어쓰지 않는다.
 
 기록에는 마운트 필드, 기존 비교 함수의 서명, 컨테이너·이미지 ID와 UTC 시각만 포함한다. `after.json`의 `comparison`에는 대소문자를 구분한 일치 여부와 `before_only` / `after_only` 차이가 들어가며 불일치 행은 콘솔에도 표시한다. 전체 inspect, 환경변수, 인증 값, Compose 설정은 저장하지 않는다. 마운트의 호스트 경로는 포함되므로 이력은 필요한 범위에서 공유한다.
 

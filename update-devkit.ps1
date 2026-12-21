@@ -8,6 +8,7 @@ param(
     [string]$Remote = "origin",
     [string]$Container = "hermes-dev",
     [switch]$NoPull,
+    [switch]$CheckOnly,
     [switch]$ForceRebuild,
     # Old callers may pass these flags; none bypasses mount protection.
     [switch]$NoRepair,
@@ -168,6 +169,28 @@ function Resolve-LocalImageId {
     return $Digest
 }
 
+function Get-BuildKey {
+    param([string]$Revision, [object]$Build)
+    # Compare against the deployed image, not the last pull (also covers -NoPull and retries).
+    # Include the only mounted skill helper copied into the image. Keep in sync with Dockerfile.
+    $Paths = @('Dockerfile','.dockerignore','docker','plugins','scripts','custom-skills/_lib/process_execution.py')
+    $Tree = @(Invoke-NativeCapture -FilePath git -Arguments (@('ls-tree','-r',$Revision,'--') + $Paths) |
+        Where-Object { $_ -cnotmatch '\tscripts/(test_[^/]+\.py|[^/]+\.ps1)$' })
+    if (-not $Tree.Count) { throw 'No tracked Docker inputs found' }
+    $Inputs = ($Tree -join "`n") + "`n" + ($Build | ConvertTo-Json -Depth 30 -Compress)
+    $Hasher = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($Hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($Inputs))).Replace('-','').ToLowerInvariant() }
+    finally { $Hasher.Dispose() }
+}
+
+function Get-ContainerLabel {
+    param([object]$Inspect, [string]$Key)
+    if ($null -eq $Inspect -or $null -eq $Inspect.Config.Labels) { return '' }
+    $Property = $Inspect.Config.Labels.PSObject.Properties[$Key]
+    if ($null -ne $Property) { return [string]$Property.Value }
+    return ''
+}
+
 function Assert-PostUpdate {
     param([object[]]$BeforeMounts, [string]$Name, [string]$MountEvidenceDirectory)
     $After = Read-ContainerInspect -Name $Name
@@ -202,17 +225,29 @@ try {
     $Current=Get-CapturedText -Output (Invoke-NativeCapture -FilePath "git" -Arguments @("branch","--show-current"))
     if ($Current -cne $Branch) { throw "Expected branch $Branch; current=$Current" }
     $BeforeSha=Get-CapturedText -Output (Invoke-NativeCapture -FilePath "git" -Arguments @("rev-parse","HEAD"))
+    $AfterSha=$BeforeSha
     if (-not $NoPull) {
         Invoke-Native -FilePath "git" -Arguments @("fetch", "--prune", $Remote)
         $RemoteRef="$Remote/$Branch"
         $Counts=(Get-CapturedText -Output (Invoke-NativeCapture -FilePath "git" -Arguments @("rev-list","--left-right","--count","HEAD...$RemoteRef"))) -split '\s+'
         if ($Counts.Count -ne 2 -or [int]$Counts[0] -gt 0) { throw "Local commits/divergence detected; refusing merge or rebase" }
-        Invoke-Native -FilePath "git" -Arguments @("merge", "--ff-only", $RemoteRef)
+        if ($CheckOnly) {
+            $AfterSha=Get-CapturedText -Output (Invoke-NativeCapture -FilePath git -Arguments @("rev-parse",$RemoteRef))
+        } else {
+            Invoke-Native -FilePath "git" -Arguments @("merge", "--ff-only", $RemoteRef)
+            $AfterSha=Get-CapturedText -Output (Invoke-NativeCapture -FilePath git -Arguments @("rev-parse","HEAD"))
+        }
     }
-    $AfterSha=Get-CapturedText -Output (Invoke-NativeCapture -FilePath "git" -Arguments @("rev-parse","HEAD"))
     $ChangedFiles=@()
     if ($BeforeSha -ne $AfterSha) {
         $ChangedFiles=@(Invoke-NativeCapture -FilePath "git" -Arguments @("diff","--name-only",$BeforeSha,$AfterSha))
+    }
+    if ($CheckOnly) {
+        Write-Host "[CHECK] $BeforeSha -> $AfterSha ($($ChangedFiles.Count) changed paths)"
+        if ($ChangedFiles -contains 'compose.yml' -or $ChangedFiles -contains 'update-devkit.ps1' -or $ChangedFiles -contains 'scripts/devkit-mounts.ps1') {
+            Write-Host "[CHECK] Re-evaluate after pull: updater or Compose definition changed; recreation possible."
+            return
+        }
     }
     if (-not $NoPull -and $ChangedFiles -contains "update-devkit.ps1") {
         Restart-UpdatedUpdater -ScriptPath $MyInvocation.MyCommand.Path -BranchName $Branch -RemoteName $Remote -ContainerName $Container -ForceRebuildRequested:$ForceRebuild
@@ -231,30 +266,65 @@ try {
     $ImageName=[string]$Model.services.hermes.image
     if ([string]::IsNullOrWhiteSpace($ImageName)) { throw "Compose Hermes image name is missing" }
     $BeforeMounts=@()
-    $MountEvidenceDirectory=New-MountEvidenceDirectory
-    Write-MountEvidence -Directory $MountEvidenceDirectory -Phase before -Inspect $Existing -ContainerName $Container
+    $Key=Get-BuildKey -Revision $AfterSha -Build $Model.services.hermes.build
+    $KeyLabel='io.hermes-devkit.build-inputs'
+    $Override=@{services=@{hermes=@{}}}
     if ($null -ne $Existing) {
         $BeforeMounts=@($Existing.Mounts)
         $Override=New-PreservedMountOverride -Mounts $BeforeMounts -Workspace ([string]$Existing.Config.WorkingDir) -ComposeModel $Model
-        $OverrideFile=[IO.Path]::GetTempFileName()
-        [IO.File]::WriteAllText($OverrideFile,($Override | ConvertTo-Json -Depth 30),(New-Object Text.UTF8Encoding($false)))
-        $ComposeArgs+=@("-f",$OverrideFile)
     }
-    Write-Host "[RUN] Build latest Hermes; existing runtime remains until success"
-    $BuildArgs = $ComposeArgs + @("build","--pull")
-    if ($ForceRebuild) { $BuildArgs += "--no-cache" }
-    Invoke-Native -FilePath "docker" -Arguments $BuildArgs
-    $BuiltImage=Resolve-LocalImageId -Reference $ImageName
-    if (-not $BuiltImage) { throw "Newly built Hermes image is not available; existing container was not stopped." }
+    # Stamp the image via Compose. No local state file and no resolved credentials in the override.
+    $Override.services.hermes.build=@{labels=@{$KeyLabel=$Key}}
+    $OverrideFile=[IO.Path]::GetTempFileName()
+    [IO.File]::WriteAllText($OverrideFile,($Override | ConvertTo-Json -Depth 30),(New-Object Text.UTF8Encoding($false)))
+    $ComposeArgs+=@("-f",$OverrideFile)
+
+    $NeedsBuild=$ForceRebuild -or (Get-ContainerLabel $Existing $KeyLabel) -cne $Key
+    $BuiltImage=$null
+    if (-not $NeedsBuild) {
+        $BuiltImage=Resolve-LocalImageId -Reference $ImageName
+        $NeedsBuild= -not $BuiltImage -or $BuiltImage -cne $Existing.Image
+    }
+    $SameConfig=$false
     if ($null -ne $Existing) {
+        $HashLine=Get-CapturedText -Output (Invoke-NativeCapture -FilePath docker -Arguments ($ComposeArgs+@('config','--hash=hermes')))
+        if ($HashLine -notmatch '^hermes\s+([0-9a-fA-F]{64})$') { throw 'Could not read the Compose service hash' }
+        $SameConfig=(Get-ContainerLabel $Existing 'com.docker.compose.config-hash') -ceq $Matches[1]
+    }
+    if ($CheckOnly) {
+        $Action=if ($null -eq $Existing) { 'create' }
+            elseif ($ForceRebuild) { 'force-recreate' }
+            elseif (-not $SameConfig) { 'configuration changed; recreate' }
+            elseif ($NeedsBuild) { 'recreate if image changes' }
+            elseif ($Existing.State.Running) { 'reuse' } else { 'start existing' }
+        Write-Host "[CHECK] Build=$NeedsBuild; container=$Action"
+        return
+    }
+    $MountEvidenceDirectory=New-MountEvidenceDirectory
+    Write-MountEvidence -Directory $MountEvidenceDirectory -Phase before -Inspect $Existing -ContainerName $Container
+    if ($NeedsBuild) {
+        Write-Host "[RUN] Build latest Hermes; existing runtime remains until success"
+        $BuildArgs = $ComposeArgs + @("build","--pull")
+        if ($ForceRebuild) { $BuildArgs += "--no-cache" }
+        Invoke-Native -FilePath "docker" -Arguments $BuildArgs
+        $BuiltImage=Resolve-LocalImageId -Reference $ImageName
+        if (-not $BuiltImage) { throw "Newly built Hermes image is not available; existing container was not stopped." }
+    } else { Write-Host "[SKIP] Image inputs and local image unchanged" }
+
+    $Reuse=$SameConfig -and -not $ForceRebuild -and $Existing.Image -ceq $BuiltImage
+    if ($null -ne $Existing -and -not $Reuse) {
         # One lightweight read-only preflight: refuse an unfinished legacy migration
         # before replacing the container. No Kanban scan or automatic archive.
         & (Join-Path $RepoRoot "scripts/init-devkit.ps1") -Container $Container -Mode configure-plan -SkillsRoot $SkillsRoot -ImageReference $BuiltImage
         if ($LASTEXITCODE -ne 0) { throw "Default configuration preflight failed; existing container was not recreated." }
     }
-    Write-Host "[RUN] Recreate with preserved mounts and wait for Compose readiness"
-    # Compose applies stop_grace_period. Its native wait uses the container healthcheck.
-    Invoke-Native -FilePath "docker" -Arguments ($ComposeArgs+@("up","-d","--force-recreate","--no-build","--wait","--wait-timeout","180"))
+    $UpArgs=$ComposeArgs+@("up","-d")
+    if ($ForceRebuild) { $UpArgs+="--force-recreate" }
+    elseif ($Reuse) {
+        Write-Host "[REUSE] Keep existing container $Container"
+        $UpArgs+="--no-recreate"
+    } else { Write-Host "[RUN] Apply image or configuration changes with preserved mounts" }
+    Invoke-Native -FilePath "docker" -Arguments ($UpArgs+@("--no-build","--wait","--wait-timeout","180"))
     Assert-PostUpdate -BeforeMounts $BeforeMounts -Name $Container -MountEvidenceDirectory $MountEvidenceDirectory
     Write-Host "[PASS] DevKit update completed"
     Write-Host "UPDATED_TO=$AfterSha"
