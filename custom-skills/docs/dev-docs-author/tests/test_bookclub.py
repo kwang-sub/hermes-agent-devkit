@@ -20,33 +20,92 @@ class BookClubTests(unittest.TestCase):
         extract(body, warnings)
         return " ".join(warnings)
 
-    def test_reference_is_separate_but_sentence_links_are_allowed(self):
+    def test_endnotes_replace_loose_links_but_keep_inline_citations(self):
         link = '<a href="https://react.dev/">React의 목록과 key</a>'
         sentence = '링크에는 <code>props.topic.id</code>를 씁니다.'
         next_topic = '<p class="bc-break">타입에 <code>title: string</code>을 씁니다.</p>'
         def insert(html):
             return self.review(BODY.replace('<p>', html + next_topic + '<p>', 1))
-        self.assertIn('bc-reference', insert(f'<p>{sentence} <strong>{link}</strong></p>'))
-        self.assertNotIn('bc-reference', insert(f'<p>{sentence}</p><div class="bc-reference">{link}</div>'))
-        self.assertNotIn('bc-reference', insert(f'<p>설명은 {link}에서 확인하세요.</p>'))
-        self.assertNotIn('bc-reference', insert(f'<p>{sentence} {link}에서 확인하세요.</p>'))
-        self.assertIn('bc-reference', insert(f'<p>{sentence} {link} · {link}</p>'))
+        self.assertIn('bc-sources', insert(f'<p>{sentence} <strong>{link}</strong></p>'))
+        self.assertIn('bc-sources', insert(f'<p>{sentence}</p><div class="bc-reference">{link}</div>'))
+        self.assertIn('bc-sources', insert(f'<p>{link}</p>'))
+        self.assertIn('bc-sources', insert(f'<p><strong>관련 문서</strong> {link}</p>'))
+        self.assertIn('bc-sources', insert(link))
+        self.assertIn('bc-sources', insert(f'<div><b>관련 문서</b> {link}</div>'))
+        self.assertNotIn('bc-sources', insert(f'<div>설명은 {link}에서 확인하세요.</div>'))
+        self.assertNotIn('bc-sources', insert(f'<p>설명은 {link}에서 확인하세요.</p>'))
+        self.assertNotIn('bc-sources', insert(f'<p>{sentence} {link}에서 확인하세요.</p>'))
+        self.assertIn('bc-sources', insert(f'<p>{sentence} {link} · {link}</p>'))
+
+    def test_styled_standalone_citations_are_not_inline_prose(self):
+        link = '<a href="https://react.dev/">React</a>'
+        for row in (f'<div class="legend">관련 문서 {link}</div>',
+                    f'<strong>{link}</strong>',
+                    f'<span><span>출처</span> {link}</span>'):
+            with self.subTest(row=row):
+                self.assertIn("bc-sources", self.review(BODY.replace("<p>", row + "<p>", 1)))
+        prose = f'<div class="legend">{link}에서 선택 기준을 확인하세요.</div>'
+        self.assertEqual(self.review(BODY.replace("<p>", prose + "<p>", 1)), "")
+
+    def test_self_closing_break_in_toc_is_whitespace(self):
+        fragment = BODY.replace("> 입력값과 화면 표시</a>", "> 입력값과<br/>화면 표시</a>")
+        self.assertNotEqual(fragment, BODY)
+        self.assertEqual(self.review(fragment), "")
 
     def test_reference_between_topics_is_flagged_even_on_one_line(self):
         combined = ('<p>링크에는 <code>props.topic.id</code>를 씁니다. '
                     '<strong><a href="https://react.dev/">React의 목록과 key</a>&nbsp;</strong>'
                     '타입에 <code>title: string</code>을 지정합니다.</p>')
-        self.assertIn("bc-reference", self.review(BODY.replace("<p>", combined + "<p>", 1)))
+        self.assertIn("bc-sources", self.review(BODY.replace("<p>", combined + "<p>", 1)))
 
-    def test_heading_uses_technical_keyword(self):
+    def test_toc_matches_whole_heading_after_whitespace_normalization(self):
         def check(label, title):
-            return self.review(BODY.replace("입력값 확인", label).replace("입력값은 어디에서 확인할까요?", title))
-        self.assertIn("공통 핵심어", check("링크와 props", "링크는 어떻게 만들까요?"))
-        self.assertIn("공통 핵심어", check("props", "myprops로 이동"))
-        self.assertIn("공통 핵심어", check("환경 변수", "주소를 바꾸는 방법"))
-        for label, title in [("링크와 props", "<code>props</code>로 주소 만들기"),
-                             ("Next.js", "Next.js의 라우팅"), ("환경 변수", "환경 변수를 읽는 곳")]:
-            self.assertNotIn("공통 핵심어", check(label, title))
+            body = BODY.replace("> 입력값과 화면 표시</a>", f"> {label}</a>")
+            return self.review(body.replace("</span>입력값과 화면 표시", f"</span>{title}"))
+
+        self.assertIn("완전 일치", check("React", "React의 상태 관리"))
+        self.assertIn("완전 일치", check("useState", "usestate"))
+        self.assertIn("bc-sources", check("참고 자료", "참고 자료"))
+        self.assertEqual(check("React<br>상태", "React 상태"), "")
+        self.assertEqual(check("React &amp; Next.js", "React&nbsp;&amp;   <code>Next.js</code>"), "")
+        title = "React, Next.js, TypeScript의 역할과 동작 원리"
+        self.assertEqual(check(title, title), "")
+
+    def test_optional_h3_only_in_body(self):
+        self.assertEqual(self.review(re.sub(r"<h3>.*?</h3>", "", BODY)), "")
+        self.assertIn("H3", self.review(BODY.replace('<div class="toc">', '<div class="toc"><h3>세부 주제</h3>')))
+
+    def test_sources_are_optional_unique_and_last(self):
+        sources = BODY[BODY.index('<div class="bc-sources">'):].rsplit('</div>', 3)[0].strip()
+        self.assertEqual(self.review(BODY.replace(sources, "")), "")
+        for replacement in (sources * 2, sources + "<p>결론</p>", sources + "결론",
+                            f"<blockquote>{sources}</blockquote>", '<div class="bc-sources"></div>',
+                            sources.replace('참고 자료', '관련 문서')):
+            with self.subTest(replacement=replacement):
+                self.assertIn("bc-sources", self.review(BODY.replace(sources, replacement)))
+
+    def test_source_groups_are_nonempty_and_urls_unique_across_groups(self):
+        group = re.search(r'<div class="bc-source-group">.*?</div>', BODY, re.S)[0]
+        other = '<div class="bc-source-group"><strong>React</strong><ul><li><a href="https://react.dev/">목록</a></li></ul></div>'
+        self.assertEqual(self.review(BODY.replace(group, group + other)), "")
+        self.assertIn("중복 URL", self.review(BODY.replace(group, group + group.replace("MDN", "JavaScript"))))
+        for bad in (other.replace("bc-source-group", "group"), other.replace("React", ""),
+                    other.replace("<ul>", "본문<ul>"),
+                    other.replace("목록", ""), other.replace('href="https://react.dev/"', ''),
+                    re.sub(r"<li>.*?</li>", "", other), re.sub(r"</?li>", "", other)):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.review(BODY.replace(group, bad)))
+
+    def test_reviewed_sources_catch_missing_sections_and_changed_targets(self):
+        url = re.search(r'href="(https://[^"]+)"', BODY)[1]
+        without = re.sub(r'<div class="bc-sources">.*?</ul>\s*</div>\s*</div>', '', BODY, flags=re.S)
+        self.assertNotIn('class="bc-sources"', without)
+        self.assertEqual(extract(without, expected_sources=[]), extract(BODY, expected_sources=[url]))
+        for fragment, expected in [(without, [url]), (BODY, [url + '#other']),
+                                   (BODY, []), (BODY, url), (BODY, [{}])]:
+            with self.subTest(expected=expected):
+                with self.assertRaises(ValueError):
+                    extract(fragment, expected_sources=expected)
 
     def test_sentence_count_excludes_code_and_versions(self):
         def insert(text):
@@ -65,7 +124,8 @@ class BookClubTests(unittest.TestCase):
     def test_review_exit_codes_and_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             article = Path(tmp) / "post.html"
-            for content, status in [(BODY, 0), (BODY.replace('입력값 확인', 'props'), 1),
+            for content, status in [(BODY, 0), (BODY.replace('입력값과 화면 표시', 'props', 1), 1),
+                                    (BODY.replace('참고 자료', '관련 문서'), 1),
                                     (BODY + '<script></script>', 2)]:
                 article.write_text(content, encoding="utf-8")
                 result = subprocess.run(
@@ -77,9 +137,9 @@ class BookClubTests(unittest.TestCase):
 
     def test_flow_guidance_and_spacing(self):
         css = (ROOT / "templates/bookclub.css").read_text(encoding="utf-8")
-        for rule in ('> p.bc-break', '0.85em auto !important', '1.8em !important', '.bc-reference'):
+        for rule in ('> p.bc-break', '0.85em auto !important', '1.8em !important', '.bc-sources'):
             self.assertIn(rule, css)
-        self.assertIn('class="bc-reference"', BODY)
+        self.assertIn('class="bc-sources"', BODY)
         guide = (ROOT / "references/review-checklist.md").read_text(encoding="utf-8")
         self.assertIn('--review', guide)
         self.assertIn('재검사', guide)
@@ -87,11 +147,11 @@ class BookClubTests(unittest.TestCase):
     def test_warnings_leave_json_and_exit_status_intact(self):
         with tempfile.TemporaryDirectory() as tmp:
             article = Path(tmp) / "post.html"
-            article.write_text(BODY.replace('입력값 확인', '가' * 15), encoding="utf-8")
+            article.write_text(BODY.replace('입력값과 화면 표시', '입력값', 1), encoding="utf-8")
             result = subprocess.run(
                 [sys.executable, str(ROOT / "scripts/check_bookclub.py"), str(article)],
                 capture_output=True, text=True, timeout=10, check=True)
-            self.assertIn("목차 14자 초과", result.stderr)
+            self.assertIn("완전 일치", result.stderr)
             self.assertEqual(json.loads(result.stdout), extract(BODY))
 
     def test_editorial_signals_and_boundaries(self):
@@ -104,10 +164,7 @@ class BookClubTests(unittest.TestCase):
         for size in (120, 121):
             body = BODY.replace('<p>', '<p><strong>' + '가'*size + '</strong></p><p>', 1)
             self.assertEqual('120자' in warnings(body), size > 120)
-        for size in (14, 15):
-            body = BODY.replace('입력값 확인', '가'*size)
-            self.assertEqual('14자' in warnings(body), size > 14)
-        self.assertIn('중복', warnings(BODY.replace('입력값 확인', '저장 요청')))
+        self.assertIn('중복', warnings(BODY.replace('입력값과 화면 표시', '저장 요청')))
         self.assertIn('종결어미', warnings(BODY.replace('<p>', '<p>확인합니다.</p>'*3+'<p>', 1)))
         box = '<div class="bc-callout bc-tip"><strong>실무 팁</strong><p>확인</p></div>'
         self.assertIn('연속 강조', warnings(BODY.replace('<h2', box*2+'<h2', 1)))

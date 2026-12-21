@@ -46,8 +46,8 @@ class KoreanBlogVoiceTests(unittest.TestCase):
         template = read("templates/bookclub-post.html")
         fragment = template.split('<div class="toc">')[0] + """
           <div class="toc">
-            <a href="#bc-part01"><b>01</b> JPA 조회</a>
-            <a href="#bc-part02"><b>02</b> fetch join</a>
+            <a href="#bc-part01"><b>01</b> JPA에서 주문을 읽으면 쿼리가 몇 번 나갈까요?</a>
+            <a href="#bc-part02"><b>02</b> fetch join으로 회원도 함께 조회하기</a>
           </div></div>
           <div class="bc-text">
             <h2 id="bc-part01"><span>01</span>JPA에서 주문을 읽으면 쿼리가 몇 번 나갈까요?</h2>
@@ -64,8 +64,8 @@ class KoreanBlogVoiceTests(unittest.TestCase):
         self.assertEqual(extract(fragment, warnings),
                          ["select o from OrderEntity o\n  left join fetch o.member"])
         self.assertEqual(warnings, [])
-        extract(fragment.replace("fetch join으로", "다른 방법으로"), warnings)
-        self.assertTrue(any("공통 핵심어" in warning for warning in warnings))
+        extract(fragment.replace("fetch join으로", "다른 방법으로", 1), warnings)
+        self.assertTrue(any("완전 일치" in warning for warning in warnings))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
+from xml.etree.ElementTree import TreeBuilder
 
 
 TAGS = set("div span h2 h3 h4 p a b i strong em del u s pre code kbd blockquote "
@@ -15,16 +16,13 @@ PARENTS = {"bc-note": None, "bc-grid": "bc-note", "bc-index": "bc-grid",
            "bc-text": "bc-grid", "toc": "bc-index"}
 
 
-# Keep framework names intact and allow Korean particles after an identifier.
-TERM = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:[.-][A-Za-z0-9_]+)*(?:\+\+|#)?")
+VOID = {"img", "br", "hr"}
+TEXT_ROWS = {"p", "div", "span", "strong", "b", "i", "em"}
+BLOCK_GROUPS = {"bc-sources", "bc-reference", "bc-example", "bc-callout", "wide"}
 
 
-def shares_keyword(label, heading):
-    terms = set(TERM.findall(label.casefold()))
-    if terms:
-        return bool(terms.intersection(TERM.findall(heading.casefold())))
-    words = re.findall(r"[가-힣]{2,}", label)
-    return not words or any(word in heading for word in words)
+def text_of(node):
+    return " ".join("".join(node.itertext()).split())
 
 
 class Article(HTMLParser):
@@ -34,6 +32,9 @@ class Article(HTMLParser):
         self.warnings = []
         self.labels = []
         self.titles = []
+        self.sources_seen = False
+        self.source_urls = set()
+        self.sources = None
         # Keep punctuation in code and link labels out of sentence counts.
         self.prose = []
         self.paragraphs = 0
@@ -52,6 +53,17 @@ class Article(HTMLParser):
         self.pre_count = 0
         self.number = None
         self.block = None
+
+    def start_capture(self, tag):
+        self.capture = (tag, self.getpos()[0], [])
+        self.capture_depth = len(self.stack)
+
+    def handle_startendtag(self, tag, attrs):
+        # HTMLParser emits an extra end event for XHTML-style void tags.
+        if tag in VOID:
+            self.handle_starttag(tag, attrs)
+        else:
+            super().handle_startendtag(tag, attrs)
 
     def handle_starttag(self, tag, attrs):
         props = dict(attrs)
@@ -76,6 +88,26 @@ class Article(HTMLParser):
             if part in self.parts or misplaced:
                 raise ValueError(f"Misplaced or repeated {part}")
             self.parts.add(part)
+        if tag == "h3" and "bc-text" not in scope:
+            self.warn("H3는 목차에 포함하지 않고 본문에만 배치")
+        if "bc-reference" in classes or (tag == "a" and "bc-text" in scope):
+            self.warn("독립 출처를 글 하단 bc-sources로 이동")
+        if "bc-text" in scope and self.sources_seen:
+            self.warn("bc-sources는 본문의 마지막 요소로 배치")
+        if "bc-source-group" in classes and "bc-sources" not in scope:
+            self.warn("bc-source-group을 bc-sources 바로 아래에 배치")
+        if "bc-sources" in classes:
+            if self.sources_seen or tag != "div" or "bc-text" not in scope:
+                self.warn("div.bc-sources는 bc-text 바로 아래 한 번만 사용")
+            self.sources_seen = True
+            if self.sources is None and tag not in VOID:
+                # Only the small source list needs a tree. Reuse the HTML events.
+                self.sources = TreeBuilder()
+                self.source_depth = len(self.stack)
+        if self.sources is not None:
+            self.sources.start(tag, props)
+            if tag in VOID:
+                self.sources.end(tag)
         if tag == "details":
             if "bc-text" not in scope or self.summary_seen is not None:
                 raise ValueError("Expected details directly inside bc-text")
@@ -93,19 +125,21 @@ class Article(HTMLParser):
             self.last_callout = callout
             if tag != "p":
                 self.ending = None
-            else:
+            if tag in TEXT_ROWS and not classes.intersection(BLOCK_GROUPS):
                 self.prose = []
-                self.capture = (tag, self.getpos()[0], [])
-        if self.capture and self.capture[0] == "p" and tag in {"a", "code", "br"}:
+                self.start_capture(tag)
+        if self.capture and tag == "br":
+            self.capture[2].append(" ")
+        if self.capture and self.capture[0] in TEXT_ROWS and tag in {"a", "code", "br"}:
             if not any(t in {"a", "code"} for t, _ in self.stack):
                 self.prose.append({"a": "\uFFFC", "code": "X", "br": " "}[tag])
         if tag == "h2":
             if "bc-text" not in scope:
                 raise ValueError("Heading outside bc-text")
             self.headings.append(props.get("id"))
-            self.capture = (tag, self.getpos()[0], [])
+            self.start_capture(tag)
         if tag == "a" and "toc" in scope:
-            self.capture = (tag, self.getpos()[0], [])
+            self.start_capture(tag)
             self.targets.append(props.get("href"))
         if (parent == "h2" and tag == "span") or (parent == "a" and tag == "b" and self.in_toc()):
             self.number = []
@@ -119,7 +153,7 @@ class Article(HTMLParser):
             if tag != "code":
                 raise ValueError("Expected pre > code")
             self.block = []
-        if tag not in {"img", "br", "hr"}:
+        if tag not in VOID:
             self.stack.append((tag, classes))
 
     def in_toc(self):
@@ -128,6 +162,29 @@ class Article(HTMLParser):
     def warn(self, message, line=None):
         self.warnings.append(f"{line or self.getpos()[0]}행: {message}")
 
+    def review_sources(self):
+        section = self.sources.close()
+        self.sources = None
+        if (len(section) < 2 or section[0].tag != "strong"
+                or text_of(section[0]) != "참고 자료"):
+            self.warn("bc-sources에 strong 제목 ‘참고 자료’와 출처 그룹 필요")
+            return
+        for group in section[1:]:
+            if (group.tag != "div" or "bc-source-group" not in group.get("class", "").split()
+                    or len(group) != 2 or group[0].tag != "strong" or not text_of(group[0])
+                    or group[1].tag != "ul" or not len(group[1])):
+                self.warn("bc-source-group에 strong 분류명과 ul 목록 필요")
+                continue
+            for item in group[1]:
+                if (item.tag != "li" or len(item) != 1 or item[0].tag != "a"
+                        or not item[0].get("href", "").strip() or not text_of(item[0])):
+                    self.warn("bc-sources의 li마다 URL과 제목을 갖춘 링크 하나 필요")
+                    continue
+                url = item[0].get("href").strip()
+                if url in self.source_urls:
+                    self.warn("bc-sources에 중복 URL")
+                self.source_urls.add(url)
+
     def review_text(self):
         tag, line, chunks = self.capture
         self.capture = None
@@ -135,23 +192,27 @@ class Article(HTMLParser):
         if tag == "h2":
             if not text:
                 raise ValueError("Missing heading title")
+            if text == "참고 자료":
+                self.warn("참고 자료는 번호와 목차 없이 bc-sources에 배치", line)
             self.titles.append((text, line))
             return
         if tag == "a":
             if not text:
                 raise ValueError("Missing TOC label")
-            if len(text) > 14:
-                self.warn("목차 14자 초과", line)
             if text in self.labels:
                 self.warn("목차 중복", line)
             self.labels.append(text)
             return
-        self.paragraphs += 1
         prose = "".join(self.prose).strip()
         # A standalone citation can also interrupt a paragraph. A Korean
         # particle directly following the link keeps it in the sentence.
-        if re.search(r"[.!?。]\s*\uFFFC(?=\s|$|[·,|/]\s*\uFFFC)", prose):
-            self.warn("문장 뒤 참고 링크를 bc-reference로 분리", line)
+        if (re.search(r"[.!?。]\s*\uFFFC(?=\s|$|[·,|/]\s*\uFFFC)", prose)
+                or re.fullmatch(r"(?:(?:관련\s*문서|참고\s*자료|출처)\s*[:：]?\s*)?"
+                                r"\uFFFC(?:[\s·,|/]*\uFFFC)*", prose)):
+            self.warn("독립 출처를 글 하단 bc-sources로 이동", line)
+        if tag != "p":
+            return
+        self.paragraphs += 1
         if len(re.findall(r"[.!?。]+(?=\s|$)", prose)) >= 3:
             self.warn("한 문단에 세 문장 이상", line)
         if len(text) > 120:
@@ -165,9 +226,15 @@ class Article(HTMLParser):
             self.warn("세 문단의 종결어미 반복", line)
 
     def handle_data(self, data):
+        if self.sources is not None:
+            if data.strip() and self.stack[-1][0] in {"div", "ul", "li"}:
+                self.warn("bc-sources의 제목과 링크 바깥에 본문이 남아 있음")
+            self.sources.data(data)
+        elif self.sources_seen and data.strip() and self.stack and "bc-text" in self.stack[-1][1]:
+            self.warn("bc-sources 뒤에 본문이 남아 있음")
         if self.capture and self.number is None:
             self.capture[2].append(data)
-            if self.capture[0] == "p" and not any(t in {"a", "code"} for t, _ in self.stack):
+            if self.capture[0] in TEXT_ROWS and not any(t in {"a", "code"} for t, _ in self.stack):
                 self.prose.append(data)
         if self.block is not None:
             self.block.append(data)
@@ -179,11 +246,15 @@ class Article(HTMLParser):
     def handle_endtag(self, tag):
         if not self.stack or self.stack.pop()[0] != tag:
             raise ValueError(f"Unbalanced {tag}")
+        if self.sources is not None:
+            self.sources.end(tag)
+            if len(self.stack) == self.source_depth:
+                self.review_sources()
         if tag == "details":
             if not self.summary_seen:
                 raise ValueError("Missing summary")
             self.summary_seen = None
-        if self.capture and tag == self.capture[0]:
+        if self.capture and len(self.stack) == self.capture_depth:
             self.review_text()
         if tag == "code" and self.block is not None:
             self.blocks.append("".join(self.block))
@@ -196,7 +267,7 @@ class Article(HTMLParser):
         raise ValueError("Expected fragment, not a document")
 
 
-def extract(fragment, warnings=None):
+def extract(fragment, warnings=None, *, expected_sources=None):
     parser = Article()
     parser.feed(fragment)
     parser.close()
@@ -213,8 +284,14 @@ def extract(fragment, warnings=None):
     if parser.long_count * 10 > parser.paragraphs:
         parser.warnings.append(f"120자 초과 문단 비율 10% 초과 ({parser.long_count}/{parser.paragraphs})")
     for label, (heading, line) in zip(parser.labels, parser.titles):
-        if not shares_keyword(label, heading):
-            parser.warn(f"목차 '{label}'와 소제목의 공통 핵심어 확인", line)
+        if label != heading:
+            parser.warn(f"목차와 소제목 완전 일치 필요 ('{label}' ↔ '{heading}')", line)
+    if expected_sources is not None:
+        if not isinstance(expected_sources, list) or not all(
+                isinstance(url, str) and url.strip() for url in expected_sources):
+            raise ValueError("Expected a JSON array of source URLs")
+        if set(expected_sources) != parser.source_urls:
+            raise ValueError("Reference URLs differ from the reviewed source list")
     if warnings is not None:
         warnings.extend(parser.warnings)
     return parser.blocks
@@ -224,11 +301,18 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("html", type=Path)
     cli.add_argument("--expected", type=Path, help="JSON string array of reviewed code blocks")
+    cli.add_argument("--expected-sources", type=Path, help="JSON array of reviewed endnote URLs")
     cli.add_argument("--review", action="store_true", help="Return 1 for editorial review warnings")
     args = cli.parse_args()
     try:
         warnings = []
-        blocks = extract(args.html.read_text(encoding="utf-8"), warnings)
+        expected_sources = None
+        if args.expected_sources:
+            expected_sources = json.loads(args.expected_sources.read_text(encoding="utf-8"))
+            if expected_sources is None:
+                raise ValueError("Expected an array, got null")
+        blocks = extract(args.html.read_text(encoding="utf-8"), warnings,
+                         expected_sources=expected_sources)
         for warning in warnings:
             print(f"경고 {warning}", file=sys.stderr)
         if args.expected and json.loads(args.expected.read_text(encoding="utf-8")) != blocks:
