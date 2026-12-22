@@ -24,7 +24,7 @@ Humanizer의 의미 보존·독자에 맞는 문체·과장과 반복 줄이기�
 - JSON 블록·HTML 정제·피드백 규격: https://github.com/apelabs-dev/hermes-mock-review/blob/4ec3b90d63ef82efa2c91c6e62845e1f16f66d88/docs/decisions-format.md
 - CLI: https://github.com/apelabs-dev/hermes-mock-review/blob/4ec3b90d63ef82efa2c91c6e62845e1f16f66d88/docs/cli.md
 - 로컬·no-wake 설정: https://github.com/apelabs-dev/hermes-mock-review/blob/4ec3b90d63ef82efa2c91c6e62845e1f16f66d88/plugin.yaml
-- 저장소 `shared/design-plugins/hermes-pack.yaml`, `docs/design-plugins.md`: 버전·로컬 노출·수동 운영의 기준. 실행할 때 설치 버전의 도움말과 도구 스키마를 다시 확인한다.
+- 저장소 `shared/design-plugins/hermes-pack.yaml`과 `docs/design-plugins.md`에서 버전, 로컬 접근 범위, UpdateKit의 설치 및 s6 기동 기준을 관리한다. 사전 검사 후 설치 버전의 도움말과 도구 스키마를 확인한다.
 
 HTML 시안 선행, 실제 내용으로 A/B 비교, 선택 대기, 편집 가능한 PPT 제작 규칙은 이 작업을 위해 새로 작성한 DevKit 정책이다. 플러그인이 PPT를 자동 재디자인하거나 HTML을 PPT로 무손실 변환한다는 주장이 아니다.
 

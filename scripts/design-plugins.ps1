@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('plan', 'install', 'status', 'serve', 'sample', 'create', 'feedback')]
+    [ValidateSet('plan', 'install', 'ensure', 'status', 'serve', 'sample', 'create', 'feedback')]
     [string]$Mode = 'plan',
     [string]$Container = 'hermes-dev',
     [string]$Decisions,
@@ -66,13 +66,20 @@ function Assert-LocalReviewPort {
     }
 }
 
+function Test-LocalReviewHealth {
+    try {
+        $reply = Invoke-RestMethod -Uri 'http://127.0.0.1:8790/healthz' -Method Get -MaximumRedirection 0 -TimeoutSec 2 -ErrorAction Stop
+        return ($reply.ok -is [bool] -and $reply.ok -and $reply.service -is [string] -and $reply.service -ceq 'mock-review')
+    } catch { return $false }
+}
+
 if ($Mode -eq 'plan') {
     Get-Content -Raw -LiteralPath (Join-Path $RepoRoot 'shared/design-plugins/hermes-pack.yaml')
     Write-Output '[DESIGN] Plan only. No installation, configuration changes or container restart.'
     exit 0
 }
 
-$Docker = (Get-Command docker -ErrorAction Stop).Source
+$Docker = Get-Command docker -ErrorAction Stop
 if (-not [string]::IsNullOrWhiteSpace($env:DOCKER_HOST) -and [string]::IsNullOrWhiteSpace($env:DOCKER_CONTEXT)) {
     Assert-LocalDockerEndpoint -Endpoint $env:DOCKER_HOST
 } else {
@@ -87,10 +94,14 @@ $state = & $Docker inspect --format '{{.State.Running}}' $Container
 if ($LASTEXITCODE -ne 0 -or ($state -join '').Trim() -ne 'true') {
     throw 'The selected container is not running. No container was started or recreated.'
 }
-$mountJson = & $Docker inspect --format '{{json .Mounts}}' $Container
-if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect container mounts.' }
-$mounts = @((($mountJson -join "`n") | ConvertFrom-Json))
-$root = Resolve-ContainerPath -HostPath $RepoRoot -Mounts $mounts
+# Use the same immutable helper and pack as s6, even outside a workspace bind.
+$root = '/opt/devkit'
+if ($Mode -in @('create','sample')) {
+    $mountJson = & $Docker inspect --format '{{json .Mounts}}' $Container
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect container mounts.' }
+    $mounts = @((($mountJson -join "`n") | ConvertFrom-Json))
+    $root = Resolve-ContainerPath -HostPath $RepoRoot -Mounts $mounts
+}
 
 # Only loopback publishing is accepted, independently of dashboard/API bindings.
 $portsJson = & $Docker inspect --format '{{json .NetworkSettings.Ports}}' $Container
@@ -102,9 +113,14 @@ if ($null -ne $property -and $null -ne $property.Value) { $bindings = @($propert
 Assert-LocalReviewPort -Bindings $bindings
 
 $dockerArgs = @('exec')
-if ($Mode -in @('install', 'serve')) { $dockerArgs += '-it' } else { $dockerArgs += '-i' }
-$dockerArgs += @('--user', 'hermes', '--workdir', $root, $Container,
-    '/opt/hermes/.venv/bin/python', ($root + '/scripts/design_plugins.py'), $Mode)
+# Keep automatic setup noninteractive. Optional hosting secrets stay empty;
+# native consent refusals must be resolved via an interactive install.
+if ($Mode -in @('install', 'serve') -and
+    -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
+    $dockerArgs += '-it'
+}
+$dockerArgs += @('--user', 'hermes', '--env', 'HOME=/opt/data', '--workdir', $root, $Container,
+    '/opt/hermes/.venv/bin/python', '/opt/devkit/scripts/design_plugins.py', $Mode)
 if ($Mode -eq 'create') {
     if ([string]::IsNullOrWhiteSpace($Decisions)) { throw '-Decisions is required for create.' }
     $dockerArgs += @('--decisions', (Resolve-ContainerPath -HostPath $Decisions -Mounts $mounts))
@@ -113,5 +129,37 @@ if ($Mode -eq 'feedback') {
     if ($ReviewId -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$') { throw 'A valid -ReviewId is required.' }
     $dockerArgs += @('--review-id', $ReviewId)
 }
+# Exit 20 means an explicit user opt-out. Never turn it into a forced install.
+$PSNativeCommandUseErrorActionPreference = $false
 & $Docker @dockerArgs
-if ($LASTEXITCODE -ne 0) { throw "Design operation failed (exit $LASTEXITCODE). No automatic cleanup or retry was performed." }
+$result = $LASTEXITCODE
+if ($Mode -eq 'status') {
+    $reachable = Test-LocalReviewHealth
+    Write-Host "[DESIGN] Windows loopback health: $reachable"
+    if (-not $reachable -and $result -eq 0) { throw 'Mock Review is not reachable through the local Windows port.' }
+}
+if ($Mode -eq 'ensure' -and $result -in @(0,20)) {
+    $action = if ($result -eq 0) { 'start' } else { 'stop' }
+    # Only the fixed image-owned s6 control command runs as root.
+    & $Docker exec --user root $Container /opt/devkit/bin/devkit-review $action
+    if ($LASTEXITCODE -ne 0) { throw "Cannot $action the Mock Review s6 service." }
+    if ($action -eq 'stop') {
+        Write-Host '[SKIP] Mock Review explicitly disabled. The supervised board is off.'
+        return
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    do {
+        if (Test-LocalReviewHealth) {
+            Write-Host '[PASS] Mock Review CLI and Windows loopback health verified.'
+            return
+        }
+        Start-Sleep -Seconds 1
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'Mock Review did not report healthy on 127.0.0.1:8790. Check Docker logs and -Mode status.'
+}
+if ($result -ne 0) {
+    if ($Mode -eq 'ensure') {
+        throw "Design operation failed (exit $result). Check the error above. If Hermes requires consent, use -Mode install interactively, then retry UpdateKit."
+    }
+    throw "Design operation failed (exit $result). Check the diagnostic above. No automatic cleanup was performed."
+}

@@ -14,6 +14,8 @@ name="devkit-reuse-${RANDOM}-$$"
 trap 'docker compose down -v --rmi local || true; rm -rf "$root"' EXIT
 # The Windows suite covers the profile preflight. This image only tests lifecycle.
 echo '$global:LASTEXITCODE=0' > scripts/init-devkit.ps1
+# The Alpine fixture has no Hermes, Windows docker endpoint or s6 tree.
+echo 'param($Mode,$Container); if ($Mode -ne "ensure" -or !$Container) { throw "Missing design setup" }; $global:LASTEXITCODE=0' > scripts/design-plugins.ps1
 echo 'FROM alpine:3.22' > Dockerfile
 echo 'first' > custom-skills/SKILL.md
 cat > compose.yml <<YAML

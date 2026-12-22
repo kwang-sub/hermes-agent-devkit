@@ -34,6 +34,18 @@ RUN /opt/hermes/.venv/bin/python -c "import pathlib, sysconfig; (pathlib.Path(sy
 COPY plugins/devkit-paths/ /opt/hermes/plugins/devkit-paths/
 COPY --chmod=0755 scripts/devkit_default_profile.py scripts/devkit_s6_runtime.py /opt/devkit/bin/
 COPY --chmod=0755 docker/cont-init.d/018-devkit-init /etc/cont-init.d/018-devkit-init
+# The optional board has its own static slot. Never start a listener solely
+# because a previous container left plugins on the shared data volume.
+COPY scripts/design_plugins.py /opt/devkit/scripts/
+COPY shared/design-plugins/ /opt/devkit/shared/design-plugins/
+COPY --chmod=0755 docker/devkit-review.sh /opt/devkit/bin/devkit-review
+RUN set -eu; svc=/etc/s6-overlay/s6-rc.d/devkit-mock-review; \
+    mkdir -p "$svc/dependencies.d" /var/lib/devkit; \
+    printf 'longrun\n' > "$svc/type"; \
+    touch "$svc/dependencies.d/base" /etc/s6-overlay/s6-rc.d/user/contents.d/devkit-mock-review; \
+    printf '%s\n' '#!/command/with-contenv sh' 'exec /opt/devkit/bin/devkit-review run' > "$svc/run"; \
+    printf '%s\n' '#!/bin/sh' 'exec /opt/devkit/bin/devkit-review finish "$1"' > "$svc/finish"; \
+    chmod 0755 "$svc/run" "$svc/finish"
 COPY --chmod=0755 docker/cont-init.d/02-devkit-reconcile-guard /opt/devkit/bin/reconcile-guard
 RUN mkdir -p /opt/devkit/upstream \
     && mv /etc/cont-init.d/02-reconcile-profiles /opt/devkit/upstream/02-reconcile-profiles \

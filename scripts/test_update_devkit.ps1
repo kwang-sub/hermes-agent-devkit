@@ -4,6 +4,8 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot
 $OriginalLocal=$env:LOCALAPPDATA
+$OriginalContext=$env:DOCKER_CONTEXT
+$env:DOCKER_CONTEXT='fixture-desktop'
 $OriginalHistoryExists=Test-Path Env:HERMES_DEVKIT_UPDATE_HISTORY_ROOT
 $OriginalHistory=$env:HERMES_DEVKIT_UPDATE_HISTORY_ROOT
 $FixtureHistoryRoot=Join-Path ([IO.Path]::GetTempPath()) ('devkit-updater-evidence-test-'+[Guid]::NewGuid().ToString('N'))
@@ -37,7 +39,8 @@ function global:git {
     switch ($A[0]) {
         'rev-parse' { if ($A[1] -eq '--show-toplevel') {$global:FixtureRoot} else {'fixture-sha'} }
         'ls-tree' {
-            if ($A -contains 'custom-skills' -or $A -contains 'shared' -or $A -notcontains 'custom-skills/_lib/process_execution.py') {
+            if ($A -contains 'custom-skills' -or $A -contains 'shared' -or
+                $A -notcontains 'custom-skills/_lib/process_execution.py' -or $A -notcontains 'shared/design-plugins') {
                 throw 'Mounted and image-backed skills were not distinguished'
             }
             if ($global:FixtureMode -eq 'image-input') { 'changed-tree' } else { 'same-tree' }
@@ -47,11 +50,45 @@ function global:git {
         default { throw 'Unexpected Git mutation in readonly fixture' }
     }
 }
+function Invoke-RestMethod {
+    [CmdletBinding()]
+    param([string]$Uri, [string]$Method, [int]$MaximumRedirection=-1, [int]$TimeoutSec)
+    [void]$global:FixtureCalls.Add("HTTP $Method $Uri $MaximumRedirection $TimeoutSec")
+    if ($global:FixtureMode -eq 'health-retry') {
+        switch (@($global:FixtureCalls -like 'HTTP *').Count) {
+            1 { return [pscustomobject]@{ok=$true;service='another-server'} }
+            2 { return [pscustomobject]@{ok='true';service='mock-review'} }
+        }
+    }
+    return [pscustomobject]@{ok=$true;service='mock-review'}
+}
 function global:docker {
     $A=@($args); $global:LASTEXITCODE=0
     [void]$global:FixtureCalls.Add('docker '+($A -join ' '))
     if ($A[0] -eq 'info') { 'fixture'; return }
+    if ($A[0] -eq 'context') {
+        if ($A[1] -eq 'show') { 'fixture-desktop'; return }
+        if ($A[1] -eq 'inspect' -and $A[2] -eq 'fixture-desktop') {
+            '"npipe:////./pipe/dockerDesktopLinuxEngine"'; return
+        }
+        throw 'Unexpected Docker context query'
+    }
+    if ($global:FixtureMode -eq 'first-run' -and -not $global:FixtureStarted) {
+        if ($A[0] -eq 'inspect') { $global:LASTEXITCODE=1; return }
+        if ($A[0] -eq 'container' -and $A[1] -eq 'ls') { return }
+    }
+    $Id=if ($global:FixtureRecreated) {'fixture-after'} else {'fixture-before'}
     if ($A[0] -eq 'inspect') {
+        if ($A[1] -eq '--format') {
+            if (-not $global:FixtureStarted -or $A[-1] -cne $Id) { throw 'Design inspection must use the updated container ID' }
+            if ($A[2] -ceq '{{.State.Running}}') { 'true'; return }
+            if ($A[2] -ceq '{{json .NetworkSettings.Ports}}') {
+                $Ip=if ($global:FixtureMode -eq 'bad-port') { '0.0.0.0' } else { '127.0.0.1' }
+                @{'8790/tcp'=@(@{HostIp=$Ip;HostPort='8790'})} | ConvertTo-Json -Depth 4 -Compress
+                return
+            }
+            throw 'Unexpected Docker inspect format'
+        }
         $Mounts=$global:FixtureMounts
         if ($global:FixtureMode -in @('mount-mismatch','history-unavailable-mismatch') -and $global:FixtureRecreated) {
             $Mounts=@([pscustomobject]@{Type='volume';Name='wrong-volume';Source='/wrong';Destination='/opt/data';RW=$true;Propagation=''})+$Mounts[1..2]
@@ -65,10 +102,10 @@ function global:docker {
                 $Mounts+=[pscustomobject]@{Type='bind';Source=$Source;Destination=$Bind.Destination;RW=$false;Propagation='rprivate'}
             }
         }
-        $Id=if ($global:FixtureRecreated) {'fixture-after'} else {'fixture-before'}
         $Image=if ($global:FixtureRecreated) {$global:FixtureNewDigest} else {$global:FixtureLegacyDigest}
         $Labels=@{secret='never-store-label-secret'}
-        if ($global:FixtureMode -in @('reuse','stopped','env-change','check','force','image-input','tag-missing')) {
+        if ($global:FixtureMode -in @('reuse','stopped','env-change','check','force','image-input','tag-missing',
+                                      'disabled','install-fail','start-fail','bad-port','health-retry')) {
             if (-not $global:FixtureRecreated) { $Image=$global:FixtureOldDigest }
             $Labels['io.hermes-devkit.build-inputs']=$global:SavedKey
             $Labels['com.docker.compose.config-hash']='a'*64
@@ -141,7 +178,21 @@ function global:docker {
     }
     if ($A[0] -eq 'stop') { Assert-FixtureBeforeEvidence; return }
     if ($A[0] -eq 'exec') {
-        throw 'Normal updater must not run extra container diagnostics or GitHub setup'
+        if ($global:FixtureCalls -cnotcontains "docker inspect --format {{json .NetworkSettings.Ports}} $Id") {
+            throw 'Design setup ran before checking the verified container port'
+        }
+        $Exec=$A -join ' '
+        if ($Exec -ceq "exec --user hermes --env HOME=/opt/data --workdir /opt/devkit $Id /opt/hermes/.venv/bin/python /opt/devkit/scripts/design_plugins.py ensure") {
+            if ($global:FixtureMode -eq 'disabled') { $global:LASTEXITCODE=20 }
+            if ($global:FixtureMode -eq 'install-fail') { $global:LASTEXITCODE=1 }
+            return
+        }
+        $Action=if ($global:FixtureMode -eq 'disabled') {'stop'} else {'start'}
+        if ($Exec -ceq "exec --user root $Id /opt/devkit/bin/devkit-review $Action") {
+            if ($global:FixtureMode -eq 'start-fail') { $global:LASTEXITCODE=1 }
+            return
+        }
+        throw 'Unexpected Docker exec command or identity in updater'
     }
     throw 'Unexpected Docker command in updater fixture'
 }
@@ -159,6 +210,28 @@ function Run-Fixture([string]$Mode,[bool]$Fail) {
     }
     catch { $Caught=$true; $global:FixtureCaughtMessage=$_.Exception.Message; Write-Host "[FIXTURE] $Mode -> $($_.Exception.Message)" }
     if ($Caught -ne $Fail) { throw "Unexpected updater result: $Mode (failed=$Caught)" }
+    $Design=@($global:FixtureCalls | Where-Object { $_ -match '^(docker exec |HTTP )' })
+    if ($Mode -eq 'install-fail') {
+        if ($Design.Count -ne 1 -or $Design[0] -notlike '* ensure' -or
+            $global:FixtureCaughtMessage -notlike 'Design operation failed (exit 1)*') {
+            throw 'An install failure must stop setup before service control'
+        }
+    } elseif ($Mode -eq 'start-fail') {
+        if ($Design.Count -ne 2 -or $Design[1] -notlike '*/devkit-review start' -or
+            $global:FixtureCaughtMessage -notlike 'Cannot start the Mock Review*') {
+            throw 'Service control failure was not propagated'
+        }
+    } elseif ($Fail -or $Mode -eq 'check') {
+        if ($Design.Count) { throw "Design setup or HTTP request on a protected path: $Mode" }
+    } else {
+        $HealthChecks=if ($Mode -eq 'disabled') {0} elseif ($Mode -eq 'health-retry') {3} else {1}
+        $Action=if ($Mode -eq 'disabled') {'stop'} else {'start'}
+        if ($Design.Count -ne (2 + $HealthChecks) -or $Design[0] -notlike '* ensure' -or
+            $Design[1] -notlike "*/devkit-review $Action" -or
+            @($Design | Select-Object -Skip 2 | Where-Object { $_ -cne 'HTTP Get http://127.0.0.1:8790/healthz 0 2' }).Count) {
+            throw "Unexpected plugin, s6 or health check sequence: $Mode"
+        }
+    }
     return @($global:FixtureCalls.ToArray())
 }
 function Read-FixtureEvidence([string]$Phase) {
@@ -185,6 +258,17 @@ try {
         throw 'Obsolete container image was queried despite a usable tagged image'
     }
     if (@($Calls | Where-Object {$_ -eq 'docker inspect fixture-hermes'}).Count -ne 2) { throw 'Unexpected container inspection count' }
+    $Calls=Run-Fixture 'first-run' $false
+    if (-not $global:FixtureBuildComplete -or -not $global:FixtureRecreated -or
+        (Read-FixtureEvidence 'after').comparison.had_previous_mounts -or
+        @($Calls | Where-Object { $_ -like 'docker run *' }).Count) { throw 'First installation should start without a migration preflight' }
+    [void](Run-Fixture 'disabled' $false)
+    [void](Run-Fixture 'install-fail' $true)
+    [void](Run-Fixture 'start-fail' $true)
+    [void](Run-Fixture 'bad-port' $true)
+    if ($global:FixtureCaughtMessage -notlike 'Required mapping: 127.0.0.1:8790:8790*') { throw 'Unsafe board port was not rejected' }
+    [void](Run-Fixture 'health-retry' $false)
+    Write-Host '[PASS] First install, immutable container ID, design setup, opt-out, failed install, local binding and health retries'
     foreach ($Mode in @('reuse','stopped')) {
         $Calls=Run-Fixture $Mode $false
         if (@($Calls | Where-Object {$_ -like '* build --pull*' -or $_ -like 'docker run *'}).Count -or
@@ -257,6 +341,7 @@ finally {
     Remove-Item Function:\docker -ErrorAction SilentlyContinue
     Remove-Item Function:\Assert-FixtureBeforeEvidence -ErrorAction SilentlyContinue
     $env:LOCALAPPDATA=$OriginalLocal
+    $env:DOCKER_CONTEXT=$OriginalContext
     if ($OriginalHistoryExists) { $env:HERMES_DEVKIT_UPDATE_HISTORY_ROOT=$OriginalHistory }
     else { Remove-Item Env:HERMES_DEVKIT_UPDATE_HISTORY_ROOT -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $FixtureHistoryRoot) { Remove-Item -LiteralPath $FixtureHistoryRoot -Recurse -Force }

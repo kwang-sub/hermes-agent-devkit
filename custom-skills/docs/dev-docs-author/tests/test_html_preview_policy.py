@@ -47,10 +47,29 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
 
     def test_version_and_public_entry_stay_compatible(self):
         self.assertIn("name: dev-docs-author\n", self.skill)
-        self.assertIn("version: 0.8.3\n", self.skill)
+        self.assertIn("version: 0.8.4\n", self.skill)
         self.assertIn("requires_tools: [terminal, skill_view]", self.skill)
         self.assertIn("사람이 실제 업무에서 사용하는 말", self.skill)
         self.assertIn("사실과 의미는 바꾸지 않는다", self.skill)
+
+    def test_board_preflight_precedes_intake_and_creation_only_for_preview(self):
+        command = "/opt/hermes/.venv/bin/python /opt/devkit/scripts/design_plugins.py preflight"
+        self.assertLess(self.skill.index(command), self.skill.index("`clarify`를 실제 호출"))
+        self.assertIn("시안이 필요할 때만", self.skill)
+        check = self.preview.split("## HP-02:")[1].split("## HP-03:")[0]
+        self.assertIn(f"\n{command}\n", check)
+        self.assertIn("종료 코드 0", check)
+        self.assertIn("시안을 생략하는 작업에는 실행하지 않는다", check)
+        create = self.preview.split("## HP-04:")[1].split("## HP-05:")[0]
+        self.assertLess(create.index("`preflight`를 다시 실행"), create.index("mockreview create"))
+        self.assertIn("`create` 또는 `add-round` 직전", create)
+
+    def test_recovery_preserves_submitted_answers_and_existing_review(self):
+        recovery = self.preview.split("## HP-07:")[1].split("## HP-08:")[0]
+        self.assertIn(r".\update-devkit.ps1", recovery)
+        self.assertIn("같은 검토와 제출된 작성 조건을 재사용", recovery)
+        self.assertNotIn("-Mode serve", self.preview)
+        self.assertNotIn("/opt/devkit/docs", self.preview)
 
     def test_preview_reference_is_loaded_before_file_creation(self):
         self.assertIn("전체 파일을 생성하기 전에 `references/html-preview.md`", self.skill)
@@ -127,7 +146,7 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
     def test_cli_example_preserves_initial_local_boundary(self):
         block = re.search(r"```bash\n(.*?)\n```", self.preview, re.S).group(1)
         argv = shlex.split(block.replace("\\\n", " "))
-        self.assertEqual(argv[:3], ["hermes", "mockreview", "create"])
+        self.assertEqual(argv[:5], ["hermes", "-p", "default", "mockreview", "create"])
         for flag in ("--no-wake", "--no-allow-live-demo", "--no-interactive", "--no-theme-toggle"):
             self.assertIn(flag, argv)
         for flag, expected in (("--mode", "local"), ("--footer-button", "send"),
@@ -141,7 +160,7 @@ class HtmlPreviewPolicyTests(unittest.TestCase):
         section = self.preview.split("## HP-04:")[1].split("## HP-05:")[0]
         _, revised, verify = re.findall(r"```bash\n(.*?)\n```", section, re.S)
         argv = shlex.split(revised.replace("\\\n", " "))
-        self.assertEqual(argv[:4], ["hermes", "mockreview", "add-round", "$REVIEW_ID"])
+        self.assertEqual(argv[:6], ["hermes", "-p", "default", "mockreview", "add-round", "$REVIEW_ID"])
         self.assertEqual(argv[argv.index("--decisions") + 1], "$DECISIONS")
         self.assertEqual(argv[argv.index("--project") + 1], "$PROJECT")
         self.assertIn("--no-allow-live-demo", argv)
@@ -313,9 +332,22 @@ class ManualScenarioContractTests(unittest.TestCase):
                 case = cases[name]
                 self.assertIn("PREVIEW_BLOCKED", case["expected"])
                 self.assertTrue({"LOCAL_HTML", "PRESENT_URL", "WAIT_SELECTION"} <= set(case["forbidden"]))
-        self.assertIn("MANUAL_SERVE", cases["no-board"]["expected"])
+        self.assertIn("SUGGEST_UPDATEKIT", cases["no-board"]["expected"])
         self.assertIn("ADD_ROUND", cases["revision"]["expected"])
         self.assertIn("REPORT_BROWSER_UNVERIFIED", cases["http-only"]["expected"])
+
+    def test_manual_cases_distinguish_preflight_from_mandatory_intake(self):
+        cases = {case["id"]: case for case in self.cases}
+        for name in ("new-ppt", "blog-single"):
+            steps = cases[name]["expected"]
+            self.assertEqual(steps[:2], ["PREFLIGHT", "CLARIFY"])
+            self.assertEqual(steps[-4], "PREFLIGHT")
+        self.assertIn("CLARIFY", cases["no-board"]["forbidden"])
+        self.assertIn("PREFLIGHT", cases["explicit-skip"]["forbidden"])
+        self.assertIn("CLARIFY", cases["explicit-skip"]["expected"])
+        resumed = cases["outage-after-intake"]["expected"]
+        self.assertEqual(resumed.count("CLARIFY"), 1)
+        self.assertLess(resumed.index("REUSE_ANSWERS"), resumed.index("VERIFY_CURRENT_URL"))
 
     def test_manual_cases_cover_all_policy_rules(self):
         declared = set(re.findall(r"(?m)^## (HP-\d+):", read("references/html-preview.md")))
