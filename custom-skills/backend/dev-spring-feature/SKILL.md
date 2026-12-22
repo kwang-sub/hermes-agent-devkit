@@ -1,7 +1,7 @@
 ---
 name: dev-spring-feature
 description: Spring 기능을 구현할 때 컨트롤러·서비스·DTO와 입력 검증·예외 처리를 함께 다룬다. Spring 버전별 설정과 의존성 주입 및 트랜잭션 규칙을 확인한다.
-version: 0.2.2
+version: 0.2.3
 author: local
 platforms: [linux]
 metadata:
@@ -39,7 +39,7 @@ JPA/Repository/QueryDSL이 포함되면 `dev-spring-data`도 적용한다. 테�
 ## 실행 순서
 
 1. 요청과 가장 유사한 기존 기능을 찾는다.
-2. Controller → Service → Data/Domain → Response의 실제 호출 흐름을 확인한다.
+2. Controller → Service → Data/Domain → Response의 실제 호출 흐름을 확인한다. 소스만으로 호출 대상의 선언을 구분하기 어렵고 IntelliJ를 사용할 수 있으면 `/opt/data/shared/references/jetbrains-code-analysis.md`를 참고한다.
 3. Spring Boot/Framework 버전과 MVC/WebFlux 여부를 확인한다.
 4. 외부 SDK/API가 범위면 실제 의존성 resolved 버전 → 공식 문서 → 로컬 API signature 근거를 확보한다.
 5. 기존 DTO naming/type, 검증, 예외, 응답 래퍼를 확인한다.

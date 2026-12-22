@@ -1,7 +1,7 @@
 ---
 name: dev-spring-test
 description: Spring·JPA 변경 위험에 맞춰 프로젝트의 기존 도구와 작성 방식으로 테스트한다.
-version: 0.4.0
+version: 0.4.1
 author: local
 platforms: [linux]
 metadata:
@@ -87,6 +87,8 @@ Converter·암호화·예외·OpenAPI 샘플이 실제 사용된 경우에만 `/
 Java/Kotlin의 신규·변경 JUnit 테스트는 `/opt/data/shared/references/jvm-test-display-name-policy.md`를 적용한다. JUnit Jupiter 테스트 메서드와 신규 클래스/그룹에는 `@DisplayName("한글 설명")`을 반드시 작성한다. 기존 메서드·패키지·테스트 엔진은 유지하며 영어 표시명 관례만으로 생략하지 않는다. Parameterized/Repeated/Dynamic 테스트의 표시명과 JUnit 4 미지원 처리도 이 단일 정책을 따른다. Kotlin backtick 이름만으로 대체하지 않고, 무관한 테스트 일괄 변경이나 의존성 업그레이드는 하지 않는다.
 
 ## 검증 및 근거
+
+변경한 파일의 오류 원인이 불분명하고 IntelliJ를 사용할 수 있으면 `/opt/data/shared/references/jetbrains-code-analysis.md`를 참고한다. IDE 진단과 실제 테스트 결과를 구분한다.
 
 ```text
 스킬: dev-spring-test

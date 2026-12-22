@@ -1,7 +1,7 @@
 ---
 name: dev-git-publish
 description: 검증한 변경을 커밋·푸시하고 PR 제목과 본문을 확인한 뒤 게시한다.
-version: 0.3.1
+version: 0.3.2
 author: local
 platforms: [linux]
 metadata:
@@ -17,6 +17,8 @@ metadata:
 게시 단계는 사용자가 명시적으로 요청할 때만 수행한다. 기존 Git 보조 도구의 변경 지문과 줄바꿈 검사를 유지한다. 게시 중에는 소스 수정, 병합, 브랜치·워크트리 삭제를 하지 않는다.
 
 공식 `github` 스킬에서 이미 확인한 PR 정보는 재사용한다. 실제 커밋·푸시·PR 생성은 아래 절차에서 한 번만 실행하며 승인과 변경 지문 검사를 생략하지 않는다.
+
+DevKit에서는 공통 모듈 `custom-skills/_lib/devkit_git.py`를 사용한다. 이 스킬만 따로 배포할 때는 같은 버전의 모듈을 스킬의 `scripts/`에 함께 넣는다.
 
 ## Git 설정이 필요한 경우
 
@@ -63,5 +65,5 @@ python3 "${HERMES_SKILL_DIR}/scripts/create_pr.py" --workspace "<WORKSPACE>" --r
 
 ## 검증
 ```bash
-python3 custom-skills/git/dev-git-publish/tests/test_pr_publish.py
+python3 -m unittest discover -s custom-skills/git/dev-git-publish/tests
 ```

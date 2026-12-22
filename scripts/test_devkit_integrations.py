@@ -173,6 +173,22 @@ class JetBrainsTests(unittest.TestCase):
                 profile.configure_jetbrains(config)
                 self.assertEqual(config['mcp_servers'], {name: entry, 'jetbrains': profile.jetbrains_server(64342)})
 
+    def test_code_analysis_is_optional_and_uses_the_mounted_guide(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = Path('shared/references/jetbrains-code-analysis.md')
+        text = (root / guide).read_text(encoding='utf-8')
+        for name in profile.JETBRAINS_CODE_TOOLS:
+            self.assertIn(f'`{name}`', text)
+        for skill in ('dev-project-pattern', 'dev-spring-feature', 'dev-spring-test', 'dev-change-review'):
+            with self.subTest(skill=skill):
+                path, = (root / 'custom-skills').glob(f'*/{skill}/SKILL.md')
+                _, header, body = path.read_text(encoding='utf-8').split('---', 2)
+                self.assertIn(f'/opt/data/{guide.as_posix()}', body)
+                self.assertIn(f'`{skill}`', text)
+                required = profile.yaml.safe_load(header)['metadata']['hermes']['requires_tools']
+                self.assertFalse(any('jetbrains' in tool or tool.startswith('mcp') for tool in required))
+                self.assertFalse(any(name in body for name in profile.JETBRAINS_CODE_TOOLS))
+
     def test_skills_reference_the_mounted_metadata_guide(self):
         root = Path(__file__).resolve().parents[1]
         guide = Path('shared/references/jetbrains-db-metadata.md')
@@ -237,6 +253,15 @@ class PathTests(unittest.TestCase):
         for value in ('D:/Workspace/demo', 'src/demo', 'https://example.org', None):
             self.assertIsNone(self.hook('mcp__jetbrains__get_file_problems', {'projectPath': value}))
         self.assertIsNone(self.hook('mcp__jetbrains__get_file_problems', {'filePath': 'src/App.java'}))
+
+    def test_code_analysis_preserves_the_worktree_and_relative_file(self):
+        args = {'projectPath': '/projects/.worktrees/demo/feature', 'filePath': 'src/App.java'}
+        for name in profile.JETBRAINS_CODE_TOOLS:
+            with self.subTest(tool=name):
+                result = self.hook(f'mcp__jetbrains__{name}', args)
+                self.assertEqual(result, {'action': 'modify', 'args': {
+                    'projectPath': 'D:/Workspace/.worktrees/demo/feature'}})
+                self.assertEqual(args['filePath'], 'src/App.java')
 
     def test_bidirectional_mounts_without_plugin(self):
         from devkit_mount_paths import to_container, to_host
