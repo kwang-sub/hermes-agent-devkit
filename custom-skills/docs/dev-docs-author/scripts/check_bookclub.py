@@ -36,6 +36,7 @@ class Article(HTMLParser):
         self.source_urls = set()
         self.subtree = None
         self.concepts = {}
+        self.concept_labels = []
         self.keypoint_seen = False
         # Keep punctuation in code and link labels out of sentence counts.
         self.prose = []
@@ -52,7 +53,8 @@ class Article(HTMLParser):
         self.headings = []
         self.blocks = []
         self.numbers = {"span": [], "b": []}
-        self.pre_count = 0
+        self.pre_has_code = False
+        self.check_manual_tokens = False
         self.number = None
         self.block = None
 
@@ -156,13 +158,26 @@ class Article(HTMLParser):
             self.number = []
         if self.block is not None and tag != "span":
             raise ValueError("Escape markup inside code blocks")
+        if self.block is not None and self.check_manual_tokens:
+            self.warn("코드 블록에서 언어 지정과 수동 구문 강조를 함께 사용하지 않기")
+            self.check_manual_tokens = False
+        if parent == "code" and self.block is None:
+            self.warn("인라인 code에는 태그 없이 텍스트만 사용")
+        if tag == "code" and parent != "pre" and classes:
+            self.warn("인라인 code에서 클래스를 제거하고 구문 강조는 pre 안에만 적용")
         if tag == "pre":
-            self.pre_count += 1
+            self.pre_has_code = False
             if "bc-example" not in scope:
                 raise ValueError("Missing bc-example")
         if parent == "pre":
-            if tag != "code":
-                raise ValueError("Expected pre > code")
+            if tag != "code" or self.pre_has_code:
+                raise ValueError("Expected one code block per pre")
+            self.pre_has_code = True
+            languages = [name for name in classes if re.fullmatch(r"(?:language|lang)-[\w.+#-]+", name)]
+            skip = bool(classes.intersection({"nohighlight", "no-highlight"}))
+            if len(languages) + int(skip) != 1:
+                self.warn("코드 블록의 자동 추측 방지를 위해 언어 지정과 nohighlight 중 하나만 선택")
+            self.check_manual_tokens = len(languages) == 1 and not skip
             self.block = []
         if tag not in VOID:
             self.stack.append((tag, classes))
@@ -174,6 +189,9 @@ class Article(HTMLParser):
         self.warnings.append(f"{line or self.getpos()[0]}행: {message}")
 
     def review_emphasis(self, paragraph, line):
+        inline_count = sum(1 for _ in paragraph.iter("code"))
+        if inline_count >= 4:
+            self.warn(f"한 문단에 인라인 코드 {inline_count}곳. 반복 예시와 문단 구분 검토", line)
         bold_count = sum(node.tag in {"strong", "b"} for node in paragraph.iter())
         if "bc-keypoint" in paragraph.get("class", "").split():
             if self.keypoint_seen:
@@ -189,10 +207,13 @@ class Article(HTMLParser):
         for node in paragraph.findall("strong"):
             if "bc-concept" not in node.get("class", "").split():
                 continue
-            term = text_of(node).casefold()
+            label = text_of(node)
+            term = label.casefold()
             if not term or len(node):
                 self.warn("bc-concept 안에는 개념명만 텍스트로 작성", line)
-            elif term in self.concepts:
+                continue
+            self.concept_labels.append(label)
+            if term in self.concepts:
                 self.warn(f"bc-concept 중복 강조 (첫 표시 {self.concepts[term]}행)", line)
             else:
                 self.concepts[term] = line
@@ -279,6 +300,8 @@ class Article(HTMLParser):
     def handle_endtag(self, tag):
         if not self.stack or self.stack.pop()[0] != tag:
             raise ValueError(f"Unbalanced {tag}")
+        if tag == "pre" and not self.pre_has_code:
+            raise ValueError("Expected one code block per pre")
         if self.subtree is not None:
             self.subtree.end(tag)
             if len(self.stack) == self.subtree_depth:
@@ -305,7 +328,7 @@ class Article(HTMLParser):
         raise ValueError("Expected fragment, not a document")
 
 
-def extract(fragment, warnings=None, *, expected_sources=None):
+def extract(fragment, warnings=None, *, expected_sources=None, expected_concepts=None):
     parser = Article()
     parser.feed(fragment)
     parser.close()
@@ -315,8 +338,6 @@ def extract(fragment, warnings=None, *, expected_sources=None):
     ids = ["bc-part" + n for n in numbers]
     if parser.headings != ids or parser.targets != ["#" + name for name in ids]:
         raise ValueError("Check TOC links and heading ids")
-    if parser.pre_count != len(parser.blocks):
-        raise ValueError("Expected one code block per pre")
     if any(group != numbers for group in parser.numbers.values()):
         raise ValueError("Check TOC and heading numbers")
     if parser.long_count * 10 > parser.paragraphs:
@@ -330,9 +351,24 @@ def extract(fragment, warnings=None, *, expected_sources=None):
             raise ValueError("Expected a JSON array of source URLs")
         if set(expected_sources) != parser.source_urls:
             raise ValueError("Reference URLs differ from the reviewed source list")
+    if expected_concepts is not None:
+        if not isinstance(expected_concepts, list) or not all(
+                isinstance(label, str) and label.strip() for label in expected_concepts):
+            raise ValueError("Expected a JSON array of concept labels")
+        if [" ".join(label.split()) for label in expected_concepts] != parser.concept_labels:
+            raise ValueError("Concept labels or their order differ from the reviewed list")
     if warnings is not None:
         warnings.extend(parser.warnings)
     return parser.blocks
+
+
+def read_list(path):
+    if path is None:
+        return None
+    values = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(values, list):
+        raise ValueError(f"Expected a JSON array in {path}")
+    return values
 
 
 def main():
@@ -340,20 +376,17 @@ def main():
     cli.add_argument("html", type=Path)
     cli.add_argument("--expected", type=Path, help="JSON string array of reviewed code blocks")
     cli.add_argument("--expected-sources", type=Path, help="JSON array of reviewed endnote URLs")
+    cli.add_argument("--expected-concepts", type=Path, help="JSON array of reviewed concept labels in reading order")
     cli.add_argument("--review", action="store_true", help="Return 1 for editorial review warnings")
     args = cli.parse_args()
     try:
         warnings = []
-        expected_sources = None
-        if args.expected_sources:
-            expected_sources = json.loads(args.expected_sources.read_text(encoding="utf-8"))
-            if expected_sources is None:
-                raise ValueError("Expected an array, got null")
         blocks = extract(args.html.read_text(encoding="utf-8"), warnings,
-                         expected_sources=expected_sources)
+                         expected_sources=read_list(args.expected_sources),
+                         expected_concepts=read_list(args.expected_concepts))
         for warning in warnings:
             print(f"경고 {warning}", file=sys.stderr)
-        if args.expected and json.loads(args.expected.read_text(encoding="utf-8")) != blocks:
+        if args.expected and read_list(args.expected) != blocks:
             raise ValueError("Published code differs from reviewed blocks")
     except (ValueError, OSError) as error:
         cli.error(str(error))

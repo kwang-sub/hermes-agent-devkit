@@ -11,7 +11,6 @@
   text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 /* Book Club의 문단 여백 초기화보다 우선한다. 표, 인용, 코드, 목차는 제외한다. */
 #article-view .bc-note .bc-text > p {
@@ -37,22 +36,28 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Book Club A+ v0.8.3 보완 시작 */
 /* Book Club A+ 본문 강조 시작 */
-/* 기존 스킨의 인라인 코드 배경만 지운다. pre > code와 구문 강조는 유지한다. */
+/* v0.8.3 — 이전 스킨이 나중에 불러와져도 인라인 코드에만 적용한다.
+   #article-view가 없는 시안은 본문 구조로 범위를 제한한다. */
+.bc-note .bc-grid > .bc-text > code,
+.bc-note .bc-grid > .bc-text :not(pre) > code,
 #article-view .bc-note .bc-text > code,
 #article-view .bc-note .bc-text :not(pre) > code {
   font: inherit;
   letter-spacing: inherit;
   color: #07695e;
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
   overflow-wrap: anywhere;
 }
+.bc-note .bc-text > p > strong,
 #article-view .bc-note .bc-text > p > strong {
   font-weight: 700;
   background: transparent;
 }
+.bc-note .bc-text > p:not(.bc-keypoint) > strong.bc-concept,
 #article-view .bc-note .bc-text > p:not(.bc-keypoint) > strong.bc-concept {
   color: #115b51;
   background: #e1f4ee;
@@ -61,11 +66,82 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+.bc-note .bc-text > p.bc-keypoint > strong,
 #article-view .bc-note .bc-text > p.bc-keypoint > strong {
   color: #00695e;
   font-size: 1.125em;
 }
 /* Book Club A+ 본문 강조 끝 */
+
+/* 일반 문단은 자연스럽게 줄을 채운다. 짧은 결론만 가운데로 균형을 맞춘다. */
+#article-view .bc-note .bc-text > p,
+#article-view .bc-note .bc-text .bc-callout p {
+  text-wrap: wrap;
+}
+#article-view .bc-note .bc-text > p.bc-keypoint { text-wrap: balance; }
+
+/* 게시된 글의 Highlight.js 색과 새 글의 수동 구문 색을 같은 배경에 맞춘다. */
+.bc-note .bc-text .bc-example pre {
+  background: #12232d;
+  color: #ecf2fa;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  white-space: pre;
+}
+.bc-note .bc-text .bc-example pre > code {
+  background: transparent;
+  color: inherit;
+  white-space: inherit;
+  text-align: left;
+}
+.bc-note .bc-text .bc-example pre code [class*="hljs-"] {
+  color: #ecf2fa;
+  background: transparent;
+}
+.bc-note .bc-text .bc-example pre code .hljs-keyword,
+.bc-note .bc-text .bc-example pre code .hljs-selector-tag,
+.bc-note .bc-text .bc-example pre code .hljs-meta,
+.bc-note .bc-text .bc-example pre code .bc-c7adff { color: #c7adff; }
+.bc-note .bc-text .bc-example pre code .hljs-string,
+.bc-note .bc-text .bc-example pre code .hljs-regexp,
+.bc-note .bc-text .bc-example pre code .hljs-addition,
+.bc-note .bc-text .bc-example pre code .bc-a3e9c1 { color: #a3e9c1; }
+.bc-note .bc-text .bc-example pre code .hljs-title,
+.bc-note .bc-text .bc-example pre code .hljs-attr,
+.bc-note .bc-text .bc-example pre code .hljs-attribute,
+.bc-note .bc-text .bc-example pre code .hljs-variable,
+.bc-note .bc-text .bc-example pre code .bc-97d8ff { color: #97d8ff; }
+.bc-note .bc-text .bc-example pre code .hljs-name,
+.bc-note .bc-text .bc-example pre code .hljs-number,
+.bc-note .bc-text .bc-example pre code .hljs-built_in,
+.bc-note .bc-text .bc-example pre code .hljs-type,
+.bc-note .bc-text .bc-example pre code .hljs-literal,
+.bc-note .bc-text .bc-example pre code .bc-ffcf91 { color: #ffcf91; }
+.bc-note .bc-text .bc-example pre code .hljs-comment { color: #b4c6cf; }
+.bc-note .bc-text .bc-example pre code .hljs-deletion { color: #ffaaa5; }
+
+/* 표 안에서만 가로 스크롤을 허용하고, 설명 열에는 남는 폭을 준다. */
+.bc-note .bc-text { min-width: 0; }
+#article-view .bc-note .wide { overflow-x: auto; max-width: 100%; }
+#article-view .bc-note .wide table { min-width: 34em; width: 100%; table-layout: auto; }
+#article-view .bc-note .wide td,
+#article-view .bc-note .wide th {
+  vertical-align: top;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#article-view .bc-note .wide tr > :first-child { min-width: 9em; }
+#article-view .bc-note .wide tr > td:first-child > code:only-child {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+#article-view .bc-note .wide table.bc-compact-key tr > :first-child { width: 1%; }
+#article-view .bc-note .wide table.bc-compact-key td:first-child > code:only-child {
+  white-space: nowrap;
+}
+/* Book Club A+ v0.8.3 보완 끝 */
 #article-view .bc-note .bc-callout {
   margin: 26px auto;
   padding: 16px 20px;
@@ -105,9 +181,6 @@
   line-height: 1.55;
   text-align: center;
 }
-#article-view .bc-note .wide { overflow-x: auto; max-width: 100%; }
-#article-view .bc-note .wide table { min-width: 34em; width: 100%; }
-#article-view .bc-note .wide :is(td, th) { vertical-align: top; overflow-wrap: anywhere; }
 
 /* 글 끝의 참고 자료 */
 #article-view .bc-note .bc-sources {
