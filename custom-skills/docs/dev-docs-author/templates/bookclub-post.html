@@ -13,13 +13,14 @@
       <p>새 제목을 입력했는데 새로고침하면 왜 원래대로 돌아올까요?</p>
       <h2 id="bc-part01"><span>01</span>입력값과 화면 표시</h2>
       <h3>브라우저에서 입력값 읽기</h3>
-      <p>먼저 제목 입력칸에 <code>HTML5</code>를 입력해 보세요.</p>
+      <p>입력 요소의 <strong class="bc-concept">value 프로퍼티</strong>에는 지금 입력칸에 보이는 값이 담깁니다.</p>
+      <p>제목 입력칸에 HTML5를 입력하고 콘솔에서 <code>value</code>를 읽어 보세요.</p>
       <div class="bc-example">
         <div class="bc-caption"><b>제목 읽기</b>JavaScript</div>
         <pre><code><span class="bc-c7adff">const</span> title = document.querySelector('input[name="title"]').value;
 console.log(title);</code></pre>
       </div>
-      <p class="bc-keypoint"><strong>콘솔에는 <code>HTML5</code>가 찍힙니다.</strong></p>
+      <p>콘솔에 HTML5가 보이죠. 이 코드는 <strong>브라우저에서 입력값을 읽기만</strong> 합니다.</p>
       <div class="bc-callout bc-tip"><strong>실무 팁</strong><p>Network 탭을 비우고 다시 입력해 보세요. 저장 요청이 보이나요?</p></div>
       <h2 id="bc-part02"><span>02</span>저장 요청</h2>
       <p>이 예제에서는 저장 버튼을 누를 때 변경한 제목을 서버로 보냅니다.</p>
@@ -29,6 +30,7 @@ console.log(title);</code></pre>
         <tbody><tr><td>입력</td><td>입력칸</td></tr><tr><td>저장</td><td>Network 탭</td></tr></tbody>
       </table></div>
       <p class="bc-break">이제 요청 본문에 새 제목이 담겼는지 확인해 보세요.</p>
+      <p class="bc-keypoint"><strong>입력칸의 값이 바뀌어도 저장 요청은 버튼을 누를 때 전송됩니다.</strong></p>
       <div class="bc-callout bc-warning"><strong>주의</strong><p>응답을 받지 못해도 서버에서는 이미 저장을 마쳤을 수 있습니다.</p></div>
       <div class="bc-sources">
         <strong>참고 자료</strong>
