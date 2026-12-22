@@ -18,7 +18,12 @@ _PROCESS_EXECUTION_LIB = _PROJECT_ROOT / 'custom-skills' / '_lib'
 if str(_PROCESS_EXECUTION_LIB) not in sys.path:
     sys.path.insert(0, str(_PROCESS_EXECUTION_LIB))
 
+_VERIFICATION_DIR = str(Path(__file__).resolve().parent)
+if _VERIFICATION_DIR not in sys.path:
+    sys.path.insert(0, _VERIFICATION_DIR)
+
 from process_execution import run_capture as run_process_capture
+from verification_common import safe_id
 
 DEFAULT_CAPABILITY_TIMEOUT = int(os.getenv('HERMES_GRADLE_CAPABILITY_TIMEOUT_SECONDS', '180'))
 DEFAULT_VERIFY_TIMEOUT = int(os.getenv('HERMES_GRADLE_VERIFY_TIMEOUT_SECONDS', '240'))
@@ -63,10 +68,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument('--dry-run-timeout', type=int, default=DEFAULT_DRY_RUN_TIMEOUT)
     p.add_argument('--launcher', default=os.getenv('HERMES_JAVA_LAUNCHER', 'hermes-java'))
     return p.parse_args()
-
-
-def safe_id(value: str) -> str:
-    return ''.join(ch if ch.isalnum() or ch in '._-' else '_' for ch in value)
 
 
 def session_guard_path() -> Path | None:

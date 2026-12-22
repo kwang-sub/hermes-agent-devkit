@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
-import hashlib
-import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 import time
+
+_VERIFICATION_DIR = str(Path(__file__).resolve().parent)
+if _VERIFICATION_DIR not in sys.path:
+    sys.path.insert(0, _VERIFICATION_DIR)
+
+import verification_common as common
 
 DEFAULT_VERIFY_TIMEOUT = int(os.getenv("HERMES_GRADLE_VERIFY_TIMEOUT_SECONDS", "600"))
 MAX_VERIFY_TIMEOUT = 600
@@ -86,52 +89,6 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def safe_id(value: str) -> str:
-    return "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in value)
-
-
-def ensure_within_workspace(workspace: Path, raw: str) -> tuple[str, Path]:
-    candidate = Path(raw)
-    path = candidate.resolve() if candidate.is_absolute() else (workspace / candidate).resolve()
-    try:
-        relative = path.relative_to(workspace).as_posix()
-    except ValueError as exc:
-        raise ValueError(f"scope path escapes workspace: {raw}") from exc
-    return relative, path
-
-
-def resolved_scope_paths(workspace: Path, requested: list[str]) -> list[tuple[str, Path]]:
-    items: dict[str, Path] = {}
-    for raw in requested:
-        relative, path = ensure_within_workspace(workspace, raw)
-        if not path.is_file():
-            raise ValueError(f"scope path is not a file: {raw}")
-        items[relative] = path
-    for raw in AUTO_SCOPE_PATHS:
-        relative, path = ensure_within_workspace(workspace, raw)
-        if path.is_file():
-            items.setdefault(relative, path)
-    return sorted(items.items())
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def scope_sha256(scope: list[tuple[str, Path]]) -> str:
-    digest = hashlib.sha256()
-    for relative, path in scope:
-        digest.update(relative.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    return digest.hexdigest()
-
-
 def request_payload(
     *,
     workspace: Path,
@@ -149,41 +106,8 @@ def request_payload(
         "tests": sorted(set(tests)),
         "scope_paths": [relative for relative, _ in scope],
         "engine_sha256": engine_sha256,
+        "cached_helper_sha256": common.cached_helper_sha256(Path(__file__).resolve()),
     }
-
-
-def request_sha256(payload: dict[str, object]) -> str:
-    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-
-
-def evidence_path(root: Path, workspace: Path, request_sha: str) -> Path:
-    return root / safe_id(workspace.name or "workspace") / f"{request_sha}.json"
-
-
-def load_evidence(path: Path) -> dict[str, object] | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, OSError, json.JSONDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def remove_evidence(path: Path) -> None:
-    try:
-        path.unlink()
-    except FileNotFoundError:
-        pass
-
-
-def write_evidence(path: Path, data: dict[str, object]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
-    temp.write_text(
-        json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    temp.replace(path)
 
 
 def emit_identity(
@@ -232,26 +156,6 @@ def build_engine_command(
         if value is not None:
             cmd.extend([option, str(value)])
     return cmd
-
-
-def run_engine_streaming(cmd: list[str]) -> tuple[int, str, float]:
-    """Stream engine output immediately while retaining it for evidence parsing."""
-    started = time.monotonic()
-    proc = subprocess.Popen(
-        cmd,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        bufsize=1,
-    )
-    captured: list[str] = []
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        captured.append(line)
-        sys.stdout.write(line)
-        sys.stdout.flush()
-    returncode = proc.wait()
-    return returncode, "".join(captured), time.monotonic() - started
 
 
 def result_status(output: str, returncode: int) -> str:
@@ -348,13 +252,13 @@ def main() -> int:
         return 2
 
     try:
-        scope = resolved_scope_paths(workspace, args.scope_path)
+        scope = common.resolved_scope_paths(workspace, args.scope_path, AUTO_SCOPE_PATHS)
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
     task = args.task or ("compileJava" if args.mode == "COMPILE" else "test")
-    engine_sha = sha256_file(engine)
+    engine_sha = common.sha256_file(engine)
     payload = request_payload(
         workspace=workspace,
         mode=args.mode,
@@ -363,9 +267,9 @@ def main() -> int:
         scope=scope,
         engine_sha256=engine_sha,
     )
-    request_sha = request_sha256(payload)
-    before_sha = scope_sha256(scope)
-    evidence = evidence_path(Path(args.evidence_root), workspace, request_sha)
+    request_sha = common.request_sha256(payload)
+    before_sha = common.scope_sha256(scope)
+    evidence = common.evidence_path(Path(args.evidence_root), workspace, request_sha)
     emit_identity(
         request_sha=request_sha,
         scope_sha=before_sha,
@@ -373,14 +277,8 @@ def main() -> int:
         timeout=args.verification_timeout,
     )
 
-    cached = load_evidence(evidence)
-    if (
-        cached
-        and not args.no_reuse
-        and cached.get("status") == "PASS"
-        and cached.get("request_sha256") == request_sha
-        and cached.get("scope_sha256") == before_sha
-    ):
+    cached = common.reusable_evidence(evidence, request_sha, before_sha, no_reuse=args.no_reuse)
+    if cached:
         print("VERIFICATION_PHASE_START=CACHE_REUSE")
         print("VERIFICATION_PHASE_END=CACHE_REUSE")
         print("VERIFICATION_PHASE_RESULT=PASS")
@@ -395,11 +293,6 @@ def main() -> int:
         print("GRADLE_BLOCKER=NONE")
         print(f"VERIFICATION_TOTAL_DURATION_SECONDS={time.monotonic() - total_started:.1f}")
         return 0
-
-    # A scope mismatch or previous non-reusable artifact invalidates the old PASS
-    # before any fresh execution. A failed/blocked fresh run must never fall back
-    # to an older PASS if source later changes again.
-    remove_evidence(evidence)
 
     preflight = None
     if args.mode == "TARGETED_TEST" and not args.skip_compile_preflight:
@@ -432,7 +325,7 @@ def main() -> int:
                 else DEFAULT_PREFLIGHT_DRY_RUN_TIMEOUT
             ),
         )
-        preflight_rc, preflight_output, preflight_duration = run_engine_streaming(preflight_cmd)
+        preflight_rc, preflight_output, preflight_duration = common.run_engine_streaming(preflight_cmd)
         preflight_status = emit_phase_end(
             phase_name,
             output=preflight_output,
@@ -451,7 +344,7 @@ def main() -> int:
             return preflight_rc or 1
 
         try:
-            after_preflight_sha = scope_sha256(scope)
+            after_preflight_sha = common.scope_sha256(scope)
         except OSError as exc:
             print(f"ERROR: failed to fingerprint verification scope after preflight: {exc}", file=sys.stderr)
             return 2
@@ -480,7 +373,7 @@ def main() -> int:
         diagnostic_timeout=args.diagnostic_timeout,
         dry_run_timeout=args.dry_run_timeout,
     )
-    result_returncode, result_stdout, result_duration = run_engine_streaming(cmd)
+    result_returncode, result_stdout, result_duration = common.run_engine_streaming(cmd)
     primary_status = emit_phase_end(
         primary_phase,
         output=result_stdout,
@@ -489,7 +382,7 @@ def main() -> int:
     )
 
     try:
-        after_sha = scope_sha256(scope)
+        after_sha = common.scope_sha256(scope)
     except OSError as exc:
         print(f"ERROR: failed to fingerprint verification scope after run: {exc}", file=sys.stderr)
         return 2
@@ -512,7 +405,7 @@ def main() -> int:
                 primary_command = line.split("=", 1)[1]
             elif line.startswith("PRIMARY_DURATION_SECONDS="):
                 primary_duration = line.split("=", 1)[1]
-        write_evidence(
+        common.write_evidence(
             evidence,
             {
                 "status": "PASS",

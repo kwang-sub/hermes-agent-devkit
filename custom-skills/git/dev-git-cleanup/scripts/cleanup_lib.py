@@ -3,17 +3,37 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
+import sys
 from typing import Any
 
 
 class CleanupError(RuntimeError):
     pass
+
+
+# 대상 저장소나 PYTHONPATH에서 같은 이름의 모듈을 가져오지 않는다.
+_scripts = Path(__file__).resolve().parent
+_helper = _scripts / "devkit_git.py"
+if not _helper.is_file() and _scripts.parent.parent.name == "git":
+    _helper = _scripts.parents[2] / "_lib/devkit_git.py"
+if not _helper.is_file():
+    print("STATUS=blocked\nERROR=Provide custom-skills/_lib/devkit_git.py or bundle it in scripts/", file=sys.stderr)
+    raise SystemExit(2)
+_spec = importlib.util.spec_from_file_location("devkit_git", _helper)
+_git = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_git)
+
+_checks = _git.GitChecks(CleanupError)
+run = _checks.run
+head_sha = _checks.head_sha
+is_eol_only_worktree_change = _checks.is_eol_only_worktree_change
+emit = _git.emit
 
 
 @dataclass(frozen=True)
@@ -64,36 +84,6 @@ class CleanupInspection:
     fingerprint: str
 
 
-def run(
-    args: list[str],
-    *,
-    cwd: Path,
-    check: bool = True,
-    text: bool = True,
-    env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess:
-    completed = subprocess.run(
-        args,
-        cwd=str(cwd),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=text,
-        env=env,
-    )
-    if check and completed.returncode != 0:
-        stdout = completed.stdout if text else completed.stdout.decode("utf-8", "replace")
-        stderr = completed.stderr if text else completed.stderr.decode("utf-8", "replace")
-        detail = (stdout + "\n" + stderr).strip()
-        raise CleanupError(f"command failed ({completed.returncode}): {' '.join(args)}\n{detail}")
-    return completed
-
-
-def emit(key: str, value: object) -> None:
-    if value is None:
-        value = ""
-    print(f"{key}={value}")
-
-
 def resolve_workspace(value: str) -> Path:
     workspace = Path(value).expanduser().resolve()
     if not workspace.is_dir():
@@ -121,10 +111,6 @@ def current_branch(root: Path) -> str:
     if not branch:
         raise CleanupError("detached HEAD worktree cannot be cleaned automatically")
     return branch
-
-
-def head_sha(root: Path) -> str:
-    return run(["git", "rev-parse", "HEAD"], cwd=root).stdout.strip()
 
 
 def remote_url(root: Path, remote: str) -> str:
@@ -175,48 +161,6 @@ def parse_status(raw: bytes) -> list[tuple[str, str, str | None]]:
         rows.append((status, path, original))
         index += 1
     return rows
-
-
-def _normalize_crlf(value: bytes) -> bytes:
-    return value.replace(b"\r\n", b"\n")
-
-
-def _looks_utf8_text(value: bytes) -> bool:
-    if b"\x00" in value:
-        return False
-    try:
-        value.decode("utf-8")
-    except UnicodeDecodeError:
-        return False
-    return True
-
-
-def _index_blob(root: Path, path: str) -> bytes | None:
-    result = run(["git", "show", f":{path}"], cwd=root, check=False, text=False)
-    if result.returncode != 0:
-        return None
-    return result.stdout
-
-
-def is_eol_only_worktree_change(
-    root: Path,
-    row: tuple[str, str, str | None],
-) -> bool:
-    status, path, original = row
-    if status != " M" or original is not None:
-        return False
-    target = root / path
-    if not target.is_file() or target.is_symlink():
-        return False
-    index = _index_blob(root, path)
-    if index is None:
-        return False
-    worktree = target.read_bytes()
-    if index == worktree:
-        return False
-    if not (_looks_utf8_text(index) and _looks_utf8_text(worktree)):
-        return False
-    return _normalize_crlf(index) == _normalize_crlf(worktree)
 
 
 def encode_status_rows(rows: list[tuple[str, str, str | None]]) -> bytes:

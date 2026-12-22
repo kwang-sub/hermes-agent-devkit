@@ -1,7 +1,7 @@
 ---
 name: dev-git-cleanup
 description: 병합 여부를 확인하고 선택한 워크트리와 로컬·원격 브랜치를 정리한다.
-version: 0.5.1
+version: 0.5.2
 author: local
 platforms: [linux]
 metadata:
@@ -29,6 +29,8 @@ PR merge 완료
 ```
 
 기본 `dev-worktree-remove`와 달리 local/remote 브랜치 삭제까지 다룰 수 있는 게시 후 정리 전용 스킬이다. Standard 프로필·Kanban worker 없이 직접 실행한다. 일반 Worktree 제거 요청에는 `dev-worktree-remove`를 우선 사용한다.
+
+DevKit에서는 공통 모듈 `custom-skills/_lib/devkit_git.py`를 사용한다. 이 스킬만 따로 배포할 때는 같은 버전의 모듈을 스킬의 `scripts/`에 함께 넣는다.
 
 ## 독립 실행 원칙
 
@@ -283,5 +285,5 @@ dev-git-cleanup: merge 후 worktree/승인된 브랜치 cleanup (DevKit 단독)
 ## 회귀 검증
 
 ```bash
-python3 custom-skills/git/dev-git-cleanup/tests/test_workspace_cleanup.py
+python3 -m unittest discover -s custom-skills/git/dev-git-cleanup/tests
 ```
