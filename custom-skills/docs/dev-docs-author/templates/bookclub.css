@@ -37,7 +37,35 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#article-view .bc-note .bc-keypoint strong { color: #00695e; font-size: 1.125em; }
+/* Book Club A+ 본문 강조 시작 */
+/* 기존 스킨의 인라인 코드 배경만 지운다. pre > code와 구문 강조는 유지한다. */
+#article-view .bc-note .bc-text > code,
+#article-view .bc-note .bc-text :not(pre) > code {
+  font: inherit;
+  letter-spacing: inherit;
+  color: #07695e;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+#article-view .bc-note .bc-text > p > strong {
+  font-weight: 700;
+  background: transparent;
+}
+#article-view .bc-note .bc-text > p:not(.bc-keypoint) > strong.bc-concept {
+  color: #115b51;
+  background: #e1f4ee;
+  padding: 0.04em 0.22em;
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+#article-view .bc-note .bc-text > p.bc-keypoint > strong {
+  color: #00695e;
+  font-size: 1.125em;
+}
+/* Book Club A+ 본문 강조 끝 */
 #article-view .bc-note .bc-callout {
   margin: 26px auto;
   padding: 16px 20px;
@@ -71,10 +99,11 @@
   border-bottom: 1px solid #d9e6e4;
   background: transparent;
   color: #153b39;
-  font-size: 1.15em;
+  font-family: inherit;
+  font-size: 1.125em;
   font-weight: 700;
   line-height: 1.55;
-  text-align: left;
+  text-align: center;
 }
 #article-view .bc-note .wide { overflow-x: auto; max-width: 100%; }
 #article-view .bc-note .wide table { min-width: 34em; width: 100%; }

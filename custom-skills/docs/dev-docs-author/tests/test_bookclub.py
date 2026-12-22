@@ -75,6 +75,62 @@ class BookClubTests(unittest.TestCase):
         self.assertEqual(self.review(re.sub(r"<h3>.*?</h3>", "", BODY)), "")
         self.assertIn("H3", self.review(BODY.replace('<div class="toc">', '<div class="toc"><h3>세부 주제</h3>')))
 
+    def test_definition_is_unique_across_sections_even_with_case_and_spacing(self):
+        first = '<p><strong class="bc-concept">React 상태</strong>는 컴포넌트의 기억입니다.</p>'
+        repeat = '<p><strong class="bc-concept"> react&nbsp; 상태 </strong></p>'
+        sample = BODY.replace('<h3>', first + '<h3>', 1)
+        second = '<h2 id="bc-part02">'
+        self.assertEqual(self.review(sample), "")
+        self.assertIn("bc-concept 중복", self.review(sample.replace(second, repeat + second)))
+        end = '<div class="bc-sources">'
+        self.assertIn("bc-concept 중복", self.review(sample.replace(end, repeat + end)))
+        self.assertEqual(self.review(sample.replace(second, '<p><code>React 상태</code></p>' + second)), "")
+
+    def test_emphasis_is_optional_and_limited_to_prose(self):
+        sample = re.sub(r'<p class="bc-keypoint">.*?</p>', '', BODY)
+        sample = re.sub(r'(<p>.*?)<strong[^>]*>(.*?)</strong>', r'\1\2', sample)
+        self.assertEqual(self.review(sample), "")
+        many = "<strong>가</strong><b>나</b><strong>다</strong>"
+        sample = sample.replace("<td>입력</td>", f"<td>{many}</td>")
+        sample = sample.replace('실무 팁</strong><p>', '실무 팁</strong><p>' + many)
+        self.assertEqual(self.review(sample), "")
+        row = '<p><strong class="bc-concept">상태</strong><strong>원리</strong>' + '<code>id</code>' * 3
+        self.assertEqual(self.review(sample.replace("<p>", row + "</p><p>", 1)), "")
+        self.assertIn("강조 세 곳", self.review(sample.replace("<p>", row + "<b>결과</b></p><p>", 1)))
+
+    def test_concept_requires_plain_text_in_a_prose_strong(self):
+        concept = '<strong class="bc-concept">상태</strong>'
+        for row in (f"<h3>{concept}</h3>", '<p><code class="bc-concept">id</code></p>',
+                    f'<p class="bc-keypoint">{concept}</p>', f'<p><span>{concept}</span></p>',
+                    '<p><strong class="bc-concept"> </strong></p>',
+                    '<p><strong class="bc-concept"><code>state</code></strong></p>'):
+            with self.subTest(row=row):
+                self.assertIn("bc-concept", self.review(BODY.replace('<h3>', row + '<h3>', 1)))
+
+    def test_only_h2_resets_keypoints(self):
+        key = '<p class="bc-keypoint"><strong>입력과 저장</strong></p>'
+        sample = BODY.replace("<h3>", key + "<h3>", 1)
+        self.assertEqual(self.review(sample), "")
+        self.assertIn("H2 한 절", self.review(sample.replace("</h3>", "</h3>" + key, 1)))
+        self.assertEqual(self.review(sample.replace("입력과 저장", "<code>value</code>의 변화")), "")
+        for invalid in ('<p class="bc-keypoint">결론</p>', '<div class="bc-keypoint">결론</div>',
+                        key.replace("입력과 저장", "입력과 <b>저장</b>"),
+                        key.replace("</strong>", "</strong>추가"), key.replace("입력과 저장", "")):
+            with self.subTest(invalid=invalid):
+                self.assertIn("bc-keypoint", self.review(BODY.replace("<h3>", invalid + "<h3>", 1)))
+
+    def test_bookclub_distinguishes_concepts_from_inline_and_block_code(self):
+        css = (ROOT / "templates/bookclub.css").read_text(encoding="utf-8")
+        rules = css.split("본문 강조 시작 */")[1].split("/* Book Club A+ 본문 강조 끝")[0]
+        self.assertIn('<strong class="bc-concept">', BODY)
+        self.assertIn('<code>value</code>', BODY)
+        self.assertRegex(rules, r'\.bc-text :not\(pre\) > code\s*\{[^}]*background: transparent')
+        self.assertNotRegex(rules, r'pre\s*>\s*code\s*\{')
+        self.assertRegex(rules, r'strong\.bc-concept\s*\{[^}]*background: #e1f4ee')
+        self.assertRegex(rules, r'> p > strong\s*\{[^}]*background: transparent')
+        self.assertRegex(rules, r'p\.bc-keypoint > strong\s*\{[^}]*color: #00695e')
+        self.assertRegex(css, r'\.bc-text > h3\s*\{[^}]*text-align: center')
+
     def test_sources_are_optional_unique_and_last(self):
         sources = BODY[BODY.index('<div class="bc-sources">'):].rsplit('</div>', 3)[0].strip()
         self.assertEqual(self.review(BODY.replace(sources, "")), "")
@@ -126,6 +182,7 @@ class BookClubTests(unittest.TestCase):
             article = Path(tmp) / "post.html"
             for content, status in [(BODY, 0), (BODY.replace('입력값과 화면 표시', 'props', 1), 1),
                                     (BODY.replace('참고 자료', '관련 문서'), 1),
+                                    (BODY.replace('<p>', '<p>' + '<strong>값</strong>' * 3, 1), 1),
                                     (BODY + '<script></script>', 2)]:
                 article.write_text(content, encoding="utf-8")
                 result = subprocess.run(

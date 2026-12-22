@@ -34,7 +34,9 @@ class Article(HTMLParser):
         self.titles = []
         self.sources_seen = False
         self.source_urls = set()
-        self.sources = None
+        self.subtree = None
+        self.concepts = {}
+        self.keypoint_seen = False
         # Keep punctuation in code and link labels out of sentence counts.
         self.prose = []
         self.paragraphs = 0
@@ -100,14 +102,22 @@ class Article(HTMLParser):
             if self.sources_seen or tag != "div" or "bc-text" not in scope:
                 self.warn("div.bc-sources는 bc-text 바로 아래 한 번만 사용")
             self.sources_seen = True
-            if self.sources is None and tag not in VOID:
-                # Only the small source list needs a tree. Reuse the HTML events.
-                self.sources = TreeBuilder()
-                self.source_depth = len(self.stack)
-        if self.sources is not None:
-            self.sources.start(tag, props)
+        paragraph = tag == "p" and "bc-text" in scope and not classes.intersection(BLOCK_GROUPS)
+        if "bc-keypoint" in classes and not paragraph:
+            self.warn("bc-keypoint는 본문 직속 p에만 사용")
+        if "bc-concept" in classes and (tag != "strong" or parent != "p" or len(self.stack) < 2
+                or "bc-text" not in self.stack[-2][1] or "bc-keypoint" in scope):
+            self.warn("bc-concept는 일반 본문 p 바로 아래 strong에만 사용")
+        # Reuse the parser events for one prose paragraph or the source list at a time.
+        if self.subtree is None and tag not in VOID and (paragraph or "bc-sources" in classes):
+            self.subtree = TreeBuilder()
+            self.subtree_depth = len(self.stack)
+            self.subtree_line = self.getpos()[0]
+            self.collecting_sources = "bc-sources" in classes
+        if self.subtree is not None:
+            self.subtree.start(tag, props)
             if tag in VOID:
-                self.sources.end(tag)
+                self.subtree.end(tag)
         if tag == "details":
             if "bc-text" not in scope or self.summary_seen is not None:
                 raise ValueError("Expected details directly inside bc-text")
@@ -136,6 +146,7 @@ class Article(HTMLParser):
         if tag == "h2":
             if "bc-text" not in scope:
                 raise ValueError("Heading outside bc-text")
+            self.keypoint_seen = False
             self.headings.append(props.get("id"))
             self.start_capture(tag)
         if tag == "a" and "toc" in scope:
@@ -162,9 +173,31 @@ class Article(HTMLParser):
     def warn(self, message, line=None):
         self.warnings.append(f"{line or self.getpos()[0]}행: {message}")
 
-    def review_sources(self):
-        section = self.sources.close()
-        self.sources = None
+    def review_emphasis(self, paragraph, line):
+        bold_count = sum(node.tag in {"strong", "b"} for node in paragraph.iter())
+        if "bc-keypoint" in paragraph.get("class", "").split():
+            if self.keypoint_seen:
+                self.warn("H2 한 절에 bc-keypoint는 최대 한 번 사용", line)
+            self.keypoint_seen = True
+            if (len(paragraph) != 1 or paragraph[0].tag != "strong" or bold_count != 1
+                    or not text_of(paragraph[0]) or (paragraph.text or "").strip()
+                    or (paragraph[0].tail or "").strip()):
+                self.warn("p.bc-keypoint 안에 결론을 담은 strong 하나만 사용", line)
+            return
+        if bold_count > 2:
+            self.warn("한 문단에 강조 세 곳 이상", line)
+        for node in paragraph.findall("strong"):
+            if "bc-concept" not in node.get("class", "").split():
+                continue
+            term = text_of(node).casefold()
+            if not term or len(node):
+                self.warn("bc-concept 안에는 개념명만 텍스트로 작성", line)
+            elif term in self.concepts:
+                self.warn(f"bc-concept 중복 강조 (첫 표시 {self.concepts[term]}행)", line)
+            else:
+                self.concepts[term] = line
+
+    def review_sources(self, section):
         if (len(section) < 2 or section[0].tag != "strong"
                 or text_of(section[0]) != "참고 자료"):
             self.warn("bc-sources에 strong 제목 ‘참고 자료’와 출처 그룹 필요")
@@ -226,10 +259,10 @@ class Article(HTMLParser):
             self.warn("세 문단의 종결어미 반복", line)
 
     def handle_data(self, data):
-        if self.sources is not None:
-            if data.strip() and self.stack[-1][0] in {"div", "ul", "li"}:
+        if self.subtree is not None:
+            if self.collecting_sources and data.strip() and self.stack[-1][0] in {"div", "ul", "li"}:
                 self.warn("bc-sources의 제목과 링크 바깥에 본문이 남아 있음")
-            self.sources.data(data)
+            self.subtree.data(data)
         elif self.sources_seen and data.strip() and self.stack and "bc-text" in self.stack[-1][1]:
             self.warn("bc-sources 뒤에 본문이 남아 있음")
         if self.capture and self.number is None:
@@ -246,10 +279,15 @@ class Article(HTMLParser):
     def handle_endtag(self, tag):
         if not self.stack or self.stack.pop()[0] != tag:
             raise ValueError(f"Unbalanced {tag}")
-        if self.sources is not None:
-            self.sources.end(tag)
-            if len(self.stack) == self.source_depth:
-                self.review_sources()
+        if self.subtree is not None:
+            self.subtree.end(tag)
+            if len(self.stack) == self.subtree_depth:
+                node = self.subtree.close()
+                self.subtree = None
+                if self.collecting_sources:
+                    self.review_sources(node)
+                else:
+                    self.review_emphasis(node, self.subtree_line)
         if tag == "details":
             if not self.summary_seen:
                 raise ValueError("Missing summary")

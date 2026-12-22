@@ -21,8 +21,11 @@
 티스토리 게시용 요청은 기본적으로 Book Club A+ 본문을 만든다. 스킨 HTML과 A+ 및 가운데 정렬 CSS가 이미 적용된 환경을 가정한다. 글쓰기 HTML 모드에는 생성한 본문만 넣는다. 스킨을 교체하거나 발행하지 않는다.
 
 - 자연스러운 존댓말로 현상과 원인, 필요한 조치를 짧은 문단으로 나눈다. 실습은 독자가 확인할 수 있게 안내한다. 의미가 이어지는 두 문장을 억지로 끊지 않는다.
-- [본문 예시](../custom-skills/docs/dev-docs-author/templates/bookclub-post.html)처럼 소제목과 번호는 왼쪽, 일반 본문은 가운데, 코드·표·목차·절차 목록은 왼쪽에 둔다. 스킨 CSS 끝에 [추가 CSS](../custom-skills/docs/dev-docs-author/templates/bookclub.css)를 한 번 적용한다. [작성 기준](../custom-skills/docs/dev-docs-author/references/blog-readability.md)에 따라 H2와 같은 목차, 하위 H3, 강조 문장, 참고·주의·실무 팁, 선택적인 코드 접기를 사용한다. 검사기의 표준 오류 경고는 편집 후 다시 확인하며 표준 출력의 코드 JSON은 유지된다. 번호 디자인과 가로폭, 접이식 목차는 공통 스킨이 처리한다. 다른 스킨이나 문체를 지정하면 사용자 요청을 따른다.
-- 목차와 H2는 번호를 제외하고 공백 정리 후 완전 일치해야 한다. 기술별 참고 자료는 마지막에 한 번만 둔다. 새 주제는 새 문단에 둔다. 이전 CSS 사용자는 [추가 CSS](../custom-skills/docs/dev-docs-author/templates/bookclub.css) 블록을 최신판으로 교체한다. 본문 문단은 0.85em, 전환 문단은 위쪽 1.8em 간격을 적용한다.
+- **v0.8.2 본문 강조**는 문답에서 선택한 작성 목적을 따른다. 개념 설명 글에서는 처음 정의하는 용어만 `<strong class="bc-concept">props</strong>`처럼 표시한다. 원리와 판단 기준은 굵게, 절의 결론은 배경 없이 진한 청록색으로 구분한다. 본문과 표의 인라인 코드는 글자색으로 구분하고 예제 블록은 구문 색상을 유지한다.
+- [본문 예시](../custom-skills/docs/dev-docs-author/templates/bookclub-post.html)처럼 번호가 있는 H2는 왼쪽, 일반 본문과 H3는 가운데, 코드·표·목차·절차 목록은 왼쪽에 둔다. 처음 설정할 때는 스킨 CSS 끝에 [추가 CSS](../custom-skills/docs/dev-docs-author/templates/bookclub.css)를 한 번 붙인다. 이전 버전의 추가 CSS가 있으면 해당 부분을 교체한다.
+- **기존 정렬과 참고 자료 디자인을 유지할 때**는 전체 교체 대신 `Book Club A+ 본문 강조 시작`부터 `Book Club A+ 본문 강조 끝`까지의 구간만 스킨 CSS 맨 끝에 추가한다. 스킨 HTML 변경은 필요 없다. 기존 글의 인라인 코드 배경도 사라지며 개념 강조는 본문에 표시한 곳에만 생긴다.
+- [작성 기준](../custom-skills/docs/dev-docs-author/references/blog-readability.md)에 따라 H2와 같은 목차, 하위 H3, 강조 문장, 참고·주의·실무 팁, 선택적인 코드 접기를 사용한다. 검사기의 표준 오류 경고는 편집 후 다시 확인하며 표준 출력의 코드 JSON은 유지된다. 번호 디자인과 가로폭, 접이식 목차는 공통 스킨이 처리한다. 다른 스킨이나 문체를 지정하면 사용자 요청을 따른다.
+- 목차와 H2는 번호를 제외하고 공백 정리 후 완전 일치해야 한다. 기술별 참고 자료는 마지막에 한 번만 둔다. 새 주제는 새 문단에 둔다. 본문 문단은 0.85em, 전환 문단은 위쪽 1.8em 간격을 적용한다.
 - 한국어 기술 블로그의 추천 문체는 [C안](../custom-skills/docs/dev-docs-author/references/blog-voice-ko.md)이다. C안을 선택하면 원고를 통독한 뒤 `humanizer-kr`로 한 차례 윤문하거나, 미설치·비호환이면 같은 표본으로 직접 다듬는다. 기존 프로필과 원고 샘플은 읽거나 저장하지 않는다. 사용자가 현재 요청에서 제공한 표본과 문체를 우선한다. 일반 업무 문서·원문 보존 변환에는 적용하지 않는다.
 - `check_bookclub.py article.html --expected reviewed.json --expected-sources sources.json --review`가 1이면 재편집 후 재검사하고 남은 경고를 보고한다. 목차·출처 형식은 반드시 고친다. 2는 오류다. `sources.json`은 원본에서 보존할 하단 자료 URL을 추린 배열이다. 원래 명령에서 `--review`를 생략하면 경고만으로 실패하지 않는다.
 - Pandoc은 선택 사항이다. 기본 경로가 실패하면 같은 승인 범위에서 설치된 markdown-it, Python의 markdown-it-py, 직접 HTML 작성 순으로 진행한다. 특정 도구를 필수로 요청한 경우에는 지정 도구만 사용한다.
