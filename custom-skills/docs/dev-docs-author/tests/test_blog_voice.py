@@ -55,7 +55,7 @@ class KoreanBlogVoiceTests(unittest.TestCase):
             <p>회원이 모두 다르고 캐시가 비었다면 회원 조회가 10번 더 실행될 수 있습니다.</p>
             <h2 id="bc-part02"><span>02</span>fetch join으로 회원도 함께 조회하기</h2>
             <div class="bc-example"><div class="bc-caption"><b>주문과 회원</b>JPQL</div>
-              <pre><code>select o from OrderEntity o
+              <pre><code class="nohighlight">select o from OrderEntity o
   left join <span class="bc-c7adff">fetch</span> o.member</code></pre>
             </div>
             <p class="bc-break">같은 주문 10건으로 다시 실행해 보세요. 회원 조회 쿼리가 따로 찍히나요?</p>

@@ -21,13 +21,16 @@
 티스토리 게시용 요청은 기본적으로 Book Club A+ 본문을 만든다. 스킨 HTML과 A+ 및 가운데 정렬 CSS가 이미 적용된 환경을 가정한다. 글쓰기 HTML 모드에는 생성한 본문만 넣는다. 스킨을 교체하거나 발행하지 않는다.
 
 - 자연스러운 존댓말로 현상과 원인, 필요한 조치를 짧은 문단으로 나눈다. 실습은 독자가 확인할 수 있게 안내한다. 의미가 이어지는 두 문장을 억지로 끊지 않는다.
-- **v0.8.2 본문 강조**는 문답에서 선택한 작성 목적을 따른다. 개념 설명 글에서는 처음 정의하는 용어만 `<strong class="bc-concept">props</strong>`처럼 표시한다. 원리와 판단 기준은 굵게, 절의 결론은 배경 없이 진한 청록색으로 구분한다. 본문과 표의 인라인 코드는 글자색으로 구분하고 예제 블록은 구문 색상을 유지한다.
+- **v0.8.3 본문 강조**는 문답에서 선택한 작성 목적을 따른다. 개념 설명 글에서는 처음 정의하는 용어만 `<strong class="bc-concept">props</strong>`처럼 표시한다. 원리와 판단 기준은 굵게, 절의 결론은 배경 없이 진한 청록색으로 구분한다. 본문과 표의 인라인 코드는 글자색으로 구분하고 예제 블록은 구문 색상을 유지한다.
 - [본문 예시](../custom-skills/docs/dev-docs-author/templates/bookclub-post.html)처럼 번호가 있는 H2는 왼쪽, 일반 본문과 H3는 가운데, 코드·표·목차·절차 목록은 왼쪽에 둔다. 처음 설정할 때는 스킨 CSS 끝에 [추가 CSS](../custom-skills/docs/dev-docs-author/templates/bookclub.css)를 한 번 붙인다. 이전 버전의 추가 CSS가 있으면 해당 부분을 교체한다.
-- **기존 정렬과 참고 자료 디자인을 유지할 때**는 전체 교체 대신 `Book Club A+ 본문 강조 시작`부터 `Book Club A+ 본문 강조 끝`까지의 구간만 스킨 CSS 맨 끝에 추가한다. 스킨 HTML 변경은 필요 없다. 기존 글의 인라인 코드 배경도 사라지며 개념 강조는 본문에 표시한 곳에만 생긴다.
+- **이미 A+를 사용 중이라면** `Book Club A+ v0.8.3 보완 시작`부터 `Book Club A+ v0.8.3 보완 끝`까지 스킨 CSS 맨 끝에 한 번 추가한다. 같은 구간이 있으면 교체한다. 스킨 HTML과 기존 정렬·참고 자료 디자인은 그대로 둔다. 기존 글의 인라인 코드 배경도 사라지고 어두운 예제 블록의 색상이 바뀐다. 개념 강조는 본문에 표시한 곳에만 생긴다.
+- 글의 의미가 달라지는 곳에서 문단을 나눈다. 인라인 코드가 네 곳 이상인 문단은 반복 표현을 점검하고, 두 개념을 혼동하기 쉬운 절에는 짧은 결론을 선택적으로 둔다. 첫 열에 짧은 식별자만 있는 표에는 `table.bc-compact-key`를 쓴다.
+- 수동으로 색을 적용한 코드와 일반 출력에는 `<pre><code class="nohighlight">`를 사용한다. 스킨의 자동 구문 강조를 쓰려면 지원되는 언어 하나를 `language-typescript`처럼 명시한다. 기존 글의 언어 오인식은 해당 글의 HTML에서 수정한다.
 - [작성 기준](../custom-skills/docs/dev-docs-author/references/blog-readability.md)에 따라 H2와 같은 목차, 하위 H3, 강조 문장, 참고·주의·실무 팁, 선택적인 코드 접기를 사용한다. 검사기의 표준 오류 경고는 편집 후 다시 확인하며 표준 출력의 코드 JSON은 유지된다. 번호 디자인과 가로폭, 접이식 목차는 공통 스킨이 처리한다. 다른 스킨이나 문체를 지정하면 사용자 요청을 따른다.
 - 목차와 H2는 번호를 제외하고 공백 정리 후 완전 일치해야 한다. 기술별 참고 자료는 마지막에 한 번만 둔다. 새 주제는 새 문단에 둔다. 본문 문단은 0.85em, 전환 문단은 위쪽 1.8em 간격을 적용한다.
 - 한국어 기술 블로그의 추천 문체는 [C안](../custom-skills/docs/dev-docs-author/references/blog-voice-ko.md)이다. C안을 선택하면 원고를 통독한 뒤 `humanizer-kr`로 한 차례 윤문하거나, 미설치·비호환이면 같은 표본으로 직접 다듬는다. 기존 프로필과 원고 샘플은 읽거나 저장하지 않는다. 사용자가 현재 요청에서 제공한 표본과 문체를 우선한다. 일반 업무 문서·원문 보존 변환에는 적용하지 않는다.
-- `check_bookclub.py article.html --expected reviewed.json --expected-sources sources.json --review`가 1이면 재편집 후 재검사하고 남은 경고를 보고한다. 목차·출처 형식은 반드시 고친다. 2는 오류다. `sources.json`은 원본에서 보존할 하단 자료 URL을 추린 배열이다. 원래 명령에서 `--review`를 생략하면 경고만으로 실패하지 않는다.
+- `python3 scripts/check_bookclub.py article.html --expected reviewed.json --expected-sources sources.json --expected-concepts concepts.json --review`로 검사한다. `sources.json`은 보존할 출처 URL 목록, `concepts.json`은 원고에서 강조하기로 한 개념명 배열이다. 표시한 순서까지 대조하며 기존 호출에서는 생략할 수 있다. 종료 코드 1이면 재편집 후 재검사하고 남은 경고를 보고한다. 목차·출처 형식은 반드시 고친다. 2는 오류다. `--review`를 생략하면 경고만으로 실패하지 않는다.
+- 게시글에서 강조가 보이지 않을 때는 본문에 `bc-concept`가 남아 있는지 먼저 확인한다. 남아 있다면 CSS 적용 상태를 점검한다. 브라우저에서 [표시 검사](../custom-skills/docs/dev-docs-author/scripts/check_bookclub_render.js)를 실행하면 본문별로 배경이 남은 코드와 배경이 빠진 개념 수를 알 수 있다. `codeContrast`에는 코드 최저 명암비와 4.5:1 미만인 부분, 숨김·미측정 건수가 나온다. 접힌 코드를 펼쳐 다시 확인한다. 검사 스크립트는 스킨이나 글에 넣지 않는다.
 - Pandoc은 선택 사항이다. 기본 경로가 실패하면 같은 승인 범위에서 설치된 markdown-it, Python의 markdown-it-py, 직접 HTML 작성 순으로 진행한다. 특정 도구를 필수로 요청한 경우에는 지정 도구만 사용한다.
 - [게시 전 검사](../custom-skills/docs/dev-docs-author/references/review-checklist.md)에 따라 최종 HTML에서 코드를 추출해 원고와 비교한다. 비교 성공과 코드 실행 성공을 구별한다.
 

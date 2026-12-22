@@ -17,17 +17,20 @@
       <p>제목 입력칸에 HTML5를 입력하고 콘솔에서 <code>value</code>를 읽어 보세요.</p>
       <div class="bc-example">
         <div class="bc-caption"><b>제목 읽기</b>JavaScript</div>
-        <pre><code><span class="bc-c7adff">const</span> title = document.querySelector('input[name="title"]').value;
+        <pre><code class="nohighlight"><span class="bc-c7adff">const</span> title = document.querySelector('input[name="title"]').value;
 console.log(title);</code></pre>
       </div>
       <p>콘솔에 HTML5가 보이죠. 이 코드는 <strong>브라우저에서 입력값을 읽기만</strong> 합니다.</p>
       <div class="bc-callout bc-tip"><strong>실무 팁</strong><p>Network 탭을 비우고 다시 입력해 보세요. 저장 요청이 보이나요?</p></div>
       <h2 id="bc-part02"><span>02</span>저장 요청</h2>
       <p>이 예제에서는 저장 버튼을 누를 때 변경한 제목을 서버로 보냅니다.</p>
-      <div class="legend">동작별 확인 위치</div>
-      <div class="wide"><table>
-        <thead><tr><th>동작</th><th>확인 위치</th></tr></thead>
-        <tbody><tr><td>입력</td><td>입력칸</td></tr><tr><td>저장</td><td>Network 탭</td></tr></tbody>
+      <div class="legend">입력값과 저장 요청을 확인할 위치</div>
+      <div class="wide"><table class="bc-compact-key">
+        <thead><tr><th>확인할 값</th><th>확인 방법</th></tr></thead>
+        <tbody>
+          <tr><td><code>value</code></td><td>브라우저 콘솔에서 제목 입력칸의 현재 값을 읽습니다.</td></tr>
+          <tr><td><code>PATCH</code></td><td>Network 탭에서 저장 버튼을 눌렀을 때 보낸 요청을 찾습니다.</td></tr>
+        </tbody>
       </table></div>
       <p class="bc-break">이제 요청 본문에 새 제목이 담겼는지 확인해 보세요.</p>
       <p class="bc-keypoint"><strong>입력칸의 값이 바뀌어도 저장 요청은 버튼을 누를 때 전송됩니다.</strong></p>

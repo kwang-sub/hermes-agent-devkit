@@ -91,7 +91,7 @@ class BookClubTests(unittest.TestCase):
         sample = re.sub(r'(<p>.*?)<strong[^>]*>(.*?)</strong>', r'\1\2', sample)
         self.assertEqual(self.review(sample), "")
         many = "<strong>가</strong><b>나</b><strong>다</strong>"
-        sample = sample.replace("<td>입력</td>", f"<td>{many}</td>")
+        sample = sample.replace("<td>", f"<td>{many}", 1)
         sample = sample.replace('실무 팁</strong><p>', '실무 팁</strong><p>' + many)
         self.assertEqual(self.review(sample), "")
         row = '<p><strong class="bc-concept">상태</strong><strong>원리</strong>' + '<code>id</code>' * 3
@@ -124,12 +124,106 @@ class BookClubTests(unittest.TestCase):
         rules = css.split("본문 강조 시작 */")[1].split("/* Book Club A+ 본문 강조 끝")[0]
         self.assertIn('<strong class="bc-concept">', BODY)
         self.assertIn('<code>value</code>', BODY)
-        self.assertRegex(rules, r'\.bc-text :not\(pre\) > code\s*\{[^}]*background: transparent')
+        self.assertIn('.bc-note .bc-grid > .bc-text :not(pre) > code', rules)
+        self.assertIn('#article-view .bc-note .bc-text :not(pre) > code', rules)
+        for prop, value in (("background", "transparent"), ("padding", "0"), ("border-radius", "0")):
+            self.assertRegex(rules, rf':not\(pre\) > code\s*\{{[^}}]*{prop}: {value} !important')
         self.assertNotRegex(rules, r'pre\s*>\s*code\s*\{')
         self.assertRegex(rules, r'strong\.bc-concept\s*\{[^}]*background: #e1f4ee')
         self.assertRegex(rules, r'> p > strong\s*\{[^}]*background: transparent')
         self.assertRegex(rules, r'p\.bc-keypoint > strong\s*\{[^}]*color: #00695e')
         self.assertRegex(css, r'\.bc-text > h3\s*\{[^}]*text-align: center')
+
+    def test_concept_labels_match_reviewed_order_and_spelling(self):
+        first = '<strong class="bc-concept">React&nbsp; 상태</strong>'
+        sample = BODY.replace("<p>", f"<p>{first}</p><p>", 1)
+        labels = ["React 상태", "value 프로퍼티"]
+        self.assertEqual(extract(sample, expected_concepts=labels), extract(BODY))
+        no_concepts = BODY.replace(' class="bc-concept"', '')
+        self.assertEqual(extract(no_concepts, expected_concepts=[]), extract(BODY))
+        for expected in (labels[::-1], labels[1:], ["react 상태", labels[1]], [], [1], [" "], "props"):
+            with self.subTest(expected=expected), self.assertRaises(ValueError):
+                extract(sample, expected_concepts=expected)
+        for replaced in ('React 상태', '<strong>React 상태</strong>',
+                         '&lt;strong class="bc-concept"&gt;React 상태&lt;/strong&gt;'):
+            with self.subTest(replaced=replaced), self.assertRaises(ValueError):
+                extract(sample.replace(first, replaced), expected_concepts=labels)
+
+    def test_expected_concepts_cli_preserves_code_json_and_rejects_null(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            expected = Path(tmp) / "concepts.json"
+            for labels, status in ((["value 프로퍼티"], 0), (None, 2), ([], 2)):
+                expected.write_text(json.dumps(labels), encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "scripts/check_bookclub.py"),
+                     str(ROOT / "templates/bookclub-post.html"), "--expected-concepts", str(expected), "--review"],
+                    capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, status, result.stderr)
+                if not status:
+                    self.assertEqual(json.loads(result.stdout), extract(BODY))
+
+    def test_inline_code_is_plain_text_even_in_tables_and_callouts(self):
+        for anchor in ("<p>", "<td>", "실무 팁</strong><p>"):
+            for code in ('<code class="hljs">title</code>', '<code class="language-ts">id</code>',
+                         '<code><strong>id</strong></code>', '<code><code>id</code></code>'):
+                with self.subTest(anchor=anchor, code=code):
+                    self.assertIn("인라인 code", self.review(BODY.replace(anchor, anchor + code, 1)))
+            valid = '<code>&lt;Topic /&gt;</code>'
+            self.assertEqual(self.review(BODY.replace(anchor, anchor + valid, 1)), "")
+
+    def test_language_and_manual_tokens_belong_to_block_code(self):
+        self.assertIn('<pre><code class="nohighlight"><span', BODY)
+        legacy = BODY.replace(' class="nohighlight"', '')
+        self.assertIn("자동 추측", self.review(legacy))
+        self.assertEqual(extract(legacy), extract(BODY))
+        explicit = legacy.replace("<pre><code>", '<pre><code class="language-javascript">')
+        explicit = explicit.replace('<span class="bc-c7adff">const</span>', 'const')
+        self.assertEqual(extract(explicit), extract(BODY))
+        self.assertEqual(self.review(explicit), "")
+
+    def test_one_explicit_highlighting_mode_per_block(self):
+        for mode in ("hljs", "language-", "language-typescript lang-js"):
+            with self.subTest(mode=mode):
+                sample = BODY.replace('class="nohighlight"', f'class="{mode}"')
+                self.assertIn("자동 추측", self.review(sample))
+                self.assertEqual(extract(sample), extract(BODY))
+
+    def test_upgrade_css_is_self_contained_for_existing_bookclub_posts(self):
+        css = (ROOT / "templates/bookclub.css").read_text(encoding="utf-8")
+        patch = css.split("/* Book Club A+ v0.8.3 보완 시작 */")[1].split("/* Book Club A+ v0.8.3 보완 끝 */")[0]
+        self.assertIn('<table class="bc-compact-key">', BODY)
+        for rule in ("strong.bc-concept", "text-wrap: wrap", "text-wrap: balance", "min-width: 9em",
+                     ".bc-compact-key", "white-space: nowrap", "overflow-x: auto"):
+            self.assertIn(rule, patch)
+        for token in ("keyword", "attr", "name", "string", "title", "built_in"):
+            self.assertIn(".bc-example pre code .hljs-" + token, patch)
+        self.assertNotIn(".bc-sources", patch)
+
+    def test_review_flags_dense_prose_without_touching_examples_or_tables(self):
+        item = '<code>id</code>'
+        for count in (3, 4, 5):
+            sample = BODY.replace("<p>", "<p>" + item * count + "</p><p>", 1)
+            self.assertEqual("인라인 코드" in self.review(sample), count >= 4)
+            self.assertEqual(extract(sample), extract(BODY))
+        self.assertEqual(self.review(BODY.replace("<td>", "<td>" + item * 5, 1)), "")
+        nested = "<p><strong>" + item * 2 + "</strong>" + item * 2 + "</p>"
+        self.assertIn("인라인 코드 4곳", self.review(BODY.replace("<p>", nested + "<p>", 1)))
+
+    def test_one_code_per_pre_cannot_be_satisfied_by_total_count(self):
+        for bad in ('<pre><code>a</code><code>b</code></pre><pre></pre>',
+                    '<pre></pre><pre><code>a</code><code>b</code></pre>'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "one code block per pre"):
+                extract(BODY.replace("<pre>", bad + "<pre>", 1))
+
+    def test_automatic_highlighting_does_not_mix_with_manual_tokens(self):
+        for classes in ("language-javascript", "lang-js", "language-typescript nohighlight"):
+            with self.subTest(classes=classes):
+                sample = BODY.replace('class="nohighlight"', f'class="{classes}"')
+                self.assertIn("언어 지정", self.review(sample))
+                self.assertEqual(extract(sample), extract(BODY))
+        plain = BODY.replace('<span class="bc-c7adff">const</span>', "const")
+        both = plain.replace('class="nohighlight"', 'class="nohighlight language-javascript"')
+        self.assertIn("nohighlight", self.review(both))
 
     def test_sources_are_optional_unique_and_last(self):
         sources = BODY[BODY.index('<div class="bc-sources">'):].rsplit('</div>', 3)[0].strip()
@@ -181,6 +275,8 @@ class BookClubTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             article = Path(tmp) / "post.html"
             for content, status in [(BODY, 0), (BODY.replace('입력값과 화면 표시', 'props', 1), 1),
+                                    (BODY.replace(' class="nohighlight"', ''), 1),
+                                    (BODY.replace('<p>', '<p>' + '<code>id</code>' * 4, 1), 1),
                                     (BODY.replace('참고 자료', '관련 문서'), 1),
                                     (BODY.replace('<p>', '<p>' + '<strong>값</strong>' * 3, 1), 1),
                                     (BODY + '<script></script>', 2)]:
@@ -259,14 +355,16 @@ console.log(title);"""])
             ('class="bc-grid"', 'class="grid"'),
             ('class="bc-text"', 'class="body"'),
             ('<pre>', '<pre></pre><pre>'),
-            ('<code><span', '<code><div></div><span'),
+            ('<span class="bc-c7adff">', '<div></div><span class="bc-c7adff">'),
             ('<p>', '<p onclick="run()">'),
             ('<p>', '<p><a href="javascript:run()">link</a>'),
             ('<p>', '<script>run()</script><p>'),
             ('<p>', '<style>body{display:none}</style><p>'),
         ]:
-            with self.subTest(after=after), self.assertRaises(ValueError):
-                extract(BODY.replace(before, after, 1))
+            with self.subTest(after=after):
+                self.assertIn(before, BODY)
+                with self.assertRaises(ValueError):
+                    extract(BODY.replace(before, after, 1))
 
     def test_final_routing_drift(self):
         with tempfile.TemporaryDirectory() as tmp:

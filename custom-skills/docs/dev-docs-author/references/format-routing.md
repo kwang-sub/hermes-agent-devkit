@@ -76,10 +76,14 @@ python3 -c 'from pathlib import Path; from markdown_it import MarkdownIt; md=Mar
 - `.bc-note > .bc-grid` 아래에 `.bc-index`와 `.bc-text`를 형제로 한 번씩 둔다. 목차는 `.toc` 안에 항목마다 링크 하나를 둔다. 각 `h2`의 직접 자식 `span` 번호와 목차의 `b` 번호를 01부터 맞추고 `#bc-part01`처럼 순서대로 연결한다. 제목 문자열 하나로 목차와 H2를 함께 만든다. 번호를 제외하고 공백을 정규화한 결과가 완전 일치해야 한다. H3는 세부 설명에만 쓰고 목차에 넣지 않는다.
 - 제목은 제목란에 따로 전달한다. 주제와 부제는 `.topic`, `.deck`에 쓰되 중복이면 생략한다. 일반 문단과 H3는 `.bc-text` 바로 아래에 둔다. 주제 전환은 별도 `p.bc-break`로 구분한다. 본문·H3·주제·부제·표 설명·참고 문구는 가운데, 번호 배지와 H2는 왼쪽에 둔다. Book Club A+ 뒤에 추가할 `templates/bookclub.css`를 별도로 안내한다. 코드·표·목차·절차 목록은 왼쪽 정렬을 유지한다.
 - 하단 출처가 있을 때만 `.bc-text`의 마지막 직접 자식으로 `div.bc-sources` 하나를 둔다. 첫 자식은 `<strong>참고 자료</strong>`이며 기술별로 `div.bc-source-group` 안에 분류명 strong과 `ul > li > a`를 둔다. URL당 한 항목을 쓰고 출처는 목차에서 제외한다. 독립 링크 행과 기존 `bc-reference`는 쓰지 않는다.
-- 본문과 표의 인라인 코드는 배경 없는 `code`로 유지한다. 변환기가 만든 모든 `code`나 `strong`에 `bc-concept`를 일괄 적용하지 않는다. 원고에서 선정한 첫 정의의 개념명에만 직접 지정한다.
-- 코드 블록에는 `.bc-example > .bc-caption`과 `pre > code`를 사용한다. 함수 이름이나 역할과 언어를 표시한다. 구문 강조는 기존 스킨의 `bc-c7adff`(키워드), `bc-a3e9c1`(문자열), `bc-97d8ff`(식별자), `bc-ffcf91`(태그·숫자)만 선택적으로 사용한다. 강조 때문에 문자가 달라지면 일반 코드로 되돌린다.
-- 표 설명은 `.legend`, 표는 `.wide > table`로 구성한다. 순서가 중요한 절차는 `ol`, 인용에는 `blockquote`를 유지한다. 강조 및 보충 코드 접기는 `references/blog-readability.md`를 따른다. 필요한 흐름도는 로컬 Mermaid CLI로 `mmdc -i flow.mmd -o flow.png`처럼 변환하고 개념도는 설치된 `excalidraw`를 확인한다. 한글·잘림을 확인하고 이미지와 교체할 경로를 따로 전달한다. 렌더링 불가 시 소스를 제공하고 미확인 사항을 알린다.
+- 문단·표·목록의 인라인 코드는 클래스와 자식 태그 없이 `<code>props.title</code>`처럼 쓴다. JSX는 이스케이프한다. 첫 정의에는 변환 후 조립 단계에서 `<strong class="bc-concept">props</strong>`를 직접 넣는다. 코드나 굵은 글씨 전체에 일괄 적용하거나 원고의 HTML을 통째로 이스케이프 해제하지 않는다.
+- 코드 블록은 `.bc-example > .bc-caption`에 역할과 언어를 표시하고 `pre`마다 `code` 하나를 둔다. 스킨이 언어를 잘못 추측하지 않도록 [Highlight.js 사용법](https://highlightjs.readthedocs.io/en/latest/readme.html#in-the-browser)에 따라 한 방식만 선택한다.
+  - 기본은 템플릿처럼 `<pre><code class="nohighlight">`로 자동 강조를 끈다. 경로 트리·로그·일반 출력은 그대로 두고, 수동 구문 강조에는 기존 스킨의 `bc-c7adff`(키워드), `bc-a3e9c1`(문자열), `bc-97d8ff`(식별자), `bc-ffcf91`(태그·숫자)만 선택적으로 쓴다.
+  - 스킨에서 지원하는 언어를 플러그인에 맡길 때는 `<pre><code class="language-typescript">`처럼 언어를 명시하고 내부에는 이스케이프한 코드만 둔다. 구문 색상 때문에 코드가 달라지면 원래 코드로 복원한다.
+- 표 설명은 `.legend`, 표는 `.wide > table`로 구성한다. 첫 열이 모두 짧은 식별자이면 `<table class="bc-compact-key">`를 사용하고 셀 안에는 `<code>&lt;TopicList /&gt;</code>`처럼 한 덩어리로 넣는다. 긴 경로나 설명이 섞인 표는 기본형을 유지한다. 모바일에서 표 안쪽만 가로로 스크롤하게 한다.
+- 순서가 중요한 절차는 `ol`, 인용에는 `blockquote`를 유지한다. 강조 및 보충 코드 접기는 `references/blog-readability.md`를 따른다. 필요한 흐름도는 로컬 Mermaid CLI로 `mmdc -i flow.mmd -o flow.png`처럼 변환하고 개념도는 설치된 `excalidraw`를 확인한다. 한글·잘림을 확인하고 이미지와 교체할 경로를 따로 전달한다. 렌더링 불가 시 소스를 제공하고 미확인 사항을 알린다.
 - 게시물에는 본문 조각만 포함한다. 전역 스타일, 스크립트, 미리보기 버튼, 스킨 레이아웃, 코칭 기록은 제외한다. 화면 폭에 따른 사이드바·우측 목차·모바일 접기는 스킨이 담당한다. 스킨을 자동 수정하거나 자동 게시하지 않는다.
+- 기존 스킨의 강조 규칙이 없거나 적용 여부가 불분명하면 `templates/bookclub.css`의 ‘Book Club A+ v0.8.3 보완 시작’부터 ‘Book Club A+ v0.8.3 보완 끝’까지를 별도 CSS로 함께 제공한다. 본문 강조, 줄바꿈, 어두운 코드 배경에 맞춘 색상과 표 너비가 포함된다. 스킨 CSS 마지막에 한 번 적용하거나 같은 구간을 교체하도록 안내한다. 같은 스킨의 기존 Book Club 글에도 적용되며 기존 글의 언어 지정과 문단은 HTML에서 따로 고친다.
 
 ### 최종 확인
 
