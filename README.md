@@ -63,6 +63,8 @@ docker compose config --quiet
 .\update-devkit.ps1
 ```
 
+UpdateKit이 문서·디자인 플러그인 3종(`tabella`, `mock-review`, `hardlight-ui`)을 설치하고 로컬 시안 서버를 시작합니다. 처음 설치할 때 Hermes가 동의를 요청하면 내용을 확인하세요. 기존 수동 서버가 있다면 해당 창에서 `Ctrl+C`로 종료하고 진행하세요. 외부 호스팅 키와 웹훅 비밀값은 로컬 검토에 필요하지 않습니다.
+
 `[PASS] DevKit update completed`와 `UPDATED_TO=` 뒤의 커밋을 확인하세요. 다음 명령으로 컨테이너 상태와 현재 설치된 Hermes 버전을 확인합니다.
 
 ```powershell
@@ -211,6 +213,8 @@ git status --short --branch
 ```
 
 기본 실행은 `git merge --ff-only`로 원격 변경을 반영합니다. 완료 메시지의 `UPDATED_TO`와 `git rev-parse HEAD`를 비교하세요. 마운트된 스킬과 공통 정책은 보통 이미지 빌드 없이 반영됩니다. 새 정책을 사용하려면 Hermes 대화를 새로 시작하세요.
+
+컨테이너를 재사용할 때도 누락된 플러그인과 설정을 확인합니다. 명시적으로 끈 항목은 그대로 두고 설치한 버전이나 설정이 충돌하면 중단합니다. `-CheckOnly`는 설치하거나 서버를 켜지 않습니다. 시안 서버가 응답하지 않으면 `.\scripts\design-plugins.ps1 -Mode status`로 설치·CLI·HTTP 상태를 확인하세요. [설치 및 복구 방법](docs/design-plugins.md)을 참고하세요.
 
 ### 필요한 경우에만 쓰는 옵션
 

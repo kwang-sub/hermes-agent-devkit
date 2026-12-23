@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Initial design-plugin setup. Reuses Hermes CLI; never publishes or wakes agents."""
+"""Reconcile the pinned design pack and check the local review board."""
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 from pathlib import Path
@@ -114,28 +115,34 @@ def check_config(home: Path, pack: dict, *, complete: bool = False) -> list[str]
     config = config_at(home)
     plugins = mapping(config.get("plugins"), "plugins")
     entries = mapping(plugins.get("entries"), "plugins.entries")
-    current = mapping(entries.get("mock-review"), "mock-review config")
-    missing = []
-    for key, expected in pack["config"]["mock-review"].items():
-        if key not in current:
-            missing.append(key)
-        elif type(current[key]) is not type(expected) or current[key] != expected:
-            raise SetupError(f"Existing mock-review.{key} conflicts; not overwritten")
+    entry = mapping(entries.get("mock-review"), "mock-review entry")
+    current = mapping(entry.get("settings"), "mock-review settings")
+    defaults = pack["config"]["mock-review"]
+    # Mock Review and ctx.get_config read settings. Preserve earlier DevKit flat
+    # values and Hermes' legacy config subtree, never silently shadow a conflict.
+    for source in (entry, mapping(entry.get("config"), "mock-review config"), current):
+        for key, expected in defaults.items():
+            if key in source and (type(source[key]) is not type(expected) or source[key] != expected):
+                raise SetupError(f"Existing mock-review.{key} conflicts; not overwritten")
+        if source.get("data_dir") or source.get("public_base") or source.get("owner", "auto") != "auto":
+            raise SetupError("Existing mock-review storage, URL or owner override needs separate review")
+    for key, expected in defaults.items():
         env_name = "MOCKREVIEW_" + key.upper()
         if env_name in os.environ:
             raw = os.environ[env_name]
             try:
-                actual = yaml.safe_load(raw)
+                # The plugin consumes URL/host strings literally, not as YAML.
+                actual = raw if isinstance(expected, str) else yaml.safe_load(raw)
             except yaml.YAMLError:
                 actual = raw
             if type(actual) is not type(expected) or actual != expected:
                 raise SetupError(f"Environment override conflicts: {env_name}")
-    # An alternate store could expose unrelated reviews or lose persistence.
-    for key, env_name in (("data_dir", "MOCKREVIEW_HOME"), ("public_base", "MOCKREVIEW_PUBLIC_BASE")):
-        if current.get(key) or os.environ.get(env_name):
-            raise SetupError(f"Existing mock-review.{key} override needs separate review")
-    if current.get("owner", "auto") != "auto" or os.environ.get("MOCKREVIEW_OWNER", "auto") != "auto":
+    for env_name in ("MOCKREVIEW_HOME", "MOCKREVIEW_PUBLIC_BASE", "MOCKREVIEW_CONFIG"):
+        if os.environ.get(env_name):
+            raise SetupError(f"Existing {env_name} override needs separate review")
+    if os.environ.get("MOCKREVIEW_OWNER", "auto") != "auto":
         raise SetupError("Initial setup requires Mock Review's checked service ownership")
+    missing = [key for key in defaults if key not in current]
     if complete and missing:
         raise SetupError("Missing local-only settings; run install first")
     return missing
@@ -177,7 +184,8 @@ def plugin_keys(home: Path, plugin_id: str, directory: Path | None = None) -> se
 def plugin_enabled(home: Path, plugin_id: str, directory: Path | None) -> bool:
     plugins = mapping(config_at(home).get("plugins"), "plugins")
     enabled, disabled = plugins.get("enabled", []), plugins.get("disabled", [])
-    if not isinstance(enabled, list) or not isinstance(disabled, list):
+    if (not isinstance(enabled, list) or not isinstance(disabled, list)
+            or not all(isinstance(item, str) for item in enabled + disabled)):
         raise SetupError("plugins.enabled and plugins.disabled must be lists")
     keys = plugin_keys(home, plugin_id, directory)
     return bool(keys.intersection(enabled)) and not keys.intersection(disabled)
@@ -205,44 +213,75 @@ def backup_config(home: Path) -> Path:
     return target
 
 
-def install(home: Path, pack: dict, native: list[str]) -> None:
-    check_config(home, pack)
+def plugin_disabled(home: Path, name: str, directory: Path | None = None) -> bool:
     plugins = mapping(config_at(home).get("plugins"), "plugins")
     disabled = plugins.get("disabled", [])
-    if not isinstance(disabled, list):
-        raise SetupError("plugins.disabled must be a list")
-    if any(plugin_keys(home, name).intersection(disabled) for name in IDENTITIES.values()):
-        raise SetupError("An initial plugin is explicitly disabled; existing choice preserved")
-    installed = {}
+    if not isinstance(disabled, list) or not all(isinstance(item, str) for item in disabled):
+        raise SetupError("plugins.disabled must be a list of names")
+    return bool(plugin_keys(home, name, directory).intersection(disabled))
+
+
+def reconcile(home: Path, pack: dict, native: list[str], *, automatic: bool = True) -> bool:
+    """Apply missing pack entries, returning False only for an explicit board opt-out."""
+    pending = {}
+    board = False
     for row in pack["plugins"]:
         name = IDENTITIES[row["repo"]]
         directory = installed_dir(home, name)
+        if plugin_disabled(home, name, directory):
+            if not automatic:
+                raise SetupError(f"{name} is explicitly disabled; existing choice preserved")
+            print(f"[DESIGN] Skipping explicitly disabled plugin: {name}")
+            continue
+        if name == "mock-review":
+            board = True
         if directory:
-            if plugin_keys(home, name, directory).intersection(disabled):
-                raise SetupError("An installed plugin is explicitly disabled; existing choice preserved")
             verify_pin(directory, row)
-        installed[name] = directory
+        enabled = plugin_enabled(home, name, directory)
+        if not automatic or not directory or not enabled:
+            pending[name] = (row, directory)
+
+    missing = check_config(home, pack) if board else []
+    if not pending and not missing:
+        return board
     backup_config(home)
     # Never use --force, remove, automatic updates, or hand-written plugin files.
-    for row in pack["plugins"]:
-        name = IDENTITIES[row["repo"]]
-        if installed[name] is None:
+    for name, (row, directory) in pending.items():
+        if plugin_disabled(home, name, directory):
+            raise SetupError(f"{name} was disabled during setup; existing choice preserved")
+        if directory is None:
             print(f"[DESIGN] Installing pinned plugin: {name}", flush=True)
             run(native + ["plugins", "install", row["repo"], "--ref", row["ref"], "--no-enable"])
-        directory = installed_dir(home, name)
-        if directory is None:
-            raise SetupError(f"Native installer did not register {name}")
-        verify_pin(directory, row)
+            directory = installed_dir(home, name)
+            if directory is None:
+                raise SetupError(f"Native installer did not register {name}")
+            verify_pin(directory, row)
         run(native + ["plugins", "validate", str(directory)])
     # Native config writes merge individual keys. Read afresh to avoid replacing edits.
-    for key, expected in pack["config"]["mock-review"].items():
+    board_dir = installed_dir(home, "mock-review") if missing else None
+    for key in missing:
+        if plugin_disabled(home, "mock-review", board_dir):
+            raise SetupError("mock-review was disabled during setup; existing choice preserved")
         if key in check_config(home, pack):
-            run(native + ["config", "set", f"plugins.entries.mock-review.{key}", expected if isinstance(expected, str) else json.dumps(expected)])
-    check_config(home, pack, complete=True)
-    for name in IDENTITIES.values():
-        run(native + ["plugins", "enable", name])
-        if not plugin_enabled(home, name, installed_dir(home, name)):
+            expected = pack["config"]["mock-review"][key]
+            value = expected if isinstance(expected, str) else json.dumps(expected)
+            run(native + ["config", "set", f"plugins.entries.mock-review.settings.{key}", value])
+    if board:
+        check_config(home, pack, complete=True)
+    for name in pending:
+        directory = installed_dir(home, name)
+        # Native enable removes a deny-list entry. Recheck after slow downloads.
+        if directory is None or plugin_disabled(home, name, directory):
+            raise SetupError(f"Installation or activation state changed for {name}; not enabled")
+        if not automatic or not plugin_enabled(home, name, directory):
+            run(native + ["plugins", "enable", name])
+        if not plugin_enabled(home, name, directory):
             raise SetupError(f"Native enable did not confirm activation for {name}; inspect native output")
+    return board
+
+
+def install(home: Path, pack: dict, native: list[str]) -> None:
+    reconcile(home, pack, native, automatic=False)
     print("[DESIGN] Installation completed. Existing sessions may require supported reload/restart.")
     print("[DESIGN] Document generation, browser reachability and feedback round-trip remain runtime checks.")
 
@@ -273,30 +312,84 @@ def review_command(mode: str, *, review_id: str | None = None, decisions: Path |
     raise SetupError(f"Unsupported review action: {mode}")
 
 
+def board_healthy() -> bool:
+    """Use loopback directly. Never follow redirects, inherit proxy settings or log the body."""
+    connection = http.client.HTTPConnection("127.0.0.1", 8790, timeout=2)
+    try:
+        connection.request("GET", "/healthz")
+        response = connection.getresponse()
+        if response.status != 200:
+            return False
+        body = response.read(4097)
+        if len(body) > 4096:
+            return False
+        data = json.loads(body)
+        return isinstance(data, dict) and data.get("ok") is True and data.get("service") == "mock-review"
+    except (ValueError, OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def check_review_cli(native: list[str]) -> None:
+    try:
+        run(native + ["mockreview", "create", "--help"], capture=True, timeout=60)
+    except SetupError as exc:
+        raise SetupError("Cannot load 'hermes -p default mockreview create --help'; check the plugin and Hermes version") from exc
+
+
+def check_review_plugin(home: Path, pack: dict) -> None:
+    directory = installed_dir(home, "mock-review")
+    if plugin_disabled(home, "mock-review", directory):
+        raise SetupError("mock-review is explicitly disabled")
+    if directory is None:
+        raise SetupError("mock-review is not installed; run UpdateKit")
+    row = next(row for row in pack["plugins"] if IDENTITIES[row["repo"]] == "mock-review")
+    verify_pin(directory, row)
+    if not plugin_enabled(home, "mock-review", directory):
+        raise SetupError("mock-review is installed but not enabled; run UpdateKit")
+    check_config(home, pack, complete=True)
+
+
 def status(home: Path, pack: dict, native: list[str]) -> bool:
     rows = []
-    check_config(home, pack, complete=True)
+    errors = []
     for row in pack["plugins"]:
         name = IDENTITIES[row["repo"]]
         directory = installed_dir(home, name)
-        if directory:
-            verify_pin(directory, row)
-        rows.append({"id": name, "pin_verified": directory is not None,
+        valid = False
+        try:
+            if directory:
+                verify_pin(directory, row)
+                valid = True
+        except SetupError as exc:
+            errors.append(f"{name}: {exc}")
+        rows.append({"id": name, "installed": directory is not None, "pin_verified": valid,
+                     "explicitly_disabled": plugin_disabled(home, name, directory),
                      "enabled_in_config": plugin_enabled(home, name, directory)})
-    ready = all(row["pin_verified"] and row["enabled_in_config"] for row in rows)
-    if ready:
-        run(native + ["mockreview", "--help"], capture=True, timeout=60)
+    review = next(row for row in rows if row["id"] == "mock-review")
+    cli = False
+    try:
+        check_config(home, pack, complete=True)
+        if review["pin_verified"] and review["enabled_in_config"]:
+            check_review_cli(native)
+            cli = True
+    except SetupError as exc:
+        errors.append(str(exc))
+    ready = cli and all(row["pin_verified"] and row["enabled_in_config"] for row in rows)
+    healthy = board_healthy()
     print(json.dumps({"plugins": rows, "static_installation_ready": ready,
+        "mockreview_cli": cli, "container_health": healthy, "errors": errors,
         "runtime_tool_calls": "NOT_CHECKED", "document_rendering": "NOT_CHECKED",
         "feedback_round_trip": "NOT_CHECKED", "windows_browser": "NOT_CHECKED",
         "available_commands": {name: bool(shutil.which(name)) for name in
             ("libreoffice", "soffice", "pandoc", "pdftoppm", "fc-match")}}, indent=2))
-    return ready
+    return ready and healthy
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "install", "status", "serve", "sample", "create", "feedback"))
+    parser.add_argument("mode", choices=("plan", "install", "ensure", "status", "preflight", "serve", "sample", "create", "feedback"))
     parser.add_argument("--hermes", default=os.environ.get("HERMES_BIN", "/opt/hermes/.venv/bin/hermes"))
     parser.add_argument("--decisions", type=Path)
     parser.add_argument("--review-id")
@@ -318,30 +411,38 @@ def main(argv: list[str] | None = None) -> int:
         if os.geteuid() == 0:
             raise SetupError("Run as the hermes user, not root")
         native = [args.hermes, "-p", "default"]
-        if args.mode == "install":
+        if args.mode in ("install", "ensure"):
             version = run(native + ["--version"], capture=True, timeout=30)
-            match = re.search(r"\b(\d+)\.(\d+)\.(\d+)\b", version)
+            # Hermes prints "Hermes Agent vX.Y.Z" followed by Python and SDK versions.
+            match = re.search(r"(?im)^\s*(?:Hermes(?: Agent)?\s+)?v?(\d+)\.(\d+)\.(\d+)\b", version)
             if not match or tuple(map(int, match.groups())) < (0, 22, 0):
                 raise SetupError("Hermes >=0.22.0 is required; verify the installed version")
-            install(home, pack, native)
+            if args.mode == "install":
+                install(home, pack, native)
+                return 0
+            if not reconcile(home, pack, native):
+                return 20  # Explicit opt-out. Disarm the container-local s6 slot.
+            check_review_cli(native)
+            if not Path("/var/lib/devkit/mock-review.enabled").exists() and board_healthy():
+                raise SetupError("A manual board is running; stop it before enabling the supervised board")
             return 0
         if args.mode == "status":
             return 0 if status(home, pack, native) else 1
-        check_config(home, pack, complete=True)
-        row = next(row for row in pack["plugins"] if IDENTITIES[row["repo"]] == "mock-review")
-        directory = installed_dir(home, "mock-review")
-        if directory is None:
-            raise SetupError("mock-review is not installed")
-        verify_pin(directory, row)
+        check_review_plugin(home, pack)
+        if args.mode == "preflight":
+            check_review_cli(native)
+            if not board_healthy():
+                raise SetupError("Mock Review /healthz failed at 127.0.0.1:8790; check UpdateKit and -Mode status")
+            print("[PASS] Mock Review CLI and container loopback health verified")
+            return 0
         cmd = native + review_command(args.mode, review_id=args.review_id, decisions=args.decisions)
         if args.mode == "serve":
-            # A user-owned foreground server: no daemon, service or wake worker.
             os.execv(cmd[0], cmd)
         run(cmd, timeout=120)
         return 0
     except (SetupError, OSError) as exc:
         print(f"[DESIGN] ERROR: {exc}", file=sys.stderr)
-        return 1
+        return 78 if args.mode == "serve" else 1
 
 
 if __name__ == "__main__":

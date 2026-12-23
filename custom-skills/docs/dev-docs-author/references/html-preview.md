@@ -2,7 +2,7 @@
 
 현재 Hermes 세션이 실제 내용으로 HTML을 작성하고 기존 `mock-review`가 검토 화면과 의견 저장을 맡는다. 새 문서 엔진·HTML→PPT 변환기·승인 DB·자동 실행 서버를 만들지 않는다.
 
-블로그·PPT는 `references/author-intake.md`의 필수 문답 제출이 먼저다. 시안 생략 조건과 무관하다. 제출한 목적·독자·말투·원문 보존·분량을 시안과 최종본 모두에 반영한다. 문답 제출을 시안 선택으로 처리하지 않는다. 추가 선택을 물을 때도 Hermes 기본 `clarify`를 사용한다.
+블로그·PPT는 HP-01에서 시안 여부를 정하고, 시안이 필요하면 HP-02 사전 검사 후 `references/author-intake.md`의 필수 문답을 진행한다. 시안을 생략해도 작성 문답은 필수다. 제출한 목적·독자·말투·원문 보존·분량을 시안과 최종본 모두에 반영한다. 문답 제출을 시안 선택으로 처리하지 않는다. 추가 선택을 물을 때도 Hermes 기본 `clarify`를 사용한다.
 
 ## HP-01: 적용 대상과 멈추는 지점
 
@@ -22,11 +22,19 @@
 
 ## HP-02: 실행 환경을 각각 확인한다
 
+시안 대상이면 작성 조건을 묻거나 플러그인을 탐색하기 전에 컨테이너 안에서 다음 읽기 전용 명령을 실행한다. 다른 문서의 명시적 시안과 수정 회차에도 적용한다. 시안을 생략하는 작업에는 실행하지 않는다.
+
+```sh
+/opt/hermes/.venv/bin/python /opt/devkit/scripts/design_plugins.py preflight
+```
+
+종료 코드 0을 확인한 뒤에만 진행한다. 명령 누락·실패·시간 초과 시 작성 문답과 시안 생성을 시작하지 않고 HP-07로 이동한다. 이 검사는 CLI와 로컬 `/healthz` 응답을 확인한다. Windows 접근과 현재 회차 URL은 HP-04에서 따로 확인한다.
+
 시안 작성 전에 현재 설치된 도구 목록, `mock-review` 번들 사용법과 실제 스키마 또는 CLI 도움말을 읽는다. 필요할 때 `templates/pptx-html-decisions.json`을 형식 참고로 읽는다. 템플릿의 `{{...}}`는 실제 내용으로 모두 교체하고, 템플릿 자체를 사용자 문서 시안이라고 게시하지 않는다.
 
 확인 대상은 HTML 파일 작성, 브라우저 표시, 플러그인 호출, 로컬 검토 서버, 최종 PPT 제작 도구, 최종 PPT 렌더러다. 서로 다른 기능이며 하나의 성공을 나머지 성공으로 확대하지 않는다. **PPT 렌더러가 없어도 HTML 시안은 제시한다.** URL 검증 기준은 그대로 적용한다.
 
-플러그인 설치나 서버 가동은 가정하지 않는다. 기존 `docs/design-plugins.md`의 수동 실행·호스트 loopback 정책을 따른다. 도구 설치, 권한 변경, 컨테이너 재시작, 외부 전송은 문서 작성 승인에 묵시적으로 포함되지 않는다. 보드가 없을 때의 동작은 HP-07을 따른다.
+로컬 보드의 설치와 기동은 UpdateKit과 s6가 담당한다. 문서 작성 세션에서 서버를 직접 띄우지 않는다. 도구 설치, 권한 변경, 컨테이너 재시작, 외부 전송은 문서 작성 승인에 묵시적으로 포함되지 않는다.
 
 ## HP-03: PPT로 옮길 수 있는 HTML을 만든다
 
@@ -41,6 +49,8 @@
 HTML·decisions JSON은 프로젝트의 승인된 작업 경로에 보관한다. 기존 scratch 규칙을 따르고 중간 파일은 내부 검증용으로만 쓴다. 읽기 전용 스킬 폴더에 결과를 쓰지 않으며 요청하지 않은 최종 HTML 문서나 영구 Markdown 원본을 추가하지 않는다. 선택 전후에 필요한 비교 자료를 임의 삭제하지 않는다.
 
 ## HP-04: 현재 회차 URL을 만들고 확인한다
+
+`create` 또는 `add-round` 직전에 HP-02의 `preflight`를 다시 실행한다. 문답 중 서버가 중단됐다면 제출한 답변과 작업 자료를 유지하고 HP-07에서 멈춘다.
 
 native `decisions.json`에 각 대표 절이나 페이지를 `decision` 블록으로 구성한다. 안정적인 블록 ID를 쓰고 `options[].html`에 실제 정적 HTML을 넣는다. 단일안은 옵션 한 개, A/B는 같은 내용의 `a`·`b` 두 개를 쓴다. 가짜 대안을 만들지 않는다. `layout`은 `side` 또는 `switch`를 우선한다. 임의의 승인용 상태 파일이나 다른 JSON 프로토콜을 만들지 않는다.
 
@@ -70,7 +80,7 @@ native `decisions.json`에 각 대표 절이나 페이지를 `decision` 블록�
 현재 설치 버전의 도구가 로컬·no-wake·프로젝트 컨텍스트를 명시적으로 지원하면 그 도구를 사용한다. 지원 여부가 불명확하면 실제 `--help`로 확인한 native CLI를 쓴다. 아래는 PPT 기준 1.2.0 CLI 예시다. 블로그는 `--devices desktop,mobile`로 두 화면을 제공한다. `$PROJECT`는 대상 문서 프로젝트의 실제 Linux 절대 경로, `$DECISIONS`는 이번 작업에서 작성한 JSON의 실제 절대 경로다. `$TITLE`과 `$TASK_ID`도 실제 작업 값으로 채운다. 아래 생성·수정 명령은 각각 `REVIEW_JSON=$(...)`으로 감싸서 표준 출력 JSON을 검증용으로만 받는다. 이 변수와 예시를 그대로 실행하지 않는다.
 
 ```bash
-hermes mockreview create \
+hermes -p default mockreview create \
   --title "$TITLE" --platform cli --chat-id "$TASK_ID" \
   --project "$PROJECT" --decisions "$DECISIONS" \
   --mode local --no-wake --no-allow-live-demo --footer-button send \
@@ -83,7 +93,7 @@ hermes mockreview create \
 같은 문서의 수정안은 기존 검토가 이번 작업의 local·no-wake 검토인지 먼저 확인한다. 해당 검토의 실제 `$REVIEW_ID`로 `add-round`를 사용한다. `add-round`는 이전 검토의 모드와 wake 설정을 상속하므로 `--mode`·`--no-wake`를 다시 넣지 않는다. 설치본 도움말을 확인한다. 확정된 블록은 다시 묻지 않고 필요한 경우 `settled`에 요약한다. 승인 이후 변경이 생긴 블록만 같은 ID로 다시 묻고 `revised`에 바뀐 내용을 40자 이내로 쓴다.
 
 ```bash
-hermes mockreview add-round "$REVIEW_ID" \
+hermes -p default mockreview add-round "$REVIEW_ID" \
   --project "$PROJECT" --decisions "$DECISIONS" --no-allow-live-demo
 ```
 
@@ -101,7 +111,7 @@ printf '%s\n' "$REVIEW_JSON" | python3 "$SKILL_DIR/scripts/check_preview_url.py"
 
 ## HP-05: 현재 시안에 대한 선택 후에만 이어간다
 
-명시적인 대화 선택 또는 현재 review의 저장된 피드백을 읽는다. CLI는 설치 버전의 `hermes mockreview feedback --help`를 확인하고 실제 ID와 회차로 `feedback <review-id> --round <round> --json`을 사용한다. 수정안이 필요하면 HP-04를 다시 적용하고 실질적으로 바뀐 부분만 재확인한다.
+명시적인 대화 선택 또는 현재 review의 저장된 피드백을 읽는다. CLI는 설치 버전의 `hermes -p default mockreview feedback --help`를 확인하고 실제 ID와 회차로 `feedback <review-id> --round <round> --json`을 사용한다. 수정안이 필요하면 HP-04를 다시 적용하고 실질적으로 바뀐 부분만 재확인한다.
 
 작업 메모나 기존 명세에 문서·원본 revision, review ID·회차, 페이지/블록별 선택한 옵션, 수정 의견을 연결한다. 별도 승인 DB나 런타임 상태 머신은 만들지 않는다.
 
@@ -125,8 +135,8 @@ printf '%s\n' "$REVIEW_JSON" | python3 "$SKILL_DIR/scripts/check_preview_url.py"
 
 플러그인 미설치·로드 실패, 서버 미가동, URL 누락·검증 실패, 접근 불가 시 **시안 제공 미완료**로 보고한다. 원인, 마지막으로 확인한 단계, 복구 방법만 알린다. 선택을 받거나 전체 제작으로 넘어가지 않는다. `file:`·`data:`·`sandbox:` 링크, 외부 호스팅·터널·임시 파일 서버를 대안으로 쓰지 않는다.
 
-- 서버가 꺼져 있다면 Windows의 DevKit 루트에서 `.\scripts\design-plugins.ps1 -Mode status`로 확인하고 별도 PowerShell에서 `.\scripts\design-plugins.ps1 -Mode serve`를 수동 실행해 창을 유지하도록 안내한다. 임의 설치·자동 실행·포트 변경은 하지 않는다. 샘플 검토를 실제 문서로 제시하지 않는다.
-- 복구 후 같은 검토와 제출된 작성 조건을 재사용한다. 기존 검토가 생성됐다면 중복 생성 없이 HP-04의 URL 검증부터 다시 한다. 성공한 경우에만 선택 단계로 이동한다.
+- 환경 검사 실패 시 실제 오류를 요약한다. CLI 미등록만으로 미설치를 단정하지 않는다. 누락·기동 실패에는 Windows에서 진행 중인 작업을 저장한 후 DevKit 루트에서 `.\update-devkit.ps1` 실행을 안내한다. 명시적 비활성화나 설정 충돌은 원인을 알리고 사용자 설정을 유지한다. 샘플 검토를 실제 문서로 제시하지 않는다.
+- 복구 후 HP-02 사전 검사를 다시 실행한다. 아직 제출하지 않은 작성 조건만 확인하고 같은 검토와 제출된 작성 조건을 재사용한다. 기존 검토가 생성됐다면 중복 생성 없이 HP-04의 URL 검증부터 다시 한다. 성공한 경우에만 선택 단계로 이동한다.
 - 피드백에 선택이 없거나 이전 회차이면 현재 후보에 대한 선택 확인 전 전체 PPT 제작 보류 상태를 유지한다. 블로그도 마찬가지다.
 - 최종 PPT 생성 도구가 없으면 선택과 HTML을 보존하고 PPTX 출력만 미완료로 표시한다. 렌더러가 없으면 최종 PPT 시각 검증만 미검증으로 기록한다.
 

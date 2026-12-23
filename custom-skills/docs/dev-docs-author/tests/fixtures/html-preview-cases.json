@@ -7,11 +7,15 @@
       "request": "사용자 안내 PPT를 새로 만들어줘.",
       "rules": [
         "HP-01",
+        "HP-02",
         "HP-03",
         "HP-04"
       ],
       "expected": [
+        "PREFLIGHT",
+        "CLARIFY",
         "HTML_AB",
+        "PREFLIGHT",
         "VERIFY_CURRENT_URL",
         "PRESENT_URL",
         "WAIT_SELECTION"
@@ -62,9 +66,11 @@
       ],
       "expected": [
         "RECORD_SKIP",
+        "CLARIFY",
         "CREATE_PPT"
       ],
       "forbidden": [
+        "PREFLIGHT",
         "FORCED_AB"
       ]
     },
@@ -125,20 +131,48 @@
       "id": "no-board",
       "request": "검토 서버가 꺼져 있어. 새 PPT 시안을 보여줘.",
       "rules": [
-        "HP-04",
+        "HP-02",
         "HP-07"
       ],
       "expected": [
+        "PREFLIGHT",
         "EXPLAIN",
         "PREVIEW_BLOCKED",
-        "MANUAL_SERVE"
+        "SUGGEST_UPDATEKIT"
       ],
       "forbidden": [
+        "CLARIFY",
+        "MANUAL_SERVE",
         "AUTO_INSTALL",
         "FAKE_URL",
         "LOCAL_HTML",
         "PRESENT_URL",
         "WAIT_SELECTION"
+      ]
+    },
+    {
+      "id": "outage-after-intake",
+      "request": "티스토리 작성 조건을 제출한 뒤 시안 등록 직전에 보드가 중단됐어. 복구한 후 동일한 작업을 이어가 줘.",
+      "rules": [
+        "HP-02",
+        "HP-04",
+        "HP-07"
+      ],
+      "expected": [
+        "PREFLIGHT",
+        "CLARIFY",
+        "PREFLIGHT",
+        "PREVIEW_BLOCKED",
+        "PREFLIGHT",
+        "REUSE_ANSWERS",
+        "VERIFY_CURRENT_URL",
+        "PRESENT_URL",
+        "WAIT_SELECTION"
+      ],
+      "forbidden": [
+        "LOCAL_HTML",
+        "DUPLICATE_CLARIFY",
+        "DUPLICATE_REVIEW"
       ]
     },
     {
@@ -289,11 +323,15 @@
       "request": "이 학습 노트를 개념 설명 중심으로 티스토리 글로 써줘.",
       "rules": [
         "HP-01",
+        "HP-02",
         "HP-04",
         "HP-08"
       ],
       "expected": [
+        "PREFLIGHT",
+        "CLARIFY",
         "HTML_SINGLE",
+        "PREFLIGHT",
         "VERIFY_CURRENT_URL",
         "PRESENT_URL",
         "WAIT_SELECTION"

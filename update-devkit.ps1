@@ -137,7 +137,8 @@ function Read-ContainerInspect {
     if ($Code -ne 0) {
         if ($AllowMissing) {
             # A daemon failure is not proof of an absent container.
-            Invoke-Native -FilePath "docker" -Arguments @("info", "--format", "{{.ServerVersion}}")
+            # Only an inspect object or null may reach the caller on first install.
+            Invoke-Native -FilePath "docker" -Arguments @("info", "--format", "{{.ServerVersion}}") | Out-Null
             $Names = Get-CapturedText -Output (Invoke-NativeCapture -FilePath "docker" -Arguments @("container", "ls", "-a", "--format", "{{.Names}}"))
             if (@($Names -split "`n") -contains $Name) { throw "Existing container inspection failed" }
             return $null
@@ -172,8 +173,8 @@ function Resolve-LocalImageId {
 function Get-BuildKey {
     param([string]$Revision, [object]$Build)
     # Compare against the deployed image, not the last pull (also covers -NoPull and retries).
-    # Include the only mounted skill helper copied into the image. Keep in sync with Dockerfile.
-    $Paths = @('Dockerfile','.dockerignore','docker','plugins','scripts','custom-skills/_lib/process_execution.py')
+    # Include the pack and skill helper copied into the image. Keep in sync with Dockerfile.
+    $Paths = @('Dockerfile','.dockerignore','docker','plugins','scripts','custom-skills/_lib/process_execution.py','shared/design-plugins')
     $Tree = @(Invoke-NativeCapture -FilePath git -Arguments (@('ls-tree','-r',$Revision,'--') + $Paths) |
         Where-Object { $_ -cnotmatch '\tscripts/(test_[^/]+\.py|[^/]+\.ps1)$' })
     if (-not $Tree.Count) { throw 'No tracked Docker inputs found' }
@@ -199,6 +200,9 @@ function Assert-PostUpdate {
         throw "Mount identity changed after recreation. Do not use the container; review the mount evidence."
     }
     if (-not $After.State.Running) { throw "Container is not running; inspect Docker logs." }
+    # The ID pins the subsequent port check and both exec calls to this verified container.
+    & (Join-Path $RepoRoot 'scripts/design-plugins.ps1') -Mode ensure -Container $After.Id
+    if ($LASTEXITCODE -ne 0) { throw "Design plugin setup failed. The existing DevKit data was kept." }
 }
 
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path

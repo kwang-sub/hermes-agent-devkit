@@ -41,7 +41,7 @@ class DesignPluginTests(unittest.TestCase):
         return path
 
     def mock_config(self, **values):
-        self.config["plugins"]["entries"]["mock-review"] = values
+        self.config["plugins"]["entries"]["mock-review"] = {"settings": values}
         self.write_config()
 
     def test_three_exact_pins(self):
@@ -234,7 +234,9 @@ class DesignPluginTests(unittest.TestCase):
             if cmd[1:3] == ["config", "set"]:
                 key = cmd[3].split(".")[-1]
                 config = dp.config_at(self.home)
-                config["plugins"]["entries"].setdefault("mock-review", {})[key] = yaml.safe_load(cmd[4])
+                self.assertTrue(cmd[3].startswith("plugins.entries.mock-review.settings."))
+                entry = config["plugins"]["entries"].setdefault("mock-review", {})
+                entry.setdefault("settings", {})[key] = yaml.safe_load(cmd[4])
                 (self.home / "config.yaml").write_text(yaml.safe_dump(config))
             if cmd[1:3] == ["plugins", "enable"]:
                 config = dp.config_at(self.home)
