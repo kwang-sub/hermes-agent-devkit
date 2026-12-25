@@ -304,6 +304,22 @@ def configure_jetbrains(config: dict) -> None:
         servers[name] = server
 
 
+def configure_plugins(config: dict) -> None:
+    plugins = config.setdefault('plugins', {})
+    if not isinstance(plugins, dict):
+        return
+    disabled = plugins.get('disabled', [])
+    enabled = plugins.get('enabled', [])
+    if not isinstance(enabled, list) or not isinstance(disabled, list):
+        return
+    managed = ['devkit-session-pins']
+    if os.getenv('HERMES_HOST_WORKSPACE_PATH'):
+        managed.append('devkit-paths')
+    for name in managed:
+        if name not in disabled and name not in enabled:
+            plugins.setdefault('enabled', enabled).append(name)
+
+
 def desired(doc: dict, skills_root: str) -> dict:
     result = copy.deepcopy(doc)
     before = fields(doc)
@@ -336,14 +352,7 @@ def desired(doc: dict, skills_root: str) -> dict:
     kanban['dispatch_in_gateway'] = False
     configure_context7(result)
     configure_jetbrains(result)
-    if os.getenv('HERMES_HOST_WORKSPACE_PATH'):
-        plugins = result.setdefault('plugins', {})
-        if isinstance(plugins, dict):
-            disabled = plugins.get('disabled', [])
-            enabled = plugins.setdefault('enabled', [])
-            if (isinstance(enabled, list) and isinstance(disabled, list)
-                    and 'devkit-paths' not in disabled and 'devkit-paths' not in enabled):
-                enabled.append('devkit-paths')
+    configure_plugins(result)
     return result
 
 

@@ -12,7 +12,8 @@ on:
       - 'scripts/test_devkit_slash_suggest.py'
       - 'scripts/apply_optional_hermes_patch.py'
       - 'scripts/devkit_*.py'
-      - 'plugins/devkit-paths/**'
+      - 'plugins/**'
+      - 'scripts/test_devkit_session_pins.py'
       - 'scripts/test_devkit_integrations.py'
       - 'scripts/devkit-mounts.ps1'
       - 'scripts/init-devkit.ps1'
@@ -57,13 +58,14 @@ jobs:
           python -m pip install --disable-pip-version-check PyYAML==6.0.3
           python scripts/test_devkit_naming_migration.py NamingMigrationTests.test_migrated_names_resolve_to_packaged_skills
           python -m unittest discover -s scripts -p 'test_design*.py'
+          python -m unittest discover -s scripts -p 'test_devkit_session_pins.py'
           python -m unittest discover -s custom-skills/docs/dev-docs-author/tests
       - id: scope
         name: Select runtime checks
         run: |
           runtime=true
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
-            Dockerfile compose.yml sample.env update-devkit.ps1 docker scripts plugins/devkit-paths shared/design-plugins .github/workflows/verify.yml \
+            Dockerfile compose.yml sample.env update-devkit.ps1 docker scripts plugins shared/design-plugins .github/workflows/verify.yml \
             custom-skills/_lib/process_execution.py custom-skills/workflow/dev-session-policy/SKILL.md; then
             runtime=false
           fi

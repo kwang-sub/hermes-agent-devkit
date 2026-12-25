@@ -223,9 +223,11 @@ class PathTests(unittest.TestCase):
     def test_profile_preserves_user_plugins(self):
         cfg = {'plugins': {'enabled': ['mine']}}
         result = profile.desired(cfg, '/skills')
-        self.assertEqual(result['plugins']['enabled'], ['mine', 'devkit-paths'])
+        self.assertEqual(result['plugins']['enabled'], ['mine', 'devkit-session-pins', 'devkit-paths'])
         self.assertEqual(profile.desired(result, '/skills'), result)
-        cfg['plugins']['disabled'] = ['devkit-paths']
+        cfg['plugins']['disabled'] = ['devkit-session-pins']
+        self.assertEqual(profile.desired(cfg, '/skills')['plugins']['enabled'], ['mine', 'devkit-paths'])
+        cfg['plugins']['disabled'] = ['devkit-paths', 'devkit-session-pins']
         self.assertEqual(profile.desired(cfg, '/skills')['plugins'], cfg['plugins'])
 
     def test_workspace(self):
@@ -319,6 +321,41 @@ class PathTests(unittest.TestCase):
 @unittest.skipUnless(Path('/opt/hermes/plugins/devkit-paths/plugin.yaml').is_file(),
                      'DevKit image required')
 class ImageTests(unittest.TestCase):
+    def test_native_session_pin_round_trip(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            profile.configure(Path(tmp))
+            subprocess.run([sys.executable, '-c', """
+from hermes_cli.plugin_command_dispatch import invoke_plugin_command
+from hermes_cli.plugins import discover_plugins, get_plugin_command_handler
+from persistence.conversation.sessions import NewSession
+from persistence_assembly import open_persistence, profile_scope
+
+discover_plugins(force=True)
+target, recent = '20261201_100000_11111111', '20261201_110000_22222222'
+with open_persistence(profile_scope()) as store:
+    for sid in (target, recent):
+        store.sessions.create(NewSession(session_id=sid, source='cli'))
+    store.sessions.set_title(target, '차곡 개발')
+
+def run(name, sid):
+    handler = get_plugin_command_handler(name)
+    assert handler, name
+    return invoke_plugin_command(handler, '', platform='cli', session_id=sid, session_key=sid, source=None)
+
+run('pin', target)
+run('pin', target)
+listing = run('pins', recent)
+assert '차곡 개발' in listing and listing.count('/resume ' + target) == 1 and recent not in listing, listing
+with open_persistence(profile_scope()) as store:
+    assert store.sessions.get(target).pinned and not store.sessions.get(recent).pinned
+run('unpin', target)
+assert '고정한 세션이 없습니다' in run('pins', recent)
+with open_persistence(profile_scope()) as store:
+    assert not store.sessions.get(target).pinned and store.sessions.get_title(target) == '차곡 개발'
+"""], env=dict(os.environ, HERMES_HOME=tmp), check=True, timeout=60)
+
     def test_native_discovery_and_dispatch(self):
         # Run in a fresh process so the mocked profile does not affect other CLI tests.
         import subprocess
