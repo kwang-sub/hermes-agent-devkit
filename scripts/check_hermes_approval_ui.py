@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ast
 import asyncio
+from collections import namedtuple
 from contextlib import nullcontext
 import json
 from pathlib import Path
@@ -102,6 +103,10 @@ def load(root):
     # handling. Only external display/observer infrastructure is stubbed.
     human_input = types.ModuleType('approval.human_input_hooks')
     human_input.human_input_request = lambda *args, **kwargs: nullcontext(types.SimpleNamespace(outcome=None))
+    # The extracted AST omits module-level imports. Newer dispatchers import
+    # both observer symbols at module scope, older ones still import inline.
+    human_input.ClarifyQuestion = namedtuple('ClarifyQuestion', 'id question choices multi_select')
+    CORE.update(ClarifyQuestion=human_input.ClarifyQuestion, human_input_request=human_input.human_input_request)
     tools.human_input_hooks = approval.human_input_hooks = human_input
     agent = types.ModuleType('agent'); agent.__path__ = []
     redact = types.ModuleType('agent.redact'); redact.redact_approval_display = lambda text, **kwargs: text

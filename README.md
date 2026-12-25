@@ -166,6 +166,20 @@ docker exec -it --user hermes --workdir /workspace/nextapp hermes-dev hermes -p 
 
 컨테이너 셸이 필요할 때는 `docker exec -it --user hermes --workdir /workspace/nextapp hermes-dev bash`로 들어갑니다. 이 안에서는 `hermes -p default chat --cli`처럼 실행합니다. 셸 명령에는 `/workspace/nextapp` 같은 Linux 경로를 사용하세요. [Windows 경로 자동 변환](docs/runtime-integrations.md#windows-경로-자동-변환)은 지원하는 도구의 경로 인자에 적용됩니다.
 
+### 자주 쓰는 세션 고정하기
+
+Hermes 대화창에서 첫 대화를 마친 뒤 `/title 차곡 백엔드`처럼 제목을 붙이고 `/pin`을 입력하세요. 제목이 없는 대화도 고정할 수 있습니다.
+
+| 명령어 | 동작 |
+|---|---|
+| `/pin` | 현재 세션을 고정합니다. |
+| `/pins` | 현재 프로필의 고정 목록을 보여 줍니다. 원하는 행의 `/resume 세션ID`를 복사해 대화를 이어 가세요. |
+| `/unpin` | 현재 세션의 고정을 해제합니다. 대화와 제목은 그대로 남습니다. |
+
+세 명령 모두 인자 없이 사용합니다. [Hermes의 기본 고정 목록](https://hermesagent.com/docs/user-guide/sessions#pin-a-session)을 사용하므로 기존에 고정한 세션도 표시됩니다. 메신저에서는 목록 조회와 변경을 지원하지 않습니다.
+
+UpdateKit으로 이미지를 갱신하면 기본 프로필에 `devkit-session-pins`가 활성화됩니다. 사용하지 않으려면 `plugins.disabled`에 `devkit-session-pins`를 추가하고 `plugins.enabled`에서 해당 이름을 빼세요.
+
 ### 스킬을 사용하는 예
 
 Hermes 대화창에서 `/dev`를 입력하면 직접 호출할 수 있는 스킬이 표시됩니다. 자연어로 요청해도 됩니다.

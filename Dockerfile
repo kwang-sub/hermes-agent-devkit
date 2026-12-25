@@ -32,6 +32,7 @@ ENV HERMES_KANBAN_DISPATCH_IN_GATEWAY=false
 COPY scripts/devkit_mount_paths.py /opt/devkit/bin/devkit_mount_paths.py
 RUN /opt/hermes/.venv/bin/python -c "import pathlib, sysconfig; (pathlib.Path(sysconfig.get_path('purelib')) / 'devkit_mount_paths.py').symlink_to('/opt/devkit/bin/devkit_mount_paths.py')"
 COPY plugins/devkit-paths/ /opt/hermes/plugins/devkit-paths/
+COPY plugins/devkit-session-pins/ /opt/hermes/plugins/devkit-session-pins/
 COPY --chmod=0755 scripts/devkit_default_profile.py scripts/devkit_s6_runtime.py /opt/devkit/bin/
 COPY --chmod=0755 docker/cont-init.d/018-devkit-init /etc/cont-init.d/018-devkit-init
 # The optional board has its own static slot. Never start a listener solely
